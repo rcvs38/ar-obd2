@@ -271,7 +271,7 @@ private fun MenuGrid(items: List<MenuItem>, onItem: (MenuItem) -> Unit) {
 }
 
 @Composable
-private fun GridMenuButton(item: MenuItem, onClick: () -> Unit) {
+private fun androidx.compose.foundation.layout.RowScope.GridMenuButton(item: MenuItem, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = Modifier.weight(1f).height(74.dp),
