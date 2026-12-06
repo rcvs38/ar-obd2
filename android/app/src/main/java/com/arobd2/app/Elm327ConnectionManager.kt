@@ -37,6 +37,7 @@ class Elm327ConnectionManager(
     private var scope: CoroutineScope? = null
     private var input: InputStream? = null
     private var output: OutputStream? = null
+    private var usbPort: com.hoho.android.usbserial.driver.UsbSerialPort? = null
     private var bluetoothSocket: BluetoothSocket? = null
     private var tcpSocket: Socket? = null
     private var running = false
@@ -86,10 +87,7 @@ class Elm327ConnectionManager(
         port.open(connection)
         port.setParameters(38400, 8, com.hoho.android.usbserial.driver.UsbSerialPort.STOPBITS_1,
             com.hoho.android.usbserial.driver.UsbSerialPort.PARITY_NONE)
-        port.isRTS = false
-        port.isDTR = true
-        input = port.inputStream()
-        output = port.outputStream()
+        usbPort = port
         initElm()
         runReadLoop()
     }
@@ -184,14 +182,27 @@ class Elm327ConnectionManager(
 
     // ----------------------- IO temel -------------------------
     private suspend fun write(cmd: String) {
-        val out = output ?: return
-        try {
-            out.write((cmd + "\r").toByteArray())
-            out.flush()
-        } catch (_: Exception) {}
+        val out = output
+        if (out != null) {
+            try {
+                out.write((cmd + "\r").toByteArray())
+                out.flush()
+            } catch (_: Exception) {}
+            return
+        }
+        val port = usbPort
+        if (port != null) {
+            try {
+                port.write((cmd + "\r").toByteArray(), 1000)
+            } catch (_: Exception) {}
+        }
     }
 
     private fun readUntil(timeoutMs: Long = 1200): String {
+        val port = usbPort
+        if (port != null) {
+            return readUntilUsb(port, timeoutMs)
+        }
         val inp = input ?: return ""
         val sb = StringBuilder()
         val start = System.currentTimeMillis()
@@ -205,6 +216,21 @@ class Elm327ConnectionManager(
                 } else {
                     Thread.sleep(20)
                 }
+            }
+        } catch (_: Exception) {}
+        return sb.toString().replace(">", "").replace("\r", "\n").trim()
+    }
+
+    private fun readUntilUsb(port: com.hoho.android.usbserial.driver.UsbSerialPort,
+                             timeoutMs: Long): String {
+        val sb = StringBuilder()
+        val start = System.currentTimeMillis()
+        val buf = ByteArray(512)
+        try {
+            while (System.currentTimeMillis() - start < timeoutMs) {
+                val n = port.read(buf, 100)
+                if (n > 0) sb.append(String(buf, 0, n))
+                else Thread.sleep(20)
             }
         } catch (_: Exception) {}
         return sb.toString().replace(">", "").replace("\r", "\n").trim()
@@ -228,6 +254,7 @@ class Elm327ConnectionManager(
         running = false
         try { input?.close() } catch (_: Exception) {}
         try { output?.close() } catch (_: Exception) {}
+        try { usbPort?.close() } catch (_: Exception) {}
         try { bluetoothSocket?.close() } catch (_: Exception) {}
         try { tcpSocket?.close() } catch (_: Exception) {}
         scope?.cancel()
