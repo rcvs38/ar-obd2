@@ -33,20 +33,23 @@ object FormulaEngine {
         // Toplama/çıkarma seviyesi
         val trimmed = expr.replace(" ", "")
         if (trimmed.isEmpty()) return 0.0
-        return parseExpr(trimmed)
+        return ExprParser(trimmed).parseSum()
     }
 
-    private fun parseExpr(s: String): Double {
-        var idx = 0
-        fun peek(): Char = if (idx < s.length) s[idx] else '\u0000'
-        fun next(): Char = s[idx++]
+    /** Küçük özyinelemeli ayrıştırıcı (yöntemler birbirine öne başvurabilir). */
+    private class ExprParser(private val s: String) {
+        private var idx = 0
 
-        fun parseNumber(): Double {
+        private fun peek(): Char = if (idx < s.length) s[idx] else '\u0000'
+        private fun next(): Char = s[idx++]
+
+        private fun parseNumber(): Double {
             val sb = StringBuilder()
             if (peek() == '-') { sb.append(next()) }
             while (idx < s.length && (s[idx].isDigit() || s[idx] == '.')) sb.append(s[idx++])
             return sb.toString().toDoubleOrNull() ?: 0.0
         }
+
         fun parseTerm(): Double {
             if (peek() == '(') {
                 next()
@@ -56,6 +59,7 @@ object FormulaEngine {
             }
             return parseNumber()
         }
+
         fun parseProduct(): Double {
             var v = parseTerm()
             while (idx < s.length && (peek() == '*' || peek() == '/')) {
@@ -65,6 +69,7 @@ object FormulaEngine {
             }
             return v
         }
+
         fun parseSum(): Double {
             var v = parseProduct()
             while (idx < s.length && (peek() == '+' || peek() == '-')) {
@@ -74,7 +79,6 @@ object FormulaEngine {
             }
             return v
         }
-        return parseSum()
     }
 
     // ---- Formül / hesaplama sabitleri (ARAMA KARTI) ----

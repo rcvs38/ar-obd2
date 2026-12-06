@@ -65,11 +65,11 @@ fun FuseDiagnosticsScreen(onBack: () -> Unit) {
                 val engine = db.engineFuses.filter {
                     query.isEmpty() || it.tr.lowercase().contains(query) || it.name.lowercase().contains(query)
                 }
-                item { SectionHeader(L8("🛠️ Motor Bölmesi", "🛠️ Motorraum")) }
+                item { SectionHeader(L8("🛠️ Motor Bölmesi", "🛠️ Motorraum").get()) }
                 items(engine) { fuse -> FuseRow(fuse, "engine_compartment") { selectedFuse = it } }
-                item { SectionHeader(L8("🚪 İç Kabin", "🚪 Innenraum")) }
+                item { SectionHeader(L8("🚪 İç Kabin", "🚪 Innenraum").get()) }
                 items(db.cabinFuses) { fuse -> FuseRow(fuse, "passenger_compartment") { selectedFuse = it } }
-                item { SectionHeader(L8("🔋 Akü Artı Blok", "🔋 Batterie-Plus")) }
+                item { SectionHeader(L8("🔋 Akü Artı Blok", "🔋 Batterie-Plus").get()) }
                 items(db.batteryFuses) { fuse -> FuseRow(fuse, "battery_terminal_block") { selectedFuse = it } }
             }
         }

@@ -29,7 +29,8 @@ object GitHubAutoUpdater {
     /** Mevcut sürümü döndürür (AndroidManifest versionName). */
     fun currentVersion(context: Context): String {
         return try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            info.versionName ?: "0.0.0"
         } catch (e: PackageManager.NameNotFoundException) {
             "0.0.0"
         }

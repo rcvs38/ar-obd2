@@ -15,7 +15,7 @@ data class L8(val tr: String, val de: String) {
 }
 
 /** Türkçe-Almanca statik sözlük (menüler, butonlar, durumlar). */
-val T = object {
+object T {
     val appName = L8("AR-OBD2", "AR-OBD2")
     val liveCockpit = L8("🚗 CANLI SÜRÜŞ KOKPİTİ (LIVE DRIVING)", "🚗 LIVE-DRIVING-COCKPIT (LIVE FAHREN)")
     val fuseMenu = L8("⚡ SİGORTA KONTROL & TESPİT (SICHERUNGEN)", "⚡ SICHERUNGEN-DIAGNOSE")

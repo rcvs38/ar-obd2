@@ -31,7 +31,7 @@ class Elm327ConnectionManager(
 ) {
     companion object {
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-        const val INIT_SEQ = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH1", "ATSP6", "ATCAF1", "ATAT1")
+        val INIT_SEQ = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH1", "ATSP6", "ATCAF1", "ATAT1")
     }
 
     private var scope: CoroutineScope? = null
@@ -82,12 +82,12 @@ class Elm327ConnectionManager(
         if (available.isEmpty()) throw IllegalStateException("USB ELM cihazı bulunamadı. FTDI/CP210x/CH340/PL2303 gerekli.")
         val driver = available[0]
         val connection = manager.openDevice(driver.device) ?: throw IllegalStateException("USB izni alınamadı")
-        driver.attach(connection)
-        driver.port.open(connection)
-        driver.port.baudRate = 38400
-        driver.port.setRTS(false); driver.port.setDTR(true)
-        input = driver.port.inputStream
-        output = driver.port.outputStream
+        val port = driver.ports[0]
+        port.open(connection)
+        port.baudRate = 38400
+        port.setRTS(false); port.setDTR(true)
+        input = port.inputStream
+        output = port.outputStream
         initElm()
         runReadLoop()
     }
