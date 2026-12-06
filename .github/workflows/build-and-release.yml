@@ -42,18 +42,35 @@ jobs:
         run: |
           gradle wrapper --gradle-version 8.9 --no-daemon
 
+      - name: Generate Release Keystore
+        working-directory: android
+        run: |
+          keytool -genkeypair -v \
+            -keystore ar-obd2-release.jks \
+            -alias arobd2 \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass android \
+            -keypass android \
+            -dname "CN=AR-OBD2, OU=Android, O=AR-OBD2, L=Istanbul, ST=Istanbul, C=TR"
+          
+          echo "ANDROID_KEYSTORE_PASSWORD=android" >> $GITHUB_ENV
+          echo "ANDROID_KEY_ALIAS=arobd2" >> $GITHUB_ENV
+          echo "ANDROID_KEY_PASSWORD=android" >> $GITHUB_ENV
+
       - name: Build Release APK
         working-directory: android
         run: |
-          ./gradlew assembleRelease --no-daemon --stacktrace || ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Rename & collect APK
         run: |
-          # Önce release APK'yi ara, bulunamazsa debug APK'yi kullan
-          if [ -d "android/app/build/outputs/apk/release" ]; then
-            APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
-          else
-            APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -1)
+          # Sadece release APK kullan
+          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
+          if [ -z "$APK" ]; then
+            echo "Release APK bulunamadı!"
+            exit 1
           fi
           echo "APK=$APK"
           mkdir -p release

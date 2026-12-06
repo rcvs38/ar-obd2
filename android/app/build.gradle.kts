@@ -12,16 +12,27 @@ android {
     defaultConfig {
         applicationId = "com.arobd2.app"
         // AGENTS.md kurali: her yayinda versionCode +1
-        versionCode = 6
-        versionName = "1.0.6"
+        versionCode = 7
+        versionName = "1.0.7"
         minSdk = 26
         targetSdk = 35
         vectorDrawables { useSupportLibrary = true }
+    }
+    
+    signingConfigs {
+        create("release") {
+            // GitHub Actions tarafından sağlanacak
+            storeFile = file("ar-obd2-release.jks")
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "android"
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "arobd2"
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: "android"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
