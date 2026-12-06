@@ -206,20 +206,29 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
     var sheetText by remember { mutableStateOf("") }
 
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
-        Column(Modifier.fillMaxSize().padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.ArrowBack, null, tint = Color.White)
+        Column(Modifier.fillMaxSize()) {
+            // Üst Bar
+            Surface(color = CockpitColors.header, tonalElevation = 0.dp) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Filled.ArrowBack, null, tint = Color.White)
+                    }
+                    Text("🚗 Canlı Sürüş Kokpiti (11 Gösterge)", 
+                         color = Color.White,
+                         fontSize = 16.sp, 
+                         fontWeight = FontWeight.Black,
+                         modifier = Modifier.weight(1f))
                 }
-                Text("🚗 " + T.liveCockpit.get(), color = CockpitColors.blue,
-                    fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                CockpitGrid(d, onDetail = { key ->
-                    sheetText = detailBody(key).get()
-                    selectedDetail = key
-                })
-            }
+
+            // 11 GÖSTERGE IZGARASI - KAYDIRMA YOK (Sıfır Scroll)
+            CompactCockpitGrid(d, onDetail = { key ->
+                sheetText = detailBody(key).get()
+                selectedDetail = key
+            })
         }
         if (selectedDetail != null) {
             DetailSheet(
@@ -227,6 +236,237 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                     ?: "Detay",
                 body = sheetText,
                 onDismiss = { selectedDetail = null })
+        }
+    }
+}
+
+@Composable
+private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(8.dp)) {
+        // SATIR 1: 2 kart
+        Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactGaugeCard(
+                title = "🔋 AKÜ",
+                icon = "🔋",
+                values = listOf(
+                    "${d.voltage.toInt()}V",
+                    "${d.soc}%",
+                    "${d.current.toInt()}A"
+                ),
+                ledColor = if (d.voltage > 12.2 && d.voltage < 15.0 && d.soc >= 75) Color.Green else Color.Red,
+                onClick = { onDetail("battery") },
+                modifier = Modifier.weight(1f)
+            )
+            CompactGaugeCard(
+                title = "🚨 ARIZA",
+                icon = "🚨",
+                values = listOf(
+                    "${d.activeDtc} Aktif",
+                    "${d.pendingDtc} Bekleyen",
+                    if (d.mil) "MIL ⚠" else "MIL ✓"
+                ),
+                ledColor = if (d.activeDtc > 0 || d.pendingDtc > 0 || d.mil) Color.Red else Color.Green,
+                onClick = { onDetail("fault") },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        
+        // SATIR 2: 2 kart
+        Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactGaugeCard(
+                title = "⚡ SİGORTA",
+                icon = "⚡",
+                values = listOf(
+                    "7E0: ✓",
+                    "7E1: ✓",
+                    "760: ✓"
+                ),
+                ledColor = if (d.absOnline) Color.Green else Color.Red,
+                onClick = { onDetail("fuse") },
+                modifier = Modifier.weight(1f)
+            )
+            CompactGaugeCard(
+                title = "🚗 HIZ",
+                icon = "🚗",
+                values = listOf(
+                    "${d.speedKmh} km/h",
+                    "${d.rpm} rpm",
+                    "Vites: D${d.gear}"
+                ),
+                ledColor = if (d.rpm <= 4300) Color.Green else Color.Red,
+                onClick = { onDetail("speed") },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        
+        // SATIR 3: 2 kart
+        Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactGaugeCard(
+                title = "⛽ YAKIT",
+                icon = "⛽",
+                values = listOf(
+                    "${d.l100.toInt()} L/100km",
+                    "${d.fuelPct}% Depo",
+                    "${d.range.toInt()} km"
+                ),
+                ledColor = if (d.range >= 80 && d.fuelPct >= 15) Color.Green else Color.Red,
+                onClick = { onDetail("fuel") },
+                modifier = Modifier.weight(1f)
+            )
+            CompactGaugeCard(
+                title = "🌡️ SENSÖR",
+                icon = "🌡️",
+                values = listOf(
+                    "${d.maf.toInt()} g/s",
+                    "${d.map.toInt()} kPa",
+                    "${d.dpfDiff.toInt()} kPa"
+                ),
+                ledColor = if (d.maf >= 2 && d.maf <= 150 && d.map >= 85 && d.map <= 260) Color.Green else Color.Red,
+                onClick = { onDetail("sensors") },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        
+        // SATIR 4: 2 kart
+        Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactGaugeCard(
+                title = "🛑 FREN",
+                icon = "🛑",
+                values = listOf(
+                    if (d.brakePedal) "BASILI" else "SERBEST",
+                    "${d.brakePress.toInt()} bar",
+                    if (d.absOnline) "ABS ✓" else "ABS ✗"
+                ),
+                ledColor = if (d.absOnline) Color.Green else Color.Red,
+                onClick = { onDetail("brake") },
+                modifier = Modifier.weight(1f)
+            )
+            CompactGaugeCard(
+                title = "⏱️ YOLCULUK",
+                icon = "⏱️",
+                values = listOf(
+                    "${d.driveMin / 60}:${d.driveMin % 60}",
+                    "${d.driveKm.toInt()} km",
+                    "${d.restMin} dk mola"
+                ),
+                ledColor = if (d.driveMin < 120) Color.Green else Color.Red,
+                onClick = { onDetail("trip") },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        
+        // SATIR 5: 2 kart
+        Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactGaugeCard(
+                title = "🌀 BASINÇ",
+                icon = "🌀",
+                values = listOf(
+                    "${d.oilPress.toInt()} kPa",
+                    "${d.boostPress.toInt()} kPa",
+                    "${d.railBar.toInt()} bar"
+                ),
+                ledColor = if (d.oilPress >= 100 && d.boostPress <= 260) Color.Green else Color.Red,
+                onClick = { onDetail("boost") },
+                modifier = Modifier.weight(1f)
+            )
+            CompactGaugeCard(
+                title = "🌡️ SICAKLIK",
+                icon = "🌡️",
+                values = listOf(
+                    "${d.coolTemp.toInt()}°C",
+                    "${d.oilTemp.toInt()}°C",
+                    "${d.transTemp.toInt()}°C"
+                ),
+                ledColor = if (d.coolTemp <= 102 && d.transTemp <= 115) Color.Green else Color.Red,
+                onClick = { onDetail("temp") },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        
+        // SATIR 6: TAM GENİŞLİKTE 1 KART (11. Gösterge)
+        CompactGaugeCard(
+            title = "🏁 GENEL SAĞLIK",
+            icon = "🏁",
+            values = listOf(
+                "%${d.overall} Skor",
+                "Motor: %${d.engineH}",
+                "DPF: %${d.dpfH}",
+                "Akü: %${d.battH}"
+            ),
+            ledColor = if (d.overall >= 75) Color.Green else Color.Red,
+            onClick = { onDetail("overall") },
+            modifier = Modifier.fillMaxWidth().height(140.dp)
+        )
+    }
+}
+
+@Composable
+fun CompactGaugeCard(
+    title: String,
+    icon: String,
+    values: List<String>,
+    ledColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        border = androidx.compose.foundation.BorderStroke(2.dp, CockpitColors.line)
+    ) {
+        Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+            // LED GÖSTERGESİ (sağ üst köşe)
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .background(ledColor, androidx.compose.foundation.shape.CircleShape)
+                    .align(Alignment.TopEnd)
+            ) {
+                Text(
+                    text = if (ledColor == Color.Green) "🟢" else "🔴",
+                    fontSize = 10.sp,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+            
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // BAŞLIK VE İKON
+                Text(
+                    text = "$icon $title",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Black,
+                    color = CockpitColors.txt,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1
+                )
+                
+                Spacer(Modifier.height(8.dp))
+                
+                // DEĞERLER
+                values.forEachIndexed { index, value ->
+                    if (value.isNotBlank()) {
+                        Text(
+                            text = value,
+                            fontSize = if (index == 0) 18.sp else 13.sp,
+                            fontWeight = if (index == 0) FontWeight.Black else FontWeight.SemiBold,
+                            color = if (index == 0) CockpitColors.blue else CockpitColors.sub,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 1
+                        )
+                        if (index < values.size - 1) {
+                            Spacer(Modifier.height(2.dp))
+                        }
+                    }
+                }
+            }
         }
     }
 }

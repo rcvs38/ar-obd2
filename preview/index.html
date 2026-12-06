@@ -23,7 +23,10 @@
     background: var(--turkuaz-bg); 
     color: var(--text); 
     font-family: 'Segoe UI', system-ui, sans-serif; 
-    padding-bottom: 100px;
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    overflow: hidden;
   }
   
   /* ÜST BANNER - Aktif Araç Seçici */
@@ -58,63 +61,76 @@
     background: rgba(255, 255, 255, 0.3);
   }
   
-  /* 11 GÖSTERGE IZGARASI */
+  /* 11 GÖSTERGE IZGARASI - KOMPAKT, SIFIR KAYDIRMA */
+  .cockpit-container {
+    height: calc(100vh - 140px); /* üst banner + alt bar = ~140px */
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+  }
+  
   .cockpit-grid {
-    max-width: 1200px;
-    margin: 20px auto;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 12px;
-    padding: 0 16px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
   }
-  @media (max-width: 1024px) {
-    .cockpit-grid { grid-template-columns: repeat(3, 1fr); }
+  
+  .cockpit-row {
+    display: flex;
+    gap: 8px;
+    flex: 1;
   }
-  @media (max-width: 768px) {
-    .cockpit-grid { grid-template-columns: repeat(2, 1fr); }
-  }
-  @media (max-width: 480px) {
-    .cockpit-grid { grid-template-columns: 1fr; }
+  
+  .cockpit-row.full-width {
+    height: 120px;
   }
   
   /* GÖSTERGE KARTI */
-  .gauge-card {
+  .compact-gauge-card {
     background: var(--panel);
     border: 2px solid var(--line);
-    border-radius: 14px;
-    padding: 14px;
+    border-radius: 12px;
+    padding: 12px;
     position: relative;
-    transition: all 0.3s;
+    transition: all 0.2s;
     cursor: pointer;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: 0;
+    overflow: hidden;
   }
-  .gauge-card:hover {
-    transform: translateY(-4px);
+  .compact-gauge-card:hover {
     border-color: var(--turkuaz);
-    box-shadow: 0 8px 20px rgba(0, 172, 193, 0.15);
+    box-shadow: 0 4px 12px rgba(0, 172, 193, 0.15);
   }
-  .gauge-card.warning {
+  .compact-gauge-card.warning {
     border-color: var(--error);
     box-shadow: 0 0 0 1px var(--error);
   }
-  .gauge-card.ok {
+  .compact-gauge-card.ok {
     border-color: var(--ok);
   }
   
   /* LED GÖSTERGESİ */
-  .led-indicator {
+  .compact-led {
     position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 20px;
-    height: 20px;
+    top: 8px;
+    right: 8px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 14px;
+    font-size: 10px;
   }
-  .led-ok { background: var(--ok); color: white; }
-  .led-warn { 
+  .compact-led-ok { background: var(--ok); color: white; }
+  .compact-led-warn { 
     background: var(--error); 
     color: white;
     animation: blink 1s infinite;
@@ -124,34 +140,49 @@
     50% { opacity: 0.5; }
   }
   
-  /* KART İÇERİĞİ */
-  .gauge-title {
-    font-size: 14px;
+  /* KOMPAKT KART İÇERİĞİ */
+  .compact-gauge-title {
+    font-size: 13px;
     font-weight: 800;
     color: var(--text);
-    margin-bottom: 10px;
-    padding-right: 30px;
+    margin-bottom: 8px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
   }
-  .gauge-values {
+  .compact-gauge-icon {
+    font-size: 20px;
+    margin-bottom: 4px;
+  }
+  .compact-gauge-values {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-  }
-  .gauge-row {
-    display: flex;
-    justify-content: space-between;
+    gap: 4px;
     align-items: center;
-    font-size: 13px;
+    width: 100%;
   }
-  .gauge-label {
-    color: var(--subtext);
-    font-weight: 600;
-  }
-  .gauge-value {
-    color: var(--text);
-    font-weight: 800;
-    font-size: 14px;
+  .compact-gauge-value {
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--turkuaz);
     font-family: Consolas, monospace;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+  }
+  .compact-gauge-subvalue {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--subtext);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
   }
   
   /* DETAY BUTONU */
@@ -297,9 +328,11 @@
   </button>
 </div>
 
-<!-- 11 GÖSTERGE IZGARASI -->
-<div class="cockpit-grid" id="cockpitGrid">
-  <!-- Göstergeler JavaScript ile dinamik olarak oluşturulacak -->
+<!-- KOMPAKT KOKPİT CONTAINER (SIFIR KAYDIRMA) -->
+<div class="cockpit-container">
+  <div class="cockpit-grid" id="cockpitGrid">
+    <!-- Göstergeler JavaScript ile dinamik olarak oluşturulacak -->
+  </div>
 </div>
 
 <!-- MODAL DETAY PENCERESİ -->
@@ -519,37 +552,79 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(updateDemoData, 2000);
 });
 
-// KOKPİT RENDER
+// KOMPAKT KOKPİT RENDER (SIFIR KAYDIRMA)
 function renderCockpit() {
-  const grid = document.getElementById('cockpitGrid');
-  grid.innerHTML = '';
+  const container = document.getElementById('cockpitGrid');
+  container.innerHTML = '';
   
-  gauges.forEach(gauge => {
-    const card = document.createElement('div');
-    card.className = 'gauge-card';
-    card.dataset.id = gauge.id;
-    
-    const ledClass = demoData[gauge.id]?.led ? 'led-warn' : 'led-ok';
-    const cardClass = demoData[gauge.id]?.led ? 'warning' : 'ok';
-    card.classList.add(cardClass);
-    
-    card.innerHTML = `
-      <div class="led-indicator ${ledClass}">${demoData[gauge.id]?.led ? '🔴' : '🟢'}</div>
-      <div class="gauge-title">${gauge.title}</div>
-      <div class="gauge-values">
-        ${gauge.values.filter(v => v).map(value => `
-          <div class="gauge-row">
-            <span class="gauge-label">${value.split(':')[0]}:</span>
-            <span class="gauge-value">${value.split(':')[1] || value}</span>
-          </div>
+  // SATIR 1: 2 kart
+  const row1 = document.createElement('div');
+  row1.className = 'cockpit-row';
+  row1.innerHTML = `
+    ${createCompactCard('battery', '🔋', 'AKÜ', ['12.8V', 'SOC: 82%', '-3.2A'])}
+    ${createCompactCard('fault', '🚨', 'ARİZA', ['Aktif: 1', 'Bekleyen: 2', 'MIL: ⚠'])}
+  `;
+  container.appendChild(row1);
+  
+  // SATIR 2: 2 kart
+  const row2 = document.createElement('div');
+  row2.className = 'cockpit-row';
+  row2.innerHTML = `
+    ${createCompactCard('fuse', '⚡', 'SİGORTA', ['7E0: ✓', '7E1: ✓', '760: ✓'])}
+    ${createCompactCard('speed', '🚗', 'HİZ', ['88 km/h', '2100 rpm', 'Vites: D3'])}
+  `;
+  container.appendChild(row2);
+  
+  // SATIR 3: 2 kart
+  const row3 = document.createElement('div');
+  row3.className = 'cockpit-row';
+  row3.innerHTML = `
+    ${createCompactCard('fuel', '⛽', 'YAKİT', ['5.8 L/100km', 'Depo: 55%', '552 km'])}
+    ${createCompactCard('sensors', '🌡️', 'SENSÖR', ['11.2 g/s', '165 kPa', '14.2 kPa'])}
+  `;
+  container.appendChild(row3);
+  
+  // SATIR 4: 2 kart
+  const row4 = document.createElement('div');
+  row4.className = 'cockpit-row';
+  row4.innerHTML = `
+    ${createCompactCard('brake', '🛑', 'FREN', ['Serbest', '0.9 bar', 'ABS: ✓'])}
+    ${createCompactCard('trip', '⏱️', 'YOLCULUK', ['00:12', '3.2 km', '108 dk'])}
+  `;
+  container.appendChild(row4);
+  
+  // SATIR 5: 2 kart
+  const row5 = document.createElement('div');
+  row5.className = 'cockpit-row';
+  row5.innerHTML = `
+    ${createCompactCard('boost', '🌀', 'BASINÇ', ['245 kPa', '162 kPa', '88 bar'])}
+    ${createCompactCard('temp', '🌡️', 'SICAKLIK', ['88°C', '92°C', '82°C'])}
+  `;
+  container.appendChild(row5);
+  
+  // SATIR 6: TAM GENİŞLİKTE 1 KART
+  const row6 = document.createElement('div');
+  row6.className = 'cockpit-row full-width';
+  row6.innerHTML = createCompactCard('overall', '🏁', 'GENEL SAĞLIK', ['Skor: 88%', 'Motor: 100%', 'DPF: 85%', 'Akü: 80%']);
+  container.appendChild(row6);
+}
+
+function createCompactCard(id, icon, title, values) {
+  const ledClass = demoData[id]?.led ? 'compact-led-warn' : 'compact-led-ok';
+  const cardClass = demoData[id]?.led ? 'warning' : 'ok';
+  
+  return `
+    <div class="compact-gauge-card ${cardClass}" onclick="openDetail('${id}')">
+      <div class="compact-led ${ledClass}">${demoData[id]?.led ? '🔴' : '🟢'}</div>
+      <div class="compact-gauge-icon">${icon}</div>
+      <div class="compact-gauge-title">${title}</div>
+      <div class="compact-gauge-values">
+        ${values.map((value, index) => `
+          <div class="${index === 0 ? 'compact-gauge-value' : 'compact-gauge-subvalue'}">${value}</div>
         `).join('')}
       </div>
-      <button class="detail-btn" onclick="openDetail('${gauge.id}')">📖 Detay & Sorun Çözüm</button>
-    `;
-    
-    card.addEventListener('click', () => openDetail(gauge.id));
-    grid.appendChild(card);
-  });
+    </div>
+  `;
 }
 
 // DEMO VERİ GÜNCELLEME

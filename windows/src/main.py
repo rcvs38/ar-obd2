@@ -1126,7 +1126,7 @@ class MainWindow(QMainWindow):
         self.tool_out.append(f"> {self._t(key)}\n{info}")
         self.tabs.setCurrentIndex(3)
 
-    # ---- CANLI KOKPİT SEKMESİ (Tek Ekranda 11 Gösterge) ----
+    # ---- CANLI KOKPİT SEKMESİ (Tek Ekranda 11 Gösterge - KOMPAKT) ----
     def _build_live_cockpit_tab(self) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
@@ -1149,100 +1149,113 @@ class MainWindow(QMainWindow):
         
         lay.addWidget(banner)
         
-        # 11 GÖSTERGE IZGARASI (3x4 veya 4x3 kompakt)
-        grid = QGridLayout()
-        grid.setSpacing(8)
-        grid.setContentsMargins(8, 8, 8, 8)
+        # KOMPAKT KOKPİT CONTAINER (Scroll Yok)
+        container = QWidget()
+        container_lay = QVBoxLayout(container)
+        container_lay.setSpacing(8)
+        container_lay.setContentsMargins(8, 8, 8, 8)
         
-        # Gösterge tanımları
-        self.live_cards = {}
-        gauges = [
-            ("battery", "🔋 AKÜ DURUMU", ["Volt: 12.7V", "Akım: -2.0A", "SOC: 80%", "SOH: ~19 ay"]),
-            ("fault", "🚨 CANLI ARIZA", ["Aktif: 1", "Bekleyen: 2", "MIL: ⚠"]),
-            ("fuse", "⚡ SİGORTA DURUMU", ["7E0: ✓", "7E1: ✓", "760: ✓", "Şüpheli: Yok"]),
-            ("speed", "🚗 HIZ & DEVİR", ["Hız: 65 km/h", "Devir: 2450 rpm", "Vites: D3", "Ø: 62 km/h"]),
-            ("fuel", "⛽ YAKIT & MENZİL", ["Tüketim: 5.8 L/100km", "Depo: %55", "Kalan: 32.0L", "Menzil: 552 km"]),
-            ("sensors", "🌡️ SENSÖRLER", ["MAF: 11.2 g/s", "MAP: 165 kPa", "DPF ΔP: 14.2 kPa", "EGT: 512/486/402°C"]),
-            ("brake", "🛑 FREN DURUMU", ["Pedal: Serbest", "Basınç: 0.9 bar", "ABS: ✓", "Vakum: ✓"]),
-            ("trip", "⏱️ YOLCULUK & MOLA", ["Sürüş: 00:12", "Mesafe: 3.2 km", "Mola: 108 dk", "Şanzıman: 82°C"]),
-            ("boost", "🌀 BASINÇ", ["Yağ: 245 kPa", "Turbo: 162 kPa", "Rail: 88 bar", "DPF: 14.2 kPa"]),
-            ("temp", "🌡️ HARARET", ["Soğutma: 88°C", "Motor Yağı: 92°C", "Şanzıman: 82°C", "DPF: 486°C"]),
-            ("overall", "🏁 GENEL DURUM", ["Sağlık: %88", "Durum: MÜKEMMEL", "", ""]),
-        ]
+        # SATIR 1: 2 kart
+        row1 = QHBoxLayout()
+        row1.setSpacing(8)
+        row1.addWidget(self._create_compact_gauge_card("battery", "🔋", "AKÜ", ["12.7V", "SOC: 80%", "-2.0A"]))
+        row1.addWidget(self._create_compact_gauge_card("fault", "🚨", "ARİZA", ["Aktif: 1", "Bekleyen: 2", "MIL: ⚠"]))
+        container_lay.addLayout(row1)
         
-        positions = [(0,0), (0,1), (0,2), (1,0), (1,1), (1,2), (2,0), (2,1), (2,2), (3,0), (3,1)]
+        # SATIR 2: 2 kart
+        row2 = QHBoxLayout()
+        row2.setSpacing(8)
+        row2.addWidget(self._create_compact_gauge_card("fuse", "⚡", "SİGORTA", ["7E0: ✓", "7E1: ✓", "760: ✓"]))
+        row2.addWidget(self._create_compact_gauge_card("speed", "🚗", "HİZ", ["65 km/h", "2450 rpm", "Vites: D3"]))
+        container_lay.addLayout(row2)
         
-        for i, (key, title, values) in enumerate(gauges):
-            row, col = positions[i]
-            card = self._create_live_gauge_card(key, title, values)
-            self.live_cards[key] = card
-            grid.addWidget(card, row, col)
+        # SATIR 3: 2 kart
+        row3 = QHBoxLayout()
+        row3.setSpacing(8)
+        row3.addWidget(self._create_compact_gauge_card("fuel", "⛽", "YAKİT", ["5.8 L/100km", "Depo: 55%", "552 km"]))
+        row3.addWidget(self._create_compact_gauge_card("sensors", "🌡️", "SENSÖR", ["11.2 g/s", "165 kPa", "14.2 kPa"]))
+        container_lay.addLayout(row3)
         
-        lay.addLayout(grid)
+        # SATIR 4: 2 kart
+        row4 = QHBoxLayout()
+        row4.setSpacing(8)
+        row4.addWidget(self._create_compact_gauge_card("brake", "🛑", "FREN", ["Serbest", "0.9 bar", "ABS: ✓"]))
+        row4.addWidget(self._create_compact_gauge_card("trip", "⏱️", "YOLCULUK", ["00:12", "3.2 km", "108 dk"]))
+        container_lay.addLayout(row4)
+        
+        # SATIR 5: 2 kart
+        row5 = QHBoxLayout()
+        row5.setSpacing(8)
+        row5.addWidget(self._create_compact_gauge_card("boost", "🌀", "BASINÇ", ["245 kPa", "162 kPa", "88 bar"]))
+        row5.addWidget(self._create_compact_gauge_card("temp", "🌡️", "SICAKLIK", ["88°C", "92°C", "82°C"]))
+        container_lay.addLayout(row5)
+        
+        # SATIR 6: TAM GENİŞLİKTE 1 KART
+        row6 = self._create_compact_gauge_card("overall", "🏁", "GENEL SAĞLIK", ["Skor: 88%", "Motor: 100%", "DPF: 85%", "Akü: 80%"])
+        row6.setMinimumHeight(100)
+        container_lay.addWidget(row6)
+        
+        lay.addWidget(container)
         self.live_cockpit_widget = w
         return w
     
-    def _create_live_gauge_card(self, key: str, title: str, values: list) -> QFrame:
+    def _create_compact_gauge_card(self, key: str, icon: str, title: str, values: list) -> QFrame:
         card = QFrame()
-        card.setObjectName(f"live_card_{key}")
+        card.setObjectName(f"compact_card_{key}")
         card.setStyleSheet("""
             QFrame {
                 background: #FFFFFF;
                 border: 2px solid #B2EBF2;
-                border-radius: 12px;
-                padding: 8px;
+                border-radius: 10px;
+                padding: 10px;
             }
             QFrame:hover {
                 border-color: #00ACC1;
                 background: #F0FAFC;
             }
+            QLabel {
+                font-family: 'Segoe UI', Arial, sans-serif;
+            }
         """)
+        card.setMinimumHeight(140)
+        card.setMaximumHeight(160)
         
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(8, 8, 8, 8)
+        lay.setContentsMargins(10, 10, 10, 10)
+        lay.setSpacing(4)
         
-        # Başlık ve LED göstergesi
+        # LED göstergesi (sağ üst köşe)
+        led_label = QLabel("🟢")
+        led_label.setStyleSheet("font-size: 12px;")
+        led_label.setAlignment(Qt.AlignTop | Qt.AlignRight)
+        lay.addWidget(led_label, alignment=Qt.AlignTop | Qt.AlignRight)
+        
+        # İkon ve Başlık
         title_layout = QHBoxLayout()
+        icon_label = QLabel(icon)
+        icon_label.setStyleSheet("font-size: 24px;")
+        title_layout.addWidget(icon_label)
         
         title_label = QLabel(title)
-        title_label.setStyleSheet("font-weight: bold; font-size: 12px; color: #006064;")
+        title_label.setStyleSheet("font-weight: bold; font-size: 13px; color: #006064;")
         title_layout.addWidget(title_label)
-        
-        self.led_labels = {}
-        led = QLabel("🟢")
-        led.setStyleSheet("font-size: 14px;")
-        self.led_labels[key] = led
-        title_layout.addWidget(led)
         title_layout.addStretch()
         
         lay.addLayout(title_layout)
         
         # Değerler
-        for value in values:
+        for i, value in enumerate(values):
             if value:
                 val_label = QLabel(value)
-                val_label.setStyleSheet("font-size: 11px; color: #004D40; padding: 2px;")
+                if i == 0:
+                    val_label.setStyleSheet("font-size: 18px; font-weight: 900; color: #00ACC1;")
+                else:
+                    val_label.setStyleSheet("font-size: 12px; font-weight: 600; color: #00838F;")
+                val_label.setAlignment(Qt.AlignCenter)
                 lay.addWidget(val_label)
         
-        # Detay butonu
-        detail_btn = QPushButton("📖 Detay")
-        detail_btn.setStyleSheet("""
-            QPushButton {
-                background: #E0F7FA;
-                color: #00838F;
-                border: 1px solid #00ACC1;
-                border-radius: 6px;
-                padding: 4px;
-                font-size: 10px;
-                font-weight: bold;
-                margin-top: 4px;
-            }
-            QPushButton:hover {
-                background: #B2EBF2;
-            }
-        """)
-        detail_btn.clicked.connect(lambda _, k=key, t=title: self._show_live_detail(k, t))
-        lay.addWidget(detail_btn)
+        # Tıklama olayı
+        card.mousePressEvent = lambda e, k=key, t=title: self._show_live_detail(k, t)
         
         return card
     
