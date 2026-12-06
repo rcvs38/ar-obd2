@@ -1,0 +1,34 @@
+# Scratch dosyaları ve gizli dosyalar asla commit edilmez
+_*.js
+_*.mjs
+_*.txt
+_*.py
+scratch/
+*.log
+
+# Ortam / sırlar
+.env
+secrets/
+*.pem
+
+# Derleme çıktıları (yalnız GitHub Releases varlığı olarak yüklenir)
+*.apk
+*.exe
+build/
+dist/
+release/
+*.pyc
+__pycache__/
+*.spec
+
+# Android
+android/.gradle/
+android/.idea/
+android/local.properties
+android/app/build/
+*.keystore
+*.jks
+
+# OS
+.DS_Store
+Thumbs.db

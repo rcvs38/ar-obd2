@@ -1,0 +1,171 @@
+# ============================================================================
+# AR-OBD2 — GitHub Actions CI/CD
+# Her push (main) işleminde:
+#   1) Android APK          (AR-OBD2.apk + KAYTOM-GUNCEL.apk isimleri de yüklenir)
+#   2) Windows Setup .exe   (AR-OBD2_Setup-<v>.exe)
+# otomatik derlenir ve GitHub Releases altına yüklenir.
+# Uygulama içindeki Auto-Updater (GitHubAutoUpdater.kt / main.py) her açılışta
+# burayı kontrol edip yeni sürümü kullanıcıya bildirir.
+# ============================================================================
+name: build-and-release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+env:
+  VERSION: 1.0.1
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.9
+
+      - name: Generate Gradle wrapper
+        working-directory: android
+        run: |
+          gradle wrapper --gradle-version 8.9 --no-daemon
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Rename & collect APK
+        run: |
+          APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -1)
+          echo "APK=$APK"
+          mkdir -p release
+          cp "$APK" release/AR-OBD2.apk
+          cp "$APK" release/KAYTOM-GUNCEL.apk
+          cp "$APK" release/AR-OBD2-${{ env.VERSION }}.apk
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: release/*.apk
+
+  build-windows:
+    name: Build Windows Setup .exe
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        working-directory: windows
+        run: |
+          python -m pip install --upgrade pip
+          pip install PySide6 pyserial pyinstaller
+
+      - name: PyInstaller build
+        working-directory: windows
+        run: |
+          python -m PyInstaller --noconfirm --clean --name "AR-OBD2" --onefile --windowed `
+            --add-data "..\assets;assets" `
+            --hidden-import "serial.tools.list_ports" `
+            --paths "src" "src\main.py"
+          dir dist
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          # Inno Setup 6 CLI (istall-cli) - kisa yol
+          choco install innosetup -y --no-progress
+
+      - name: Compile Inno Setup installer
+        shell: pwsh
+        working-directory: windows
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (Test-Path $iscc) {
+            & $iscc "AR-OBD2_Setup.iss"
+          } else {
+            Write-Host "Inno Setup bulunamadi, exe'yi dogrudan yukluyoruz."
+          }
+          Get-ChildItem Output -ErrorAction SilentlyContinue
+
+      - name: Collect Windows artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          if (Test-Path "windows\Output\*.exe") {
+            Copy-Item "windows\Output\*.exe" "release\"
+          } else {
+            Copy-Item "windows\dist\AR-OBD2.exe" "release\AR-OBD2_Setup-${{ env.VERSION }}.exe" -ErrorAction SilentlyContinue
+          }
+          Get-ChildItem release
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: exe
+          path: release/*.exe
+
+  release:
+    name: Publish Release
+    needs: [ build-android, build-windows ]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Show artifacts
+        run: ls -la artifacts/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "AR-OBD2 ${{ github.ref_name }}"
+          body: |
+            ## AR-OBD2 ${{ github.ref_name }}
+            ## Çift platform (Android APK + Windows EXE) & Çift dil (TR/DE)
+
+            ### CI tarafından otomatik üretilen varlıklar:
+            - `AR-OBD2.apk` — Android kurulum dosyası
+            - `AR-OBD2-<version>.apk` — sürümlü APK
+            - `AR-OBD2_Setup-<version>.exe` — Windows kurulum sihirbazı
+            - `KAYTOM-GUNCEL.apk` — güncel APK (varsayılan)
+
+            ### Özellikler:
+            - 🚗 Canlı Sürüş Kokpiti (11 gösterge + ℹ️ DETAY butonları)
+            - ⚡ Sigorta Kontrol, 3 Kutu Haritası & Arıza Tespiti
+            - 🌡️ 35+ PID canlı sensör tablosu
+            - 🔴 DTC Oku & Sil + kütüphane + sigorta eşleştirme
+            - 🧊 Freeze Frame · 🔋 Akü/i-stop · 🧹 DPF & UDS · 🖥️ I/M TÜV
+            - 💾 CSV Logger · 🪪 VIN · ⚙️ Ayarlar + ham hex konsolu
+            - 🇹🇷 TR / 🇩🇪 DE çift dil
+            - 📲 Dahili GitHub Auto-Updater
+          files: artifacts/*
+          fail_on_unmatched_files: true
+          generate_release_notes: false
