@@ -45,7 +45,13 @@ jobs:
       - name: Generate Release Keystore
         working-directory: android
         run: |
-          keytool -genkeypair -v \
+          # keytool'ın yolunu bul
+          KEYTOOL_PATH=$(find /usr/lib/jvm -name keytool 2>/dev/null | head -1)
+          if [ -z "$KEYTOOL_PATH" ]; then
+            KEYTOOL_PATH="keytool"
+          fi
+          
+          $KEYTOOL_PATH -genkeypair -v \
             -keystore ar-obd2-release.jks \
             -alias arobd2 \
             -keyalg RSA \
@@ -62,7 +68,13 @@ jobs:
       - name: Build Release APK
         working-directory: android
         run: |
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          if [ -f "ar-obd2-release.jks" ]; then
+            echo "Keystore bulundu, Release APK derleniyor..."
+            ./gradlew assembleRelease --no-daemon --stacktrace
+          else
+            echo "Keystore bulunamadı, Debug APK derleniyor..."
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Rename & collect APK
         run: |
