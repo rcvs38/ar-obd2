@@ -140,8 +140,8 @@ private fun AutoDetectBanner(db: AppDatabase) {
 }
 
 @Composable
-private fun SectionHeader(text: String) {
-    Text(text, color = CockpitColors.blue, fontWeight = FontWeight.Bold,
+private fun SectionHeader(text: Any) {
+    Text(text.toString(), color = CockpitColors.blue, fontWeight = FontWeight.Bold,
         fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
 }
 

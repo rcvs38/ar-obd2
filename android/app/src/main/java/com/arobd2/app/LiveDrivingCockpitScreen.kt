@@ -333,6 +333,10 @@ private fun CockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
 
 data class GaugeRow(val label: String, val value: String, val color: Color = CockpitColors.txt)
 
+/** GaugeRow(L8(...), ...) çağrılarını otomatik çeviren aşırı yükleme. */
+fun GaugeRow(label: L8, value: String, color: Color = CockpitColors.txt): GaugeRow =
+    GaugeRow(label.get(), value, color)
+
 @Composable
 fun GaugePanel(title: String, rows: List<GaugeRow>, detailKey: String, onDetail: (String) -> Unit) {
     Column(

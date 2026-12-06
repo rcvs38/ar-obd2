@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * OtherScreens.kt — Ana menüdeki 13 ekranın tümü:
@@ -100,9 +102,9 @@ fun Speedometer(speed: Int, max: Int, modifier: Modifier) {
 }
 
 @Composable
-fun StatBox(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+fun StatBox(label: Any, value: String, color: Color, modifier: Modifier = Modifier) {
     Column(modifier.background(CockpitColors.panel2, RoundedCornerShape(10.dp)).padding(10.dp)) {
-        Text(label, color = CockpitColors.sub, fontSize = 11.sp)
+        Text(label.toString(), color = CockpitColors.sub, fontSize = 11.sp)
         Text(value, color = color, fontWeight = FontWeight.Bold, fontSize = 16.sp)
     }
 }
@@ -284,9 +286,9 @@ fun FreezeFrameScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun FreezeRow(k: String, v: String) {
+private fun FreezeRow(k: Any, v: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Text(k, color = CockpitColors.sub, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(k.toString(), color = CockpitColors.sub, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Text(v, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }
@@ -345,10 +347,10 @@ fun BatteryTestScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun BigStat(label: String, value: String, color: Color) {
+private fun BigStat(label: Any, value: String, color: Color) {
     Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = CockpitColors.sub, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(label.toString(), color = CockpitColors.sub, fontSize = 14.sp, modifier = Modifier.weight(1f))
             Text(value, color = color, fontWeight = FontWeight.Black, fontSize = 24.sp)
         }
     }
@@ -519,7 +521,7 @@ fun AccelerationScreen(onBack: () -> Unit) {
                 }, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.acc)) {
                     Text(if (running) L8("⏹ Dur", "⏹ Stopp").get()
-                    else L8("▶ Başlat (%d km/h) ▶", "▶ Start (%d km/h)").format(target))
+                    else L8("▶ Başlat (%d km/h) ▶", "▶ Start (%d km/h)").get().format(target))
                 }
             }
         }
@@ -558,7 +560,7 @@ fun DataLoggerScreen(onBack: () -> Unit) {
                     else L8("▶ Kayda Başla", "▶ Aufzeichnen").get())
                 }
                 Spacer(Modifier.width(10.dp))
-                Text(L8("Kayıt: %d satır", "Aufzeichnung: %d Zeilen").format(count),
+                Text(L8("Kayıt: %d satır", "Aufzeichnung: %d Zeilen").get().format(count),
                     color = CockpitColors.sub, fontSize = 13.sp)
             }
             Spacer(Modifier.height(8.dp))
@@ -616,10 +618,10 @@ fun VehicleInfoScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+private fun InfoRow(label: Any, value: String) {
     Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(label, color = CockpitColors.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(label.toString(), color = CockpitColors.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
             Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
@@ -633,6 +635,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     var hexCmd by remember { mutableStateOf("22 4027") }
     var hexOut by remember { mutableStateOf("") }
     var updateMsg by remember { mutableStateOf("") }
+    val context = LocalContext.current
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             HeaderBar(T.settings.get(), onBack)
@@ -676,10 +679,10 @@ fun SettingsScreen(onBack: () -> Unit) {
                             color = CockpitColors.sub, fontSize = 11.sp)
                         Button(onClick = {
                             GitHubAutoUpdater.checkForUpdate(
-                                androidx.compose.ui.platform.LocalContext.current,
+                                context,
                                 onResult = { info ->
                                     updateMsg = if (info != null)
-                                        L8("Yeni sürüm v%s mevcut!", "Neue Version v%s verfügbar!").format(info.version)
+                                        L8("Yeni sürüm v%s mevcut!", "Neue Version v%s verfügbar!").get().format(info.version)
                                     else L8("✓ En son sürüm kullanılıyor.", "✓ Neueste Version.").get()
                                 },
                                 onError = { e -> updateMsg = L8("Hata: ", "Fehler: ").get() + e }

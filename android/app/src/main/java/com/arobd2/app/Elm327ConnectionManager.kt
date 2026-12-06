@@ -84,10 +84,12 @@ class Elm327ConnectionManager(
         val connection = manager.openDevice(driver.device) ?: throw IllegalStateException("USB izni alınamadı")
         val port = driver.ports[0]
         port.open(connection)
-        port.baudRate = 38400
-        port.setRTS(false); port.setDTR(true)
-        input = port.inputStream
-        output = port.outputStream
+        port.setParameters(38400, 8, com.hoho.android.usbserial.driver.UsbSerialPort.STOPBITS_1,
+            com.hoho.android.usbserial.driver.UsbSerialPort.PARITY_NONE)
+        port.isRTS = false
+        port.isDTR = true
+        input = port.inputStream()
+        output = port.outputStream()
         initElm()
         runReadLoop()
     }
