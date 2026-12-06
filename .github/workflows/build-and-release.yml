@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 env:
-  VERSION: 1.0.2
+  VERSION: ${{ github.ref_name }}
 
 jobs:
   build-android:
@@ -42,19 +42,24 @@ jobs:
         run: |
           gradle wrapper --gradle-version 8.9 --no-daemon
 
-      - name: Build Debug APK
+      - name: Build Release APK
         working-directory: android
         run: |
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon --stacktrace || ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Rename & collect APK
         run: |
-          APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -1)
+          # Önce release APK'yi ara, bulunamazsa debug APK'yi kullan
+          if [ -d "android/app/build/outputs/apk/release" ]; then
+            APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
+          else
+            APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -1)
+          fi
           echo "APK=$APK"
           mkdir -p release
           cp "$APK" release/AR-OBD2.apk
           cp "$APK" release/KAYTOM-GUNCEL.apk
-          cp "$APK" release/AR-OBD2-${{ env.VERSION }}.apk
+          cp "$APK" release/AR-OBD2-${VERSION}.apk
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
@@ -115,7 +120,9 @@ jobs:
           if (Test-Path "windows\Output\*.exe") {
             Copy-Item "windows\Output\*.exe" "release\"
           } else {
-            Copy-Item "dist\AR-OBD2.exe" "release\AR-OBD2_Setup-${{ env.VERSION }}.exe" -ErrorAction SilentlyContinue
+            if (Test-Path "dist\AR-OBD2.exe") {
+            Copy-Item "dist\AR-OBD2.exe" "release\AR-OBD2-Setup-${env:VERSION}.exe"
+          }
           }
           Get-ChildItem release
 
@@ -157,7 +164,7 @@ jobs:
             ### CI tarafından otomatik üretilen varlıklar:
             - `AR-OBD2.apk` — Android kurulum dosyası
             - `AR-OBD2-<version>.apk` — sürümlü APK
-            - `AR-OBD2_Setup-<version>.exe` — Windows kurulum sihirbazı
+            - `AR-OBD2-Setup-<version>.exe` — Windows kurulum sihirbazı
             - `KAYTOM-GUNCEL.apk` — güncel APK (varsayılan)
 
             ### Özellikler:
