@@ -84,10 +84,11 @@ jobs:
         working-directory: windows
         run: |
           python -m PyInstaller --noconfirm --clean --name "AR-OBD2" --onefile --windowed `
+            --distpath "..\dist" --workpath "..\build" `
             --add-data "..\assets;assets" `
             --hidden-import "serial.tools.list_ports" `
             --paths "src" "src\main.py"
-          dir dist
+          dir ..\dist
 
       - name: Install Inno Setup
         shell: pwsh
@@ -114,7 +115,7 @@ jobs:
           if (Test-Path "windows\Output\*.exe") {
             Copy-Item "windows\Output\*.exe" "release\"
           } else {
-            Copy-Item "windows\dist\AR-OBD2.exe" "release\AR-OBD2_Setup-${{ env.VERSION }}.exe" -ErrorAction SilentlyContinue
+            Copy-Item "dist\AR-OBD2.exe" "release\AR-OBD2_Setup-${{ env.VERSION }}.exe" -ErrorAction SilentlyContinue
           }
           Get-ChildItem release
 

@@ -17,6 +17,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // usb-serial-for-android (com.github.mik3y) için JitPack
+        maven("https://jitpack.io")
     }
 }
 rootProject.name = "AR-OBD2"
