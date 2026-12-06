@@ -129,6 +129,8 @@ jobs:
     name: Publish Release
     needs: [ build-android, build-windows ]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - name: Checkout
