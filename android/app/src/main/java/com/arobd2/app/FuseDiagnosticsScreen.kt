@@ -1,4 +1,4 @@
-package com.arobd2.app
+﻿package com.arobd2.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,7 +37,7 @@ fun FuseDiagnosticsScreen(onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White) }
-                Text("⚡ " + T.fuseMenu.get(), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("⚡ " + T.fuseMenu.get(), color = CockpitColors.txt, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             // 3 katman: otomatik tespit bannerı
             AutoDetectBanner(db)
@@ -158,7 +158,7 @@ private fun FuseRow(fuse: FuseDef, box: String, onClick: (Pair<String, FuseDef>)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text("#${fuse.no}  ${fuse.name}  [${fuse.amp}]",
-                color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                color = CockpitColors.txt, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             Text(fuse.tr, color = CockpitColors.sub, fontSize = 12.sp)
         }
         Text(ampColorName(fuse.amp), color = ampColorHex(fuse.amp), fontSize = 11.sp)

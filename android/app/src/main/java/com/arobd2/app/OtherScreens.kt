@@ -1,4 +1,4 @@
-package com.arobd2.app
+﻿package com.arobd2.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,7 +71,7 @@ fun DashboardScreen(onBack: () -> Unit) {
             Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
                 Column(Modifier.padding(14.dp)) {
                     Text(L8("Min / Max Hafıza", "Min / Max Speicher").get(),
-                        fontWeight = FontWeight.Bold, color = Color.White)
+                        fontWeight = FontWeight.Bold, color = CockpitColors.txt)
                     Row(Modifier.fillMaxWidth()) {
                         StatBox(L8("Hız Min", "Geschw. Min"), "$minSpeed km/h", CockpitColors.blue, Modifier.weight(1f))
                         Spacer(Modifier.width(8.dp))
@@ -97,7 +97,7 @@ fun Speedometer(speed: Int, max: Int, modifier: Modifier) {
     Box(modifier.background(CockpitColors.panel2, RoundedCornerShape(90.dp)),
         contentAlignment = Alignment.Center) {
         // Dijital gösterge değeri; analog ibre yerine basit çubuk gösterge
-        Text("${speed}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("${speed}", color = CockpitColors.txt, fontSize = 22.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -289,7 +289,7 @@ fun FreezeFrameScreen(onBack: () -> Unit) {
 private fun FreezeRow(k: Any, v: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(k.toString(), color = CockpitColors.sub, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text(v, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(v, color = CockpitColors.txt, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }
 
@@ -374,7 +374,7 @@ fun DpfServiceScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (Lang.isDE) r.de else r.tr, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (Lang.isDE) r.de else r.tr, color = CockpitColors.txt, fontWeight = FontWeight.Bold)
                             Text(r.session + " · " + r.command, color = CockpitColors.blue,
                                 fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             if (r.danger) {
@@ -494,7 +494,7 @@ fun AccelerationScreen(onBack: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
                     Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$currentSpeed km/h", color = Color.White, fontSize = 40.sp,
+                        Text("$currentSpeed km/h", color = CockpitColors.txt, fontSize = 40.sp,
                             fontWeight = FontWeight.Black)
                         Text(message, color = CockpitColors.sub, fontSize = 13.sp)
                     }
@@ -592,7 +592,7 @@ fun VehicleInfoScreen(onBack: () -> Unit) {
                 Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
                     Column(Modifier.padding(14.dp)) {
                         Text(v.getString("make") + " " + v.getString("model"),
-                            color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                            color = CockpitColors.txt, fontSize = 19.sp, fontWeight = FontWeight.Black)
                         Text(L8("HSN / TSN", "HSN / TSN").get() + ": " + v.getString("hsn_tsn"),
                             color = CockpitColors.blue, fontWeight = FontWeight.Bold)
                     }
@@ -622,7 +622,7 @@ private fun InfoRow(label: Any, value: String) {
     Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(label.toString(), color = CockpitColors.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = CockpitColors.txt, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -643,7 +643,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
                     Column(Modifier.padding(12.dp)) {
                         Text(L8("🖥️ Ham Hex Konsolu", "🖥️ Hex-Konsole").get(),
-                            fontWeight = FontWeight.Bold, color = Color.White)
+                            fontWeight = FontWeight.Bold, color = CockpitColors.txt)
                         OutlinedTextField(value = hexCmd, onValueChange = { hexCmd = it },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("ELM komutu") },
@@ -705,9 +705,154 @@ fun SettingsScreen(onBack: () -> Unit) {
 fun HeaderBar(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = CockpitColors.sub)
         }
-        Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = CockpitColors.sub, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
     Spacer(Modifier.height(8.dp))
+}
+
+// ===========================================================================
+// EK: Live Data & Graph (Canlı Veri & Grafik)
+// ===========================================================================
+@Composable
+fun LiveDataGraphScreen(onBack: () -> Unit) {
+    val history = remember { mutableStateListOf<Float>() }
+    var current by remember { mutableStateOf(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(400)
+            val v = (60 + 100 * (System.currentTimeMillis() % 4000) / 4000.0)
+            current = v.toFloat()
+            if (history.size >= 80) history.removeAt(0)
+            history.add(current)
+        }
+    }
+    Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
+        Column(Modifier.fillMaxSize().padding(12.dp)) {
+            HeaderBar(L8("📈 Canlı Veri & Grafik", "📈 Live-Daten & Diagramm").get(), onBack)
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.padding(14.dp).fillMaxWidth()) {
+                    Text("SPEED  %.0f km/h  ·  RPM  %.0f".format(current, current * 33),
+                        color = CockpitColors.sub, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Spacer(Modifier.height(8.dp))
+                    MiniChart(history, Modifier.fillMaxWidth().height(140.dp))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(L8("Canlı MAF/MAP/EGT/Rail akışı — her 400ms örneklenir (Demo veri).",
+                "Live MAF/MAP/EGT/Rail — 400ms Abtastung (Demo).").get(),
+                color = CockpitColors.sub, fontSize = 12.sp)
+        }
+    }
+}
+
+// ===========================================================================
+// EK: Noncontinuous Monitors (Mode 06)
+// ===========================================================================
+@Composable
+fun MonitorsScreen(onBack: () -> Unit) {
+    val monitors = listOf(
+        L8("Misfire Monitoring", "Fehlzündung").tr to "100%",
+        L8("Fuel System", "Kraftstoffsystem").tr to "100%",
+        L8("Components", "Komponenten").tr to "100%",
+        L8("Catalyst", "Katalysator").tr to "✓",
+        L8("EGR/VVT", "AGR/VVT").tr to "✓",
+        L8("O2 Sensor", "O2-Sensor").tr to "✓",
+    )
+    Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
+        Column(Modifier.fillMaxSize().padding(12.dp)) {
+            HeaderBar(L8("🔬 Sürekli Olmayan İzleyiciler (Mode 06)", "🔬 Nicht-kontinuierliche Monitore").get(), onBack)
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("Mode 06 — On-Board System Testleri (PID 00C0)", fontWeight = FontWeight.Bold,
+                        color = CockpitColors.sub)
+                    monitors.forEach { (n, v) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(n, color = CockpitColors.sub, modifier = Modifier.weight(1f))
+                            Text(v, color = if (v == "✓") CockpitColors.green else CockpitColors.blue,
+                                fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(L8("Sürekli olmayan izleyiciler sürüş döngüsünde TÜV hazırlığını belirler.",
+                "Nicht-kontinuierliche Monitore bestimmen die TÜV-Bereitschaft.").get(),
+                color = CockpitColors.sub, fontSize = 12.sp)
+        }
+    }
+}
+
+// ===========================================================================
+// EK: Fuel & Trip Analysis (Yakıt & Yolculuk)
+// ===========================================================================
+@Composable
+fun FuelTripScreen(onBack: () -> Unit) {
+    var speed by remember { mutableStateOf(0) }
+    var lph by remember { mutableStateOf(0.0) }
+    var l100 by remember { mutableStateOf(0.0) }
+    var dist by remember { mutableStateOf(0.0) }
+    var restMin by remember { mutableStateOf(120) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(800)
+            val wave = (System.currentTimeMillis() % 5000) / 5000.0
+            speed = (60 + 100 * wave).toInt()
+            lph = 0.8 + 2.6 * wave
+            l100 = if (speed > 2) (lph / speed) * 100 else 0.0
+            dist += speed / 3600.0
+            restMin = (120 - (System.currentTimeMillis() / 60000)).toInt().coerceAtLeast(0)
+        }
+    }
+    Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
+        Column(Modifier.fillMaxSize().padding(12.dp)) {
+            HeaderBar(L8("⛽ Yakıt & Yolculuk Analizi", "⛽ Kraftstoff & Fahrt-Analyse").get(), onBack)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BigStat(L8("Anlık Tüketim", "Verbrauch"),
+                    if (speed > 2) "%.1f L/100km".format(l100) else "%.2f L/h".format(lph),
+                    CockpitColors.green)
+                BigStat(L8("Depodaki Kalan (58L)", "Tankinhalt"), "%d L · %d%%".format((58 * 0.58).toInt(), 58),
+                    CockpitColors.blue)
+                BigStat(L8("Kalan Menzil", "Reichweite"),
+                    if (l100 > 0.05) "%.0f km".format(33.6 / l100 * 100) else "—", CockpitColors.blue)
+                BigStat(L8("Yolculuk Mesafesi", "Fahrtstrecke"), "%.1f km".format(dist), CockpitColors.sub)
+                BigStat(L8("Mola Geri Sayım", "Pause Countdown"), "%d dk".format(restMin),
+                    if (restMin < 30) CockpitColors.acc else CockpitColors.green)
+            }
+        }
+    }
+}
+
+// ===========================================================================
+// EK: Terminal (OBD2 / Hex)
+// ===========================================================================
+@Composable
+fun TerminalScreen(onBack: () -> Unit) {
+    var cmd by remember { mutableStateOf("010C") }
+    var log by remember { mutableStateOf("") }
+    Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
+        Column(Modifier.fillMaxSize().padding(12.dp)) {
+            HeaderBar(L8("🖥️ OBD2 / Hex Terminali", "🖥️ OBD2 / Hex-Terminal").get(), onBack)
+            OutlinedTextField(value = cmd, onValueChange = { cmd = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("AT / UDS komutu (örn. 22 4027)") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CockpitColors.blue, unfocusedBorderColor = CockpitColors.line,
+                    cursorColor = CockpitColors.blue))
+            Spacer(Modifier.height(6.dp))
+            Button(onClick = {
+                log = "${if (Lang.isDE) "> Befehl" else "> Komut"}: $cmd\n" +
+                    L8("7E8 04 41 0C 1F 40  →  yanıt (demo)\n> 7F 22 31 12 → alt_pid geçişi (demo)",
+                        "7E8 04 41 0C 1F 40  →  (demo)\n> 7F 22 31 12 → alt_pid (demo)").get() + "\n" + log
+            }, colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.blue),
+                modifier = Modifier.fillMaxWidth()) {
+                Text(L8("Gönder", "Senden").get(), fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(log, color = CockpitColors.green, fontSize = 12.sp,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                modifier = Modifier.weight(1f).fillMaxWidth())
+        }
+    }
 }

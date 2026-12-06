@@ -25,16 +25,18 @@ import kotlinx.coroutines.launch
  * "ℹ️ DETAY / AÇIKLAMA" butonu (BottomSheet/modal açılır).
  */
 object CockpitColors {
-    val bg = Color(0xFF0B1220)
-    val panel = Color(0xFF141C2E)
-    val panel2 = Color(0xFF1A2438)
-    val line = Color(0xFF26324B)
-    val txt = Color(0xFFE8EEF8)
-    val sub = Color(0xFF8FA2C0)
-    val acc = Color(0xFFE63946)
-    val green = Color(0xFF2ECC71)
+    // Turkuaz (Türkis) Car Scanner teması
+    val bg = Color(0xFFF5F7F8)      // açık gri-beyaz arka plan
+    val panel = Color(0xFFFFFFFF)   // beyaz kartlar
+    val panel2 = Color(0xFFE0F7FA)  // açık turkuaz kart içi
+    val line = Color(0xFFB2EBF2)    // ince turkuaz çizgi
+    val txt = Color(0xFF004D40)     // koyu teal metin
+    val sub = Color(0xFF00838F)     // koyu turkuaz alt metin
+    val acc = Color(0xFFE53935)     // kırmızı (bağlantı kes / alarm)
+    val green = Color(0xFF00897B)   // turkuaz yeşil (bağlandı / CONNECT)
     val amber = Color(0xFFF1C40F)
-    val blue = Color(0xFF38BDF8)
+    val blue = Color(0xFF00ACC1)    // canlı turkuaz vurgu
+    val header = Color(0xFF00ACC1)  // üst bar
 }
 
 data class GaugeValue(val voltage: Double, val current: Double, val soc: Int, val soh: Double,
@@ -209,7 +211,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                 IconButton(onClick = onBack) {
                     Icon(Icons.Filled.ArrowBack, null, tint = Color.White)
                 }
-                Text("🚗 " + T.liveCockpit.get(), color = Color.White,
+                Text("🚗 " + T.liveCockpit.get(), color = CockpitColors.blue,
                     fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.verticalScroll(rememberScrollState())) {

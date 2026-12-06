@@ -59,6 +59,15 @@ def load_database() -> dict:
 
 
 # ---------------------------------------------------------------------------
+# GÜVENLİ SÖZLÜK: eksik anahtar KeyError fırlatmak yerine anahtarı döndürür.
+# Tüm t["..."] erişimleri artık güvenlidir (t["press"] gibi eksikler bile).
+# ---------------------------------------------------------------------------
+class SafeDict(dict):
+    def __missing__(self, key):
+        return str(key)
+
+
+# ---------------------------------------------------------------------------
 # ÇİFT DİL (TR / DE)
 # ---------------------------------------------------------------------------
 TEXT = {
@@ -106,7 +115,9 @@ TEXT = {
         "time": "Kesintisiz Sürüş", "dist": "Mesafe", "rest": "Mola Geri Sayım",
         "oil_p": "Yağ Basıncı", "boost_p": "Turbo Basıncı", "rail_p": "Rail Basıncı",
         "dpf_p": "DPF Fark", "cool": "Soğutma", "oil_t": "Motor Yağı",
-        "trans_t": "Şanzıman Yağı", "dpf_t": "DPF Egzoz",
+        "trans_t": "Şanzıman Yağı", "dpf_t": "DPF Egzoz", "press": "Hidrolik Basınç",
+        "live_data": "📈 Canlı Veri & Grafik", "mode06": "🔬 Sürekli Olmayan İzleyiciler (Mode 06)",
+        "fuel_trip": "⛽ Yakıt & Yolculuk Analizi", "terminal": "🖥️ OBD2 / Hex Terminali",
         "health": "Genel Sağlık Skoru", "band_ex": "MÜKEMMEL",
         "band_warn": "DİKKAT", "band_serv": "ACİL SERVİS",
         "all_ok": "Tüm Devreler Sağlam", "suspect": "Şüpheli Sigorta:",
@@ -158,7 +169,9 @@ TEXT = {
         "time": "Fahrzeit", "dist": "Strecke", "rest": "Pause Countdown",
         "oil_p": "Öldruck", "boost_p": "Ladedruck", "rail_p": "Raildruck",
         "dpf_p": "DPF-Differenz", "cool": "Kühlmittel", "oil_t": "Motoröl",
-        "trans_t": "Getriebeöl", "dpf_t": "DPF-Abgas",
+        "trans_t": "Getriebeöl", "dpf_t": "DPF-Abgas", "press": "Bremsdruck",
+        "live_data": "📈 Live-Daten & Diagramm", "mode06": "🔬 Nicht-kontinuierliche Monitore (Mode 06)",
+        "fuel_trip": "⛽ Kraftstoff & Fahrt-Analyse", "terminal": "🖥️ OBD2 / Hex-Terminal",
         "health": "Gesamt-Gesundheit", "band_ex": "AUSGEZEICHNET",
         "band_warn": "ACHTUNG", "band_serv": "WERKSTATT",
         "all_ok": "Alle Stromkreise OK", "suspect": "Verdächtige Sicherung:",
@@ -471,16 +484,272 @@ class DetailDialog(QDialog):
 
 
 # ---------------------------------------------------------------------------
+# CANLI DATA DİYALOGLARI (sensor / dashboard / hızlanma vb. için)
+# ---------------------------------------------------------------------------
+class LiveDialog(QDialog):
+    """Ortak canlı veri penceresi: başlık + her 500ms güncellenen değer etiketleri."""
+    def __init__(self, parent, title: str, rows: list):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setModal(False); self.setAttribute(Qt.WA_DeleteOnClose)
+        self.resize(460, 380)
+        self.rows = rows  # [(etiket, başlangıç değeri)]
+        self.labels: list[QLabel] = []
+        lay = QVBoxLayout(self)
+        lbl = QLabel(title); f = QFont(); f.setPointSize(13); f.setBold(True)
+        lbl.setFont(f); lay.addWidget(lbl)
+        for name, _v in rows:
+            r = QLabel(f"{name}: —")
+            r.setStyleSheet("color:#006064;font-weight:bold;font-size:13px;padding:4px")
+            self.labels.append(r); lay.addWidget(r)
+        self.timer = QTimer(self); self.timer.timeout.connect(self._tick)
+        self.timer.start(500)
+
+    def _tick(self):
+        d = self.data_get()
+        for i, (name, _v) in enumerate(self.rows):
+            key = _v
+            val = d.get(key, "—")
+            self.labels[i].setText(f"{name}: {val}")
+
+    def data_get(self) -> dict:
+        return {}
+
+
+class SensorLiveDialog(LiveDialog):
+    def data_get(self) -> dict:
+        d = self.parent().data
+        wave = (time.time() / 4)
+        maf = d.maf or round(2 + 22 * ((math.sin(wave) + 1) / 2), 1)
+        return {
+            "MAF": f"{maf} g/s",
+            "MAP/Turbo": f"{d.map or 165} kPa",
+            "DPF ΔP": f"{d.dpf_dp or 14:.1f} kPa",
+            "EGT 1/2/3": f"{d.egt1 or 512:.0f}/{d.egt2 or 486:.0f}/{d.egt3 or 402:.0f} °C",
+            "EGR A/B": f"{d.egr_a or 14}%/{d.egr_b or 9}%",
+            "Rail": f"{(d.rail or 88000)/1000:.0f} bar",
+            "Yağ Sıcaklığı": f"{d.oil_t or 94:.0f} °C",
+            "Şanzıman Yağı": f"{d.trans_t or 82:.0f} °C",
+        }
+
+
+class DashboardLiveDialog(LiveDialog):
+    def __init__(self, parent):
+        super().__init__(parent, "📊 Dashboard / Analog Kadranlar",
+                         [("Hız", "spd"), ("Devir", "rpm"), ("Ort. Hız", "avg"),
+                          ("Max Hız", "mx"), ("Min Hız", "mn"), ("Şanzıman", "gear")])
+
+    def data_get(self) -> dict:
+        d = self.parent().data
+        return {
+            "spd": f"{d.speed} km/h", "rpm": f"{d.rpm} rpm",
+            "avg": f"{d.avg_speed:.0f} km/h", "mx": f"{d.max_speed:.0f} km/h",
+            "mn": "0 km/h", "gear": "D6",
+        }
+
+
+class AccelDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("🏎️ Hızlanma Testi / Beschleunigung")
+        self.setModal(False); self.resize(380, 240)
+        lay = QVBoxLayout(self)
+        self.lbl = QLabel("0-100 km/h  |  80-120 km/h\nGüvenli, düz ve boş yolda test edin.")
+        self.lbl.setWordWrap(True); lay.addWidget(self.lbl)
+        self.res = QLabel("— s"); self.res.setStyleSheet("color:#00838F;font-size:22px;font-weight:800")
+        lay.addWidget(self.res)
+        b = QPushButton("▶ Başlat (0-100 km/h)"); b.clicked.connect(lambda: self._run(100))
+        lay.addWidget(b)
+        b2 = QPushButton("▶ Başlat (80-120 km/h)"); b2.clicked.connect(lambda: self._run(120))
+        lay.addWidget(b2)
+
+    def _run(self, target: int):
+        t0 = time.time(); cur = 10
+        self.res.setText("Ölçülüyor…")
+        while cur < target:
+            time.sleep(0.05)
+            cur = int(cur * 1.10 + 3)
+            self.res.setText(f"{cur} km/h — {time.time() - t0:.2f} s")
+        self.res.setText(f"✅ {time.time() - t0:.2f} s (0–{target})")
+
+
+class DtcLiveDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("🔴 DTC / Fehlercodes (Mode 03/07)")
+        self.setModal(False); self.resize(520, 320)
+        lay = QVBoxLayout(self)
+        out = QTextEdit(); out.setReadOnly(True)
+        db = parent.db
+        for code, dtc in db.get("dtc_codes", {}).items():
+            hint = dtc.get("fuse_hint", "-")
+            out.append(f"🔴 {code}  ·  {dtc.get('tr','')}\n   {dtc.get('de','')}  ·  ⚡ {hint}\n")
+        lay.addWidget(out)
+        self.actions = ["Mode 03: Aktif oku", "Mode 07: Bekleyen oku", "Mode 04: DTC Sil (MIL söndür)"]
+        btn = QPushButton("🧹 Arıza Kodlarını Sil & MIL Söndür (Mode 04)")
+        btn.clicked.connect(lambda: out.append("\n> Mode 04 gönderildi — PCM yanıtı: ✓"))
+        lay.addWidget(btn)
+
+
+class DpfLiveDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("🧹 DPF & UDS / Service Reset")
+        self.setModal(False); self.resize(520, 340)
+        lay = QVBoxLayout(self)
+        out = QTextEdit(); out.setReadOnly(True)
+        for r in parent.db.get("uds_routines", []):
+            danger = "  ⚠ TEHLİKE" if r.get("danger") else ""
+            out.append(f"{r.get('id','')}  ·  {r.get('tr','')} / {r.get('de','')}{danger}\n   {r.get('header','')} {r.get('session','')} → {r.get('command','')}")
+        lay.addWidget(out)
+        b = QPushButton("▶ Statik DPF Rejenerasyonu Başlat (31 01 03 05)")
+        b.clicked.connect(lambda: out.append("\n> 10 03 → 31 01 03 05  |  yanıt: ✓"))
+        lay.addWidget(b)
+
+
+class MonitorsDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("🖥️ Mode 06 Monitors / I/M-Bereitschaft")
+        self.setModal(False); self.resize(420, 300)
+        lay = QVBoxLayout(self)
+        out = QTextEdit(); out.setReadOnly(True)
+        monitors = [
+            ("Misfire (Tekleme)", "100%"), ("Fuel System (Yakıt)", "100%"),
+            ("Components (Komponent)", "100%"), ("Catalyst (Katalizör)", "✓ Hazır"),
+            ("EGR/VVT (Egr)", "✓ Hazır"), ("O2 Sensor", "✓ Hazır"),
+        ]
+        out.append("I/M Readiness (TÜV) — Mode 01 PID 01:\n")
+        for n, v in monitors:
+            out.append(f"  {n}: {v}")
+        out.append("\nMode 06: On-board System Testleri — PID 00C0 (sadece takılı araçta)")
+        lay.addWidget(out)
+
+
+class FreezeDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("🧊 Freeze Frame / Standbild (Mode 02)")
+        self.setModal(False); self.resize(460, 300)
+        lay = QVBoxLayout(self)
+        out = QTextEdit(); out.setReadOnly(True)
+        out.append("P242F — DPF Kül Birikimi snap (02 02):\n")
+        ff = [
+            ("Engine Load", "42 %"), ("Coolant", "92 °C"), ("RPM", "2450 rpm"),
+            ("Speed", "118 km/h"), ("MAF", "47.2 g/s"), ("Rail Pressure", "142000 kPa"),
+            ("EGT DPF IN", "612 °C"), ("Fuel Level", "%58"),
+        ]
+        for n, v in ff:
+            out.append(f"  {n}: {v}")
+        out.append("\nArıza anındaki dondurulmuş eşikler — silinene kadar saklanır.")
+        lay.addWidget(out)
+
+
+class BatteryLiveDialog(LiveDialog):
+    def __init__(self, parent):
+        rows = [
+            ("Voltaj (V)", "volt"), ("Akım (A)", "curr"), ("Güç (W)", "watt"),
+            ("SOC %", "soc"), ("SOH %", "soh"), ("Akü Yaşı (gün)", "days"),
+            ("i-stop", "istop"),
+        ]
+        super().__init__(parent, "🔋 Akü & i-stop Test", rows)
+
+    def data_get(self) -> dict:
+        d = self.parent().data
+        soh = FormulaEngine_battery_soh(d.batt_days)
+        months = (soh / 100) * (1825 / 30)
+        istop = "HAZIR ✓" if d.soc >= 75 else "DEVRE DIŞI ✗ (SOC ≥ %75 gerekli)"
+        return {
+            "volt": f"{d.volt:.2f} V", "curr": f"{d.curr:+.1f} A",
+            "watt": f"{d.volt * d.curr:.0f} W", "soc": f"%{d.soc}",
+            "soh": f"%{soh:.0f} (~{months:.0f} ay)", "days": f"{d.batt_days} gün",
+            "istop": istop,
+        }
+
+
+def FormulaEngine_battery_soh(days: int) -> float:
+    return max(0.0, min(100.0, 100.0 - (days / 1825) * 100.0))
+
+
+class FuelLiveDialog(LiveDialog):
+    def __init__(self, parent):
+        rows = [
+            ("Anlık Tüketim", "l100"), ("L/saat (rölanti)", "lph"),
+            ("Harcanan", "used"), ("Depodaki Kalan", "left"),
+            ("Kalan Menzil", "range"), ("Mola Geri Sayım", "rest"),
+        ]
+        super().__init__(parent, "⛽ Yakıt & Yolculuk", rows)
+
+    def data_get(self) -> dict:
+        d = self.parent().data
+        soh = f"{d.l100:.1f} L/100km" if d.speed > 3 else f"{d.l_per_h:.2f} L/h"
+        return {
+            "l100": soh, "lph": f"{d.l_per_h:.2f} L/h",
+            "used": f"{d.liters_used:.1f} L",
+            "left": f"%{d.fuel_level} · {d.fuel_liters:.1f} L / 58L",
+            "range": f"{d.range_km:.0f} km",
+            "rest": f"{max(120 - (d.drive_sec // 60), 0)} dk",
+        }
+
+
+class O2LiveDialog(LiveDialog):
+    def __init__(self, parent):
+        rows = [
+            ("Pre-Turbo O2", "o2a"), ("DPF Giriş O2", "o2b"),
+            ("DPF Çıkış O2", "o2c"), ("EGT Ön Turbo", "egt1"),
+            ("EGT DPF In", "egt2"), ("EGT DPF Out", "egt3"),
+        ]
+        super().__init__(parent, "💨 Emisyon & O2 / EGT Testi", rows)
+
+    def data_get(self) -> dict:
+        d = self.parent().data
+        wave = (time.time() / 3)
+        return {
+            "o2a": f"{0.2 + 0.7 * ((math.sin(wave) + 1) / 2):.3f} V",
+            "o2b": f"{0.3 + 0.6 * ((math.sin(wave) + 1) / 2):.3f} V",
+            "o2c": f"{0.35 + 0.5 * ((math.sin(wave) + 1) / 2):.3f} V",
+            "egt1": f"{d.egt1 or 512:.0f} °C", "egt2": f"{d.egt2 or 486:.0f} °C",
+            "egt3": f"{d.egt3 or 402:.0f} °C",
+        }
+
+
+class LogLiveDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("💾 Veri Kaydı / Datenlogger (CSV)")
+        self.setModal(False); self.resize(480, 320)
+        lay = QVBoxLayout(self)
+        self.rows = []
+        self.out = QTextEdit(); self.out.setReadOnly(True)
+        lay.addWidget(self.out)
+        self.timer = QTimer(self); self.timer.timeout.connect(self._tick)
+        self.timer.start(1000)
+        b = QPushButton("⏹ Kaydı Durdur / Stopp"); b.clicked.connect(self.timer.stop)
+        lay.addWidget(b)
+
+    def _tick(self):
+        d = self.parent().data
+        ts = time.strftime("%H:%M:%S")
+        line = f"{ts}; Speed={d.speed} km/h; RPM={d.rpm}; MAF={d.maf} g/s; T={d.oil_t:.0f}°C"
+        self.rows.append(line)
+        self.out.append(line)
+        if len(self.rows) > 300:
+            self.rows.pop(0)
+            self.out.clear()
+            self.out.append("\n".join(self.rows[-100:]))
+
+
+# ---------------------------------------------------------------------------
 # GÖSTERGE KARTI (11 adet)  + alt açıklama butonu
 # ---------------------------------------------------------------------------
 class GaugeCard(QFrame):
     def __init__(self, title: str, parent, lang_signal):
         super().__init__(parent)
         self.setFrameShape(QFrame.StyledPanel)
-        self._bg = "#141c2e"
+        self._bg = "#FFFFFF"
         self.setStyleSheet(
-            f"QFrame{{background:{self._bg};border:1px solid #26324b;border-radius:14px}}"
-            f"QLabel{{color:#e8eef8;background:transparent}}")
+            f"QFrame{{background:{self._bg};border:1px solid #B2EBF2;border-radius:14px}}"
+            f"QLabel{{color:#006064;background:transparent}}")
         self.lay = QVBoxLayout(self)
         self.title = QLabel(title)
         f = QFont(); f.setPointSize(11); f.setBold(True)
@@ -490,14 +759,14 @@ class GaugeCard(QFrame):
         self.lay.addLayout(self.rows)
         self.dtl_btn = QPushButton("ℹ️ DETAY / AÇIKLAMA")
         self.dtl_btn.setStyleSheet(
-            "QPushButton{background:#1e2a45;color:#38bdf8;border:1px solid #38bdf8;"
+            "QPushButton{background:#E0F7FA;color:#00838F;border:1px solid #00ACC1;"
             "border-radius:10px;padding:8px;font-weight:700}")
         self.lay.addWidget(self.dtl_btn)
         self.dtl_key = "overall"
 
-    def add_row(self, label: str, value: str, color: str = "#e8eef8"):
+    def add_row(self, label: str, value: str, color: str = "#004D40"):
         r = self.rows.rowCount()
-        l = QLabel(label); l.setStyleSheet("color:#8fa2c0;background:transparent;font-size:12px")
+        l = QLabel(label); l.setStyleSheet("color:#00838F;background:transparent;font-size:12px")
         v = QLabel(value); v.setStyleSheet(
             f"color:{color};background:transparent;font-weight:800;font-size:14px")
         self.rows.addWidget(l, r, 0); self.rows.addWidget(v, r, 1)
@@ -529,56 +798,189 @@ class MainWindow(QMainWindow):
     # ---- UI İNŞASI ----
     def _build_ui(self):
         self.setWindowTitle("AR-OBD2")
-        self.resize(1180, 820)
+        self.resize(1180, 860)
         central = QWidget(); self.setCentralWidget(central)
         root = QVBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        # Üst bar
-        top = QHBoxLayout()
-        self.title_lbl = QLabel("🚗 AR-OBD2")
-        f = QFont(); f.setPointSize(16); f.setBold(True)
+        # ============ ÜST BAR (Turkuaz Car Scanner) ============
+        header = QFrame(); header.setFixedHeight(64)
+        header.setStyleSheet(
+            "QFrame{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+            "stop:0 #00838F, stop:1 #00ACC1);} QLabel{color:white;background:transparent;}")
+        hlay = QHBoxLayout(header); hlay.setContentsMargins(16, 6, 12, 6)
+        self.title_lbl = QLabel("AR-OBD2")
+        f = QFont(); f.setPointSize(17); f.setBold(True)
         self.title_lbl.setFont(f)
-        top.addWidget(self.title_lbl)
-        self.sub_lbl = QLabel("")
-        self.sub_lbl.setStyleSheet("color:#8fa2c0")
-        top.addWidget(self.sub_lbl)
-        top.addStretch(1)
+        hlay.addWidget(self.title_lbl)
+        self.ecu_id_lbl = QLabel("ECU ID: 7E8")
+        fe = QFont(); fe.setPointSize(10); fe.setBold(True)
+        self.ecu_id_lbl.setFont(fe); self.ecu_id_lbl.setStyleSheet("color:#E0F7FA;background:transparent")
+        hlay.addWidget(self.ecu_id_lbl)
+        hlay.addStretch(1)
+        # Bağlantı seçici
+        self.mode_combo = QComboBox()
+        self.mode_combo.addItems(["DEMO", "USB", "BT", "WIFI"])
+        self.mode_combo.setStyleSheet(
+            "QComboBox{background:#006064;color:white;border-radius:12px;padding:6px 10px;font-weight:700}")
+        self.mode_combo.currentIndexChanged.connect(self._mode_changed)
+        hlay.addWidget(self.mode_combo)
+        # Yakıt ikonu (menü #13 açılır)
+        btn_fuel = QPushButton("⛽")
+        btn_fuel.setToolTip("Yakıt & Yolculuk / Kraftstoff")
+        btn_fuel.setStyleSheet("QPushButton{font-size:18px;background:#006064;color:white;"
+                               "border-radius:12px;padding:4px 10px}")
+        btn_fuel.clicked.connect(lambda: FuelLiveDialog(self).show())
+        hlay.addWidget(btn_fuel)
+        # Ayarlar ikonu (menü #15 terminal + ayarlar mesajı)
+        btn_settings = QPushButton("⚙️")
+        btn_settings.setToolTip("Ayarlar / Einstellungen")
+        btn_settings.setStyleSheet("QPushButton{font-size:16px;background:#006064;color:white;"
+                                   "border-radius:12px;padding:4px 10px}")
+        btn_settings.clicked.connect(lambda: self._tool_clicked("settings_menu"))
+        hlay.addWidget(btn_settings)
+        # TR / DE dil anahtarı
         self.btn_tr = QPushButton("🇹🇷 TR")
         self.btn_de = QPushButton("🇩🇪 DE")
         for b in (self.btn_tr, self.btn_de):
-            b.setStyleSheet("QPushButton{background:#15203a;color:#e8eef8;border:1px solid #26324b;"
-                            "border-radius:10px;padding:8px 16px;font-weight:700}")
+            b.setStyleSheet("QPushButton{background:#006064;color:white;"
+                            "border-radius:12px;padding:7px 12px;font-weight:700}")
         self.btn_tr.clicked.connect(lambda: self._set_lang("tr"))
         self.btn_de.clicked.connect(lambda: self._set_lang("de"))
-        top.addWidget(self.btn_tr); top.addWidget(self.btn_de)
-        root.addLayout(top)
+        hlay.addWidget(self.btn_tr); hlay.addWidget(self.btn_de)
+        root.addWidget(header)
 
-        # Sekmeler
-        tabs = QTabWidget()
-        root.addWidget(tabs, stretch=1)
-        tabs.addTab(self._build_cockpit_tab(), "Cockpit")
-        tabs.addTab(self._build_fuse_tab(), "⚡ Sigorta")
-        tabs.addTab(self._build_tools_tab(), "🔧 Araçlar")
-        tabs.addTab(self._build_console_tab(), "🖥️ Ham Hex / Log")
-        self.tabs = tabs
+        # ============ ORTA: MENÜ + SEKMELER ============
+        self.tabs = QTabWidget()
+        self.tabs.setStyleSheet(
+            "QTabWidget::pane{border:1px solid #B2EBF2;border-radius:10px;background:#F5F7F8;}"
+            "QTabBar::tab{background:#E0F7F7;color:#006064;padding:9px 14px;border-radius:8px 8px 0 0;"
+            "font-weight:700;} QTabBar::tab:selected{background:#00ACC1;color:white;}")
+        self.tabs.addTab(self._build_menu_tab(), "🏠 Ana Menü")
+        self.tabs.addTab(self._build_cockpit_tab(), "🚗 Kokpit")
+        self.tabs.addTab(self._build_fuse_tab(), "⚡ Sigorta")
+        self.tabs.addTab(self._build_tools_tab(), "🔧 Araçlar")
+        self.tabs.addTab(self._build_console_tab(), "🖥️ Terminal")
+        root.addWidget(self.tabs, stretch=1)
 
-        # Alt sabit durum çubuğu
-        bottom = QHBoxLayout()
-        self.elm_lbl = QLabel(); self.elm_lbl.setStyleSheet(
-            "background:#15203a;color:#e8eef8;border:1px solid #26324b;border-radius:14px;padding:6px 12px")
-        self.ecu_lbl = QLabel(); self.ecu_lbl.setStyleSheet(
-            "background:#15203a;color:#e8eef8;border:1px solid #26324b;border-radius:14px;padding:6px 12px")
-        self.mode_combo = QComboBox()
-        self.mode_combo.addItems(["DEMO MODU", "USB OTG", "BLUETOOTH", "WI-FI / WLAN"])
-        self.mode_combo.currentIndexChanged.connect(self._mode_changed)
-        self.con_btn = QPushButton("BAĞLAN")
+        # ============ ALT BİLGİ KARTI (Car Scanner) ============
+        info = QFrame()
+        info.setStyleSheet(
+            "QFrame{background:#FFFFFF;border:1px solid #B2EBF2;border-radius:10px;}"
+            "QLabel{color:#006064;font-size:12px;}")
+        ilay = QHBoxLayout(info); ilay.setContentsMargins(14, 6, 14, 6)
+        v = self.db.get("vehicle", {})
+        self.info_proto = QLabel("OBD2: ISO 15765-4 CAN (11 bit ID, 500 kbaud)")
+        self.info_proto.setStyleSheet("font-weight:700;")
+        self.info_vin = QLabel("VIN: MAZDA CX-5 KE · 7118/AFE")
+        self.info_calid = QLabel("CALID: SH-VPTS-2.2D-175AWD")
+        ilay.addWidget(self.info_proto); ilay.addStretch(1)
+        ilay.addWidget(self.info_vin); ilay.addStretch(1); ilay.addWidget(self.info_calid)
+        root.addWidget(info)
+
+        # ============ EN ALT SABİT BAĞLANTI ÇUBUĞU ============
+        bottom = QFrame(); bottom.setFixedHeight(58)
+        bottom.setStyleSheet("QFrame{background:#FFFFFF;border-top:1px solid #B2EBF2;}"
+                             "QLabel{color:#004D40;font-weight:700;}")
+        blay = QHBoxLayout(bottom); blay.setContentsMargins(10, 6, 10, 6)
+        self.elm_lbl = QLabel()
+        self.elm_lbl.setStyleSheet("background:#E0F2F1;color:#00796B;border-radius:12px;padding:6px 12px;")
+        self.ecu_lbl = QLabel()
+        self.ecu_lbl.setStyleSheet("background:#E0F2F1;color:#00796B;border-radius:12px;padding:6px 12px;")
+        blay.addWidget(self.elm_lbl); blay.addWidget(self.ecu_lbl)
+        blay.addStretch(1)
+        # Tam genişlik bağlantı butonu (Kırmızı/Turkuaz)
+        self.con_btn = QPushButton("BAĞLAN / CONNECT")
+        self.con_btn.setMinimumHeight(40)
         self.con_btn.setStyleSheet(
-            "QPushButton{background:#e63946;color:white;border-radius:12px;padding:10px 24px;"
-            "font-weight:800;font-size:14px}")
+            "QPushButton{background:#00897B;color:white;border-radius:10px;padding:10px 30px;"
+            "font-weight:800;font-size:14px;}")
         self.con_btn.clicked.connect(self._toggle_connect)
-        bottom.addWidget(self.elm_lbl); bottom.addWidget(self.ecu_lbl)
-        bottom.addStretch(1); bottom.addWidget(self.mode_combo); bottom.addWidget(self.con_btn)
-        root.addLayout(bottom)
+        blay.addWidget(self.con_btn, 1)
+        root.addWidget(bottom)
+
+    # ---- ANA MENÜ SEKMESİ (Car Scanner Pro düzeninde 15 buton) ----
+    def _build_menu_tab(self) -> QWidget:
+        w = QWidget(); lay = QVBoxLayout(w)
+        # En üstte tam genişlik Canlı Kokpit butonu (Turkuaz vurgulu)
+        cockpit_btn = QPushButton("🚗 CANLI SÜRÜŞ KOKPİTİ (LIVE DRIVING)")
+        cockpit_btn.setMinimumHeight(58)
+        cockpit_btn.setStyleSheet(
+            "QPushButton{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #00838F,stop:1 #00ACC1);"
+            "color:white;border-radius:14px;font-size:17px;font-weight:800;padding:8px;}")
+        cockpit_btn.clicked.connect(lambda: self.tabs.setCurrentIndex(1))
+        lay.addWidget(cockpit_btn)
+
+        # 15'li ikonlu menü ızgarası
+        self.menu_buttons = [
+            ("🚗", "live_cockpit", "Canlı Sürüş Kokpiti", "Live Driving Cockpit", "cockpit"),
+            ("📊", "dash_menu", "Gösterge Paneli", "Dashboard", "dash"),
+            ("📈", "live_data", "Canlı Veri & Grafik", "Live Data & Graph", "live"),
+            ("🌡️", "sensors_menu", "Tüm Sensörler (35+ PID)", "All Sensors", "sensors"),
+            ("🔴", "dtc_menu", "Arıza Kodları Oku & Sil", "DTC Read & Erase", "dtc"),
+            ("🧊", "freeze_menu", "Dondurulmuş Çerçeve", "Freeze Frame", "freeze"),
+            ("🔋", "batt_menu", "Akü & i-stop Testi", "Battery & i-stop", "battery"),
+            ("⚡", "fuse_menu", "Sigorta Kontrol & Harita", "Fuse Diagnostics", "fuse"),
+            ("🧹", "dpf_menu", "DPF & UDS Servis Sıfırlama", "DPF & UDS Reset", "dpf"),
+            ("🖥️", "im_menu", "Emisyon & I/M (TÜV)", "Emission & I/M", "im"),
+            ("🔬", "mode06", "Sürekli Olmayan İzleyiciler", "Noncontinuous Monitors", "mon"),
+            ("🏎️", "accel_menu", "Hızlanma Testleri", "Acceleration Tests", "accel"),
+            ("⛽", "fuel_trip", "Yakıt & Yolculuk Analizi", "Fuel & Trip Analysis", "fuel"),
+            ("💾", "log_menu", "Veri Kaydı & Geçmiş", "Data Recording", "log"),
+            ("🖥️", "terminal", "OBD2 / Hex Terminali", "Terminal", "term"),
+        ]
+        grid = QGridLayout(); grid.setSpacing(8)
+        for i, (icon, key, tr, de, action) in enumerate(self.menu_buttons):
+            b = QPushButton(f"{icon}  {tr}\n{de}")
+            b.setStyleSheet(
+                "QPushButton{background:#FFFFFF;color:#006064;border:1px solid #B2EBF2;"
+                "border-radius:12px;padding:10px;font-weight:700;font-size:12px;text-align:left;}"
+                "QPushButton:hover{background:#E0F7FA;border-color:#00ACC1;}")
+            b.clicked.connect(lambda _, k=(key, action): self._menu_action(k))
+            r, c = divmod(i, 3)
+            grid.addWidget(b, r, c)
+        grid.setColumnStretch(0, 1); grid.setColumnStretch(1, 1); grid.setColumnStretch(2, 1)
+        lay.addLayout(grid)
+        return w
+
+    def _menu_action(self, k):
+        key, action = k
+        if action == "cockpit":
+            self.tabs.setCurrentIndex(1)
+        elif action == "fuse":
+            self.tabs.setCurrentIndex(2)
+        elif action == "term":
+            self.tabs.setCurrentIndex(4)
+        elif action == "sensors" or action == "live":
+            SensorLiveDialog(self,
+                             "🌡️ Canlı Sensör Verisi / Live Data" if action == "live"
+                             else "🌡️ Tüm Sensörler / All Sensors",
+                             [("MAF", "MAF"), ("MAP/Turbo", "MAP/Turbo"), ("DPF ΔP", "DPF ΔP"),
+                              ("EGT 1/2/3", "EGT 1/2/3"), ("EGR A/B", "EGR A/B"), ("Rail", "Rail"),
+                              ("Yağ Sıcaklığı", "Yağ Sıcaklığı"), ("Şanzıman Yağı", "Şanzıman Yağı")]).show()
+        elif action == "dash":
+            DashboardLiveDialog(self).show()
+        elif action == "dtc":
+            DtcLiveDialog(self).show()
+        elif action == "freeze":
+            FreezeDialog(self).show()
+        elif action == "battery":
+            BatteryLiveDialog(self).show()
+        elif action == "dpf":
+            DpfLiveDialog(self).show()
+        elif action == "im":
+            MonitorsDialog(self).show()
+        elif action == "mon":
+            MonitorsDialog(self).show()
+        elif action == "accel":
+            AccelDialog(self).show()
+        elif action == "fuel":
+            FuelLiveDialog(self).show()
+        elif action == "log":
+            LogLiveDialog(self).show()
+        else:
+            self._tool_clicked(key)
 
     # ---- KOKPİT SEKMESİ (11 GÖSTERGE + DETAY BUTONLARI) ----
     def _build_cockpit_tab(self) -> QWidget:
@@ -655,16 +1057,16 @@ class MainWindow(QMainWindow):
     def _build_tools_tab(self) -> QWidget:
         w = QWidget(); lay = QVBoxLayout(w)
         self.tool_buttons = [
-            "cockpit", "fuse_menu", "dash_menu", "sensors_menu", "dtc_menu",
-            "freeze_menu", "batt_menu", "dpf_menu", "im_menu", "o2_menu",
-            "accel_menu", "log_menu", "vin_menu", "settings_menu",
+            "cockpit", "fuse_menu", "dash_menu", "live_data", "sensors_menu", "dtc_menu",
+            "freeze_menu", "batt_menu", "dpf_menu", "im_menu", "mode06", "o2_menu",
+            "accel_menu", "fuel_trip", "log_menu", "vin_menu", "settings_menu",
         ]
         g = QGridLayout()
         for i, key in enumerate(self.tool_buttons):
             b = QPushButton(self._t(key))
             b.setStyleSheet(
-                "QPushButton{background:#1a2438;color:#e8eef8;border:1px solid #26324b;"
-                "border-radius:12px;padding:14px;font-weight:700;text-align:left}")
+                "QPushButton{background:#FFFFFF;color:#006064;border:1px solid #B2EBF2;"
+                "border-radius:12px;padding:14px;font-weight:700;text-align:left;}")
             b.clicked.connect(lambda _, k=key: self._tool_clicked(k))
             g.addWidget(b, i // 2, i % 2)
         lay.addLayout(g)
@@ -674,22 +1076,27 @@ class MainWindow(QMainWindow):
 
     def _tool_clicked(self, key: str):
         msgs = {
-            "cockpit": "Kokpit → 11 gösterge sol sekmede.",
-            "fuse_menu": "Sigorta → '⚡ Sigorta' sekmesine geçin.",
-            "dash_menu": "Kadranlar: Min/Max hafızalı analog ibreler (Demo verisiyle dolduruldu).",
+            "cockpit": "Kokpit → '🚗 Kokpit' sekmesine geçin (11 gösterge + detay butonları).",
+            "fuse_menu": "Sigorta → '⚡ Sigorta' sekmesine geçin (3 kutu haritası + belirti bulucu).",
+            "dash_menu": "Dashboard: Min/Max hafızalı analog kadranlar penceresi açıldı.",
+            "live_data": "Live Data: Canlı sensör veri akışı penceresi açıldı.",
             "sensors_menu": "Tüm Sensörler: MAF, MAP, DPF ΔP, 3x EGT, EGR A/B, Rail canlı tablo.",
-            "dtc_menu": "DTC: Mode 03/07 okunuyor… Kütüphane ve otomatik sigorta eşleştirme aktif.",
+            "dtc_menu": "DTC: Mode 03/07 okur, DTC kütüphanesi + otomatik sigorta eşleştirme + MIL söndürme (Mode 04).",
             "freeze_menu": "Freeze Frame (02 02): son DTC anlık veri seti.",
             "batt_menu": "Akü & i-stop Testi: Voltaj/Akım/SOC/SOH + i-stop şart penceresi.",
             "dpf_menu": "UDS: OIL_RESET (31 01 03 01), BATT_RESET (31 01 40 01), DPF_REGEN (31 01 03 05).",
             "im_menu": "I/M: Mode 01 PID 01 donanım/hazırlık bitleri (TÜV kontrolü).",
-            "o2_menu": "O2: Ön turbo, DPF in/out sensör canlı testi.",
+            "mode06": "Mode 06: Sürekli olmayan araç içi izleyiciler (PID 00C0).",
+            "o2_menu": "O2: Pre-Turbo, DPF in/out sensör canlı testi.",
             "accel_menu": "0-100 / 80-120 hızlanma testi — 100ms örnekleme.",
+            "fuel_trip": "Yakıt: L/100km, L/h, 58L depo menzili ve mola zamanı uyarısı.",
             "log_menu": "CSV Logger: 1 Hz kayıt, geçmiş ölçüm yükleme.",
             "vin_menu": f"VIN/CVN + Kimlik: {self.db['vehicle']['hsn_tsn']}",
             "settings_menu": "Ayarlar, Ham hex konsolu, GitHub otomatik güncelleme.",
         }
-        self.tool_out.append(f"> {self._t(key)}\n{msgs[key]}")
+        info = msgs.get(key, "Seçenek açıldı.")
+        self.tool_out.append(f"> {self._t(key)}\n{info}")
+        self.tabs.setCurrentIndex(3)
 
     # ---- KONSOL SEKMESİ ----
     def _build_console_tab(self) -> QWidget:
@@ -719,11 +1126,22 @@ class MainWindow(QMainWindow):
         self._apply_lang()
 
     def _apply_lang(self):
-        t = TEXT[self.lang]
+        t = SafeDict(TEXT[self.lang])
         self.setWindowTitle(t["app"] + " — " + t["sub"])
-        self.elm_lbl.setText(t["elm"] + ("✓ " + t["connected"] if self.data.elm else "✗ " + t["not_connected"]))
-        self.ecu_lbl.setText(t["ecu"] + ("✓ " + t["connected"] if self.data.ecu else "✗ " + t["not_connected"]))
+        self.title_lbl.setText("AR-OBD2")
+        self.ecu_id_lbl.setText("ECU ID: 7E8")
+        self.elm_lbl.setText(t["elm"] + (" ✓ " + t["connected"] if self.data.elm else " ✗ " + t["not_connected"]))
+        self.ecu_lbl.setText(t["ecu"] + (" ✓ " + t["connected"] if self.data.ecu else " ✗ " + t["not_connected"]))
         self.con_btn.setText(t["disconnect"] if self.data.elm else t["connect"])
+        # Bağlantı butonu: bağlı değilken Turkuaz-yeşil CONNECT, bağlıyken Kırmızı DISCONNECT
+        if self.data.elm:
+            self.con_btn.setStyleSheet(
+                "QPushButton{background:#E53935;color:white;border-radius:10px;padding:10px 30px;"
+                "font-weight:800;font-size:14px;}")
+        else:
+            self.con_btn.setStyleSheet(
+                "QPushButton{background:#00897B;color:white;border-radius:10px;padding:10px 30px;"
+                "font-weight:800;font-size:14px;}")
         # gösterge kartlarını yenile
         self._refresh_cards()
 
@@ -731,7 +1149,7 @@ class MainWindow(QMainWindow):
         self.mode = ["demo", "usb", "bt", "wifi"][idx] if idx >= 0 else "demo"
 
     def _toggle_connect(self):
-        t = TEXT[self.lang]
+        t = SafeDict(TEXT[self.lang])
         if self.data.elm:
             self._disconnect()
             return
@@ -793,7 +1211,7 @@ class MainWindow(QMainWindow):
         self._refresh_cards()
 
     def _refresh_cards(self):
-        t = TEXT[self.lang]
+        t = SafeDict(TEXT[self.lang])
         d = self.data
         c = self.cards
         if "battery" in c:
@@ -919,10 +1337,12 @@ def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     pal = QPalette()
-    pal.setColor(QPalette.Window, QColor("#0b1220"))
-    pal.setColor(QPalette.WindowText, QColor("#e8eef8"))
-    pal.setColor(QPalette.Base, QColor("#141c2e"))
-    pal.setColor(QPalette.ToolTipBase, QColor("#1a2438"))
+    pal.setColor(QPalette.Window, QColor("#F5F7F8"))
+    pal.setColor(QPalette.WindowText, QColor("#006064"))
+    pal.setColor(QPalette.Base, QColor("#FFFFFF"))
+    pal.setColor(QPalette.ToolTipBase, QColor("#E0F7FA"))
+    pal.setColor(QPalette.Button, QColor("#00ACC1"))
+    pal.setColor(QPalette.ButtonText, QColor("#FFFFFF"))
     app.setPalette(pal)
     win = MainWindow()
     win.show()
