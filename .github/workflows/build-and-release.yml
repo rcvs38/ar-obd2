@@ -42,39 +42,11 @@ jobs:
         run: |
           gradle wrapper --gradle-version 8.9 --no-daemon
 
-      - name: Generate Release Keystore
+      - name: Build Debug APK
         working-directory: android
         run: |
-          # keytool'ın yolunu bul
-          KEYTOOL_PATH=$(find /usr/lib/jvm -name keytool 2>/dev/null | head -1)
-          if [ -z "$KEYTOOL_PATH" ]; then
-            KEYTOOL_PATH="keytool"
-          fi
-          
-          $KEYTOOL_PATH -genkeypair -v \
-            -keystore ar-obd2-release.jks \
-            -alias arobd2 \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass android \
-            -keypass android \
-            -dname "CN=AR-OBD2, OU=Android, O=AR-OBD2, L=Istanbul, ST=Istanbul, C=TR"
-          
-          echo "ANDROID_KEYSTORE_PASSWORD=android" >> $GITHUB_ENV
-          echo "ANDROID_KEY_ALIAS=arobd2" >> $GITHUB_ENV
-          echo "ANDROID_KEY_PASSWORD=android" >> $GITHUB_ENV
-
-      - name: Build Release APK
-        working-directory: android
-        run: |
-          if [ -f "ar-obd2-release.jks" ]; then
-            echo "Keystore bulundu, Release APK derleniyor..."
-            ./gradlew assembleRelease --no-daemon --stacktrace
-          else
-            echo "Keystore bulunamadı, Debug APK derleniyor..."
-            ./gradlew assembleDebug --no-daemon --stacktrace
-          fi
+          echo "Debug APK derleniyor..."
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Rename & collect APK
         run: |
