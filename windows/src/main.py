@@ -286,6 +286,7 @@ BOX_NAMES = {
 # VERİ MODELİ
 # ---------------------------------------------------------------------------
 @dataclass
+@dataclass
 class LiveData:
     volt: float = 12.7
     curr: float = -2.0
@@ -339,6 +340,18 @@ class LiveData:
     fuse_suspects: list = field(default_factory=list)
     elm: bool = False
     ecu: bool = False
+    # Yeni: Her gösterge için LED durumu (True=Kırmızı/Problem, False=Yeşil/OK)
+    battery_led: bool = False
+    fault_led: bool = True  # Aktif DTC olduğu için
+    fuse_led: bool = False
+    speed_led: bool = False
+    fuel_led: bool = False
+    sensors_led: bool = False
+    brake_led: bool = False
+    trip_led: bool = False
+    boost_led: bool = False
+    temp_led: bool = False
+    overall_led: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -401,13 +414,14 @@ class ElmThread(QThread):
         if self.mode == "demo":
             return None
         header = cfg.get("header", "7E0")
-        mode, pid = cfg["mode"], cfg["pid"]
+        mode = cfg.get("mode", "")
+        pid = cfg.get("pid", "")
         self._write(f"ATSH {header}")
         cmd = f"{mode} {pid}" if mode in ("03", "07") else (
             f"{mode}{pid}" if mode == "01" and len(pid) == 1 else f"{mode} {pid}")
         raw = self._write(cmd)
         if "7F" in raw and cfg.get("alt_pid"):
-            alt = cfg["alt_pid"]
+            alt = cfg.get("alt_pid", "")
             raw = self._write(f"{mode} {alt}")
             pid = alt
         return {"pid_id": pid_id, "raw": raw}
@@ -858,10 +872,11 @@ class MainWindow(QMainWindow):
             "QTabBar::tab{background:#E0F7F7;color:#006064;padding:9px 14px;border-radius:8px 8px 0 0;"
             "font-weight:700;} QTabBar::tab:selected{background:#00ACC1;color:white;}")
         self.tabs.addTab(self._build_menu_tab(), "🏠 Ana Menü")
-        self.tabs.addTab(self._build_cockpit_tab(), "🚗 Kokpit")
+        self.tabs.addTab(self._build_cockpit_tab(), "🚗 Kokpit (11 Gösterge)")
         self.tabs.addTab(self._build_fuse_tab(), "⚡ Sigorta")
         self.tabs.addTab(self._build_tools_tab(), "🔧 Araçlar")
         self.tabs.addTab(self._build_console_tab(), "🖥️ Terminal")
+        self.tabs.addTab(self._build_live_cockpit_tab(), "🏎️ Canlı Kokpit (Tek Ekran)")
         root.addWidget(self.tabs, stretch=1)
 
         # ============ ALT BİLGİ KARTI (Car Scanner) ============
@@ -870,11 +885,14 @@ class MainWindow(QMainWindow):
             "QFrame{background:#FFFFFF;border:1px solid #B2EBF2;border-radius:10px;}"
             "QLabel{color:#006064;font-size:12px;}")
         ilay = QHBoxLayout(info); ilay.setContentsMargins(14, 6, 14, 6)
-        v = self.db.get("vehicle", {})
+        vehicles = self.db.get("vehicles", {})
+        active_id = self.db.get("active_vehicle", "mazda_cx5_22d")
+        active_vehicle = vehicles.get(active_id, {})
+        
         self.info_proto = QLabel("OBD2: ISO 15765-4 CAN (11 bit ID, 500 kbaud)")
         self.info_proto.setStyleSheet("font-weight:700;")
-        self.info_vin = QLabel("VIN: MAZDA CX-5 KE · 7118/AFE")
-        self.info_calid = QLabel("CALID: SH-VPTS-2.2D-175AWD")
+        self.info_vin = QLabel(f"VIN: {active_vehicle.get('make', 'MAZDA')} {active_vehicle.get('model', 'CX-5 KE')} · {active_vehicle.get('hsn_tsn', '7118/AFE')}")
+        self.info_calid = QLabel(f"CALID: {active_vehicle.get('engine', 'SH-VPTS-2.2D-175AWD')}")
         ilay.addWidget(self.info_proto); ilay.addStretch(1)
         ilay.addWidget(self.info_vin); ilay.addStretch(1); ilay.addWidget(self.info_calid)
         root.addWidget(info)
@@ -1020,8 +1038,10 @@ class MainWindow(QMainWindow):
         # Belirti bulucu
         self.symp_combo = QComboBox()
         for k in self.db.get("symptom_fuse_map", {}):
-            e = self.db["symptom_fuse_map"][k]
-            self.symp_combo.addItem(e["tr"] + " / " + e["de"], k)
+            e = self.db["symptom_fuse_map"].get(k, {})
+            tr_val = e.get("tr", "")
+            de_val = e.get("de", "")
+            self.symp_combo.addItem(f"{tr_val} / {de_val}", k)
         row = QHBoxLayout()
         row.addWidget(QLabel("🔍 Symptom:")); row.addWidget(self.symp_combo)
         btn = QPushButton("Bul / Finden"); btn.clicked.connect(self._find_fuse_symptom)
@@ -1038,15 +1058,23 @@ class MainWindow(QMainWindow):
         for b in boxes:
             lst = self.fuse_boxes[b]
             for f in self.db["fuses"][b]:
-                lst.addItem(f"#{f['no']}  {f['name']}  [{f['amp']}]  —  {f['tr']} / {f['de']}")
+                no_val = f.get("no", "")
+                name_val = f.get("name", "")
+                amp_val = f.get("amp", "")
+                tr_val = f.get("tr", "")
+                de_val = f.get("de", "")
+                lst.addItem(f"#{no_val}  {name_val}  [{amp_val}]  —  {tr_val} / {de_val}")
 
     def _find_fuse_symptom(self):
         k = self.symp_combo.currentData()
         e = self.db.get("symptom_fuse_map", {}).get(k)
         if not e:
             self.fuse_result.setText(self._t("no_fuse")); return
-        lines = [f"<b>{e['tr'] if self.lang=='tr' else e['de']}</b>"]
-        for box, no, name in e["fuses"]:
+        tr_val = e.get("tr", "")
+        de_val = e.get("de", "")
+        lines = [f"<b>{tr_val if self.lang=='tr' else de_val}</b>"]
+        fuses = e.get("fuses", [])
+        for box, no, name in fuses:
             boxname = {"engine_compartment": "Motor Bölmesi", "passenger_compartment": "İç Kabin",
                        "battery_terminal_block": "Akü Bloğu"}.get(box, box)
             lines.append(f"• {boxname} → #{no} ({name})")
@@ -1091,12 +1119,187 @@ class MainWindow(QMainWindow):
             "accel_menu": "0-100 / 80-120 hızlanma testi — 100ms örnekleme.",
             "fuel_trip": "Yakıt: L/100km, L/h, 58L depo menzili ve mola zamanı uyarısı.",
             "log_menu": "CSV Logger: 1 Hz kayıt, geçmiş ölçüm yükleme.",
-            "vin_menu": f"VIN/CVN + Kimlik: {self.db['vehicle']['hsn_tsn']}",
+            "vin_menu": f"VIN/CVN + Kimlik: {self.db.get('vehicle', {}).get('hsn_tsn', 'N/A')}",
             "settings_menu": "Ayarlar, Ham hex konsolu, GitHub otomatik güncelleme.",
         }
         info = msgs.get(key, "Seçenek açıldı.")
         self.tool_out.append(f"> {self._t(key)}\n{info}")
         self.tabs.setCurrentIndex(3)
+
+    # ---- CANLI KOKPİT SEKMESİ (Tek Ekranda 11 Gösterge) ----
+    def _build_live_cockpit_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        
+        # ÜSTTE: AKTİF ARAÇ SEÇİCİ (Turkuaz Banner)
+        banner = QFrame()
+        banner.setStyleSheet("QFrame{background:#00ACC1;border-radius:8px;}"
+                             "QLabel{color:white;font-weight:bold;}")
+        banner_lay = QHBoxLayout(banner)
+        
+        vehicle_label = QLabel("🚘 AKTİF ARAÇ: Mazda CX-5 (11.2015 | 7118/AFE) 2.2 SKYACTIV-D 175 AWD")
+        vehicle_label.setStyleSheet("font-size:14px;padding:8px;")
+        banner_lay.addWidget(vehicle_label)
+        
+        change_btn = QPushButton("[Araç Değiştir ▼]")
+        change_btn.setStyleSheet("QPushButton{background:#006064;color:white;border-radius:6px;"
+                                 "padding:6px 12px;font-weight:bold;}"
+                                 "QPushButton:hover{background:#00838F;}")
+        banner_lay.addWidget(change_btn)
+        
+        lay.addWidget(banner)
+        
+        # 11 GÖSTERGE IZGARASI (3x4 veya 4x3 kompakt)
+        grid = QGridLayout()
+        grid.setSpacing(8)
+        grid.setContentsMargins(8, 8, 8, 8)
+        
+        # Gösterge tanımları
+        self.live_cards = {}
+        gauges = [
+            ("battery", "🔋 AKÜ DURUMU", ["Volt: 12.7V", "Akım: -2.0A", "SOC: 80%", "SOH: ~19 ay"]),
+            ("fault", "🚨 CANLI ARIZA", ["Aktif: 1", "Bekleyen: 2", "MIL: ⚠"]),
+            ("fuse", "⚡ SİGORTA DURUMU", ["7E0: ✓", "7E1: ✓", "760: ✓", "Şüpheli: Yok"]),
+            ("speed", "🚗 HIZ & DEVİR", ["Hız: 65 km/h", "Devir: 2450 rpm", "Vites: D3", "Ø: 62 km/h"]),
+            ("fuel", "⛽ YAKIT & MENZİL", ["Tüketim: 5.8 L/100km", "Depo: %55", "Kalan: 32.0L", "Menzil: 552 km"]),
+            ("sensors", "🌡️ SENSÖRLER", ["MAF: 11.2 g/s", "MAP: 165 kPa", "DPF ΔP: 14.2 kPa", "EGT: 512/486/402°C"]),
+            ("brake", "🛑 FREN DURUMU", ["Pedal: Serbest", "Basınç: 0.9 bar", "ABS: ✓", "Vakum: ✓"]),
+            ("trip", "⏱️ YOLCULUK & MOLA", ["Sürüş: 00:12", "Mesafe: 3.2 km", "Mola: 108 dk", "Şanzıman: 82°C"]),
+            ("boost", "🌀 BASINÇ", ["Yağ: 245 kPa", "Turbo: 162 kPa", "Rail: 88 bar", "DPF: 14.2 kPa"]),
+            ("temp", "🌡️ HARARET", ["Soğutma: 88°C", "Motor Yağı: 92°C", "Şanzıman: 82°C", "DPF: 486°C"]),
+            ("overall", "🏁 GENEL DURUM", ["Sağlık: %88", "Durum: MÜKEMMEL", "", ""]),
+        ]
+        
+        positions = [(0,0), (0,1), (0,2), (1,0), (1,1), (1,2), (2,0), (2,1), (2,2), (3,0), (3,1)]
+        
+        for i, (key, title, values) in enumerate(gauges):
+            row, col = positions[i]
+            card = self._create_live_gauge_card(key, title, values)
+            self.live_cards[key] = card
+            grid.addWidget(card, row, col)
+        
+        lay.addLayout(grid)
+        self.live_cockpit_widget = w
+        return w
+    
+    def _create_live_gauge_card(self, key: str, title: str, values: list) -> QFrame:
+        card = QFrame()
+        card.setObjectName(f"live_card_{key}")
+        card.setStyleSheet("""
+            QFrame {
+                background: #FFFFFF;
+                border: 2px solid #B2EBF2;
+                border-radius: 12px;
+                padding: 8px;
+            }
+            QFrame:hover {
+                border-color: #00ACC1;
+                background: #F0FAFC;
+            }
+        """)
+        
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(8, 8, 8, 8)
+        
+        # Başlık ve LED göstergesi
+        title_layout = QHBoxLayout()
+        
+        title_label = QLabel(title)
+        title_label.setStyleSheet("font-weight: bold; font-size: 12px; color: #006064;")
+        title_layout.addWidget(title_label)
+        
+        self.led_labels = {}
+        led = QLabel("🟢")
+        led.setStyleSheet("font-size: 14px;")
+        self.led_labels[key] = led
+        title_layout.addWidget(led)
+        title_layout.addStretch()
+        
+        lay.addLayout(title_layout)
+        
+        # Değerler
+        for value in values:
+            if value:
+                val_label = QLabel(value)
+                val_label.setStyleSheet("font-size: 11px; color: #004D40; padding: 2px;")
+                lay.addWidget(val_label)
+        
+        # Detay butonu
+        detail_btn = QPushButton("📖 Detay")
+        detail_btn.setStyleSheet("""
+            QPushButton {
+                background: #E0F7FA;
+                color: #00838F;
+                border: 1px solid #00ACC1;
+                border-radius: 6px;
+                padding: 4px;
+                font-size: 10px;
+                font-weight: bold;
+                margin-top: 4px;
+            }
+            QPushButton:hover {
+                background: #B2EBF2;
+            }
+        """)
+        detail_btn.clicked.connect(lambda _, k=key, t=title: self._show_live_detail(k, t))
+        lay.addWidget(detail_btn)
+        
+        return card
+    
+    def _refresh_live_cockpit(self):
+        d = self.data
+        t = SafeDict(TEXT[self.lang])
+        
+        # Göstergeleri güncelle
+        if "battery" in self.live_cards:
+            # LED durumu
+            self.led_labels["battery"].setText("🔴" if d.battery_led else "🟢")
+            self.live_cards["battery"].setStyleSheet(f"""
+                QFrame {{
+                    background: #FFFFFF;
+                    border: 2px solid {'#FF5252' if d.battery_led else '#B2EBF2'};
+                    border-radius: 12px;
+                    padding: 8px;
+                }}
+                QFrame:hover {{
+                    border-color: #00ACC1;
+                    background: #F0FAFC;
+                }}
+            """)
+            
+        # Diğer gösterge güncellemeleri buraya eklenebilir
+        
+    def _show_live_detail(self, key: str, title: str):
+        detail_titles = {
+            "battery": "1. AKÜ DURUMU",
+            "fault": "2. CANLI ARIZA",
+            "fuse": "3. SİGORTA DURUMU", 
+            "speed": "4. HIZ & DEVİR",
+            "fuel": "5. YAKIT & MENZİL",
+            "sensors": "6. SENSÖRLER DURUMU",
+            "brake": "7. FREN DURUMU",
+            "trip": "8. YOLCULUK & MOLA",
+            "boost": "9. MOTOR & TURBO BASINCI",
+            "temp": "10. HARARET / SICAKLIK",
+            "overall": "11. GENEL DURUM BİLDİRİMİ",
+        }
+        detail_key = {
+            "battery": "battery",
+            "fault": "fault", 
+            "fuse": "fuse_gauge",
+            "speed": "speed",
+            "fuel": "fuel",
+            "sensors": "sensors_h",
+            "brake": "brake",
+            "trip": "trip",
+            "boost": "boost",
+            "temp": "temp",
+            "overall": "overall",
+        }.get(key, key)
+        
+        detail_title = detail_titles.get(key, title)
+        d = DetailDialog(self, self.lang, detail_key, detail_title)
+        d.exec()
 
     # ---- KONSOL SEKMESİ ----
     def _build_console_tab(self) -> QWidget:
@@ -1208,7 +1411,23 @@ class MainWindow(QMainWindow):
         d.overall = int(60 + 35 * wave + random.randint(-3, 3))
         d.brake_pedal = bool(random.random() < 0.12)
         d.brake_press = 0.9 + 22 * d.brake_pedal
+        
+        # LED durumlarını güncelle
+        d.battery_led = d.volt < 12.2 or d.volt > 15.0 or d.soc < 75
+        d.fault_led = d.active_dtc > 0 or d.pending_dtc > 0 or d.mil
+        d.fuse_led = len(d.fuse_suspects) > 0
+        d.speed_led = d.rpm > 4300
+        d.fuel_led = d.range_km < 80 or d.fuel_level < 15
+        d.sensors_led = random.random() < 0.05  # %5 olasılıkla sensör hatası
+        d.brake_led = not d.abs_online or random.random() < 0.03
+        d.trip_led = d.drive_sec >= 7200  # 2 saat
+        d.boost_led = d.oil_press < 100 or d.boost > 260
+        d.temp_led = d.cool > 102 or d.trans_t > 115
+        d.overall_led = d.overall < 75
+        
         self._refresh_cards()
+        if hasattr(self, 'live_cockpit_widget'):
+            self._refresh_live_cockpit()
 
     def _refresh_cards(self):
         t = SafeDict(TEXT[self.lang])
