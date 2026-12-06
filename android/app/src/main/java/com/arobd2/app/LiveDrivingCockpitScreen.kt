@@ -243,8 +243,8 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
 @Composable
 private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(8.dp)) {
-        // SATIR 1: 2 kart
-        Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // SATIR 1: 2 kart - Otomatik ölçeklenen yükseklik
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CompactGaugeCard(
                 title = "🔋 AKÜ",
                 icon = "🔋",
@@ -272,7 +272,7 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
         }
         
         // SATIR 2: 2 kart
-        Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CompactGaugeCard(
                 title = "⚡ SİGORTA",
                 icon = "⚡",
@@ -300,7 +300,7 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
         }
         
         // SATIR 3: 2 kart
-        Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CompactGaugeCard(
                 title = "⛽ YAKIT",
                 icon = "⛽",
@@ -328,7 +328,7 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
         }
         
         // SATIR 4: 2 kart
-        Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CompactGaugeCard(
                 title = "🛑 FREN",
                 icon = "🛑",
@@ -356,7 +356,7 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
         }
         
         // SATIR 5: 2 kart
-        Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CompactGaugeCard(
                 title = "🌀 BASINÇ",
                 icon = "🌀",
@@ -395,7 +395,7 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
             ),
             ledColor = if (d.overall >= 75) Color.Green else Color.Red,
             onClick = { onDetail("overall") },
-            modifier = Modifier.fillMaxWidth().height(140.dp)
+            modifier = Modifier.fillMaxWidth().weight(0.8f)
         )
     }
 }

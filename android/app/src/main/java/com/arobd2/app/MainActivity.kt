@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -92,6 +93,33 @@ fun AROBD2App() {
     var ecuConnected by remember { mutableStateOf(false) }
     var connectMode by remember { mutableStateOf("DEMO") }
     val context = LocalContext.current
+    
+    // Geri tuşu çıkış kontrolü
+    var backPressState by remember { mutableStateOf(0L) }
+    val showExitToast = remember { mutableStateOf(false) }
+    
+    // Geri tuşu işleyicisi
+    BackHandler(enabled = true) {
+        when (screen) {
+            Screen.Menu -> {
+                val currentTime = System.currentTimeMillis()
+                if (currentTime - backPressState > 2000) {
+                    Toast.makeText(
+                        context,
+                        L8("Çıkmak için tekrar basın", "Zum Beenden erneut drücken").get(),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    backPressState = currentTime
+                } else {
+                    (context as? ComponentActivity)?.finish()
+                }
+            }
+            else -> {
+                // Ana menü dışındaki tüm ekranlarda geri tuşu önceki ekrana döner
+                screen = Screen.Menu
+            }
+        }
+    }
 
     when (screen) {
         Screen.Menu -> MenuScreen(
