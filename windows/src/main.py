@@ -301,6 +301,7 @@ BOX_NAMES = {
 # ---------------------------------------------------------------------------
 @dataclass
 class LiveData:
+    dtcs: list = field(default_factory=list)
     volt: float = 12.7
     curr: float = -2.0
     soc: int = 80
@@ -309,7 +310,6 @@ class LiveData:
     active_dtc: int = 1
     pending_dtc: int = 2
     mil: bool = True
-    dtcs: list = field(default_factory=list)
     speed: int = 0
     rpm: int = 0
     gear_raw: int = 3

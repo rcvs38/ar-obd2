@@ -1,0 +1,77 @@
+==========================================
+AR-OBD2 v2.1.0 KURULUM REHBERİ
+==========================================
+
+📅 Sürüm: v2.1.0
+📊 Derleme Tarihi: 07.12.2026
+🔗 GitHub: https://github.com/rcvs38/ar-obd2
+
+📁 İÇİNDEKİLER:
+----------------
+1. AR-OBD2.exe                - Windows Portable Uygulama (Kurulum gerektirmez)
+2. AR-OBD2-Setup-2.1.0.exe    - Windows Kurulum Paketi (aynı portable versiyon)
+
+📱 ANDROID KURULUMU:
+--------------------
+1. GitHub Releases sayfasından AR-OBD2.apk indirin:
+   https://github.com/rcvs38/ar-obd2/releases/tag/v2.1.0
+
+2. Telefonunuzda "Bilinmeyen kaynaklardan uygulama yükle" seçeneğini açın.
+
+3. İndirilen APK dosyasını açarak kurun.
+
+💻 WINDOWS KURULUMU:
+--------------------
+SEÇENEK A - Portable (Tercih Edilen):
+1. "AR-OBD2.exe" dosyasını çift tıklayın.
+2. Uygulama hemen çalışacaktır.
+3. Masaüstüne kısayol oluşturmak için sağ tıklayıp "Gönder > Masaüstü (kısayol oluştur)" seçin.
+
+SEÇENEK B - Kurulum Paketi:
+1. "AR-OBD2-Setup-2.1.0.exe" dosyasını çalıştırın.
+2. Kurulum sihirbazını takip edin.
+3. Kurulum tamamlandıktan sonra Başlat Menüsü'nden çalıştırın.
+
+🆕 v2.1.0 YENİ ÖZELLİKLERİ:
+---------------------------
+✅ Canlı Sürüş Kokpiti (11 Gösterge):
+   - Her kartın içinde Anlık Değer + Sağlıklı Çalışma Aralığı
+   - Kırmızı yanıp sönen LED + BİP-BİP sesli uyarı
+   - Ses açma/kapama tuşu (üst çubukta 🔊/🔇)
+
+✅ Tam İsabetli Parça & Tamir Penceresi:
+   - Bip çalan/seçilen karta dokununca açılır
+   - Anlık Değer vs. Sağlıklı Referans Değer kıyaslaması
+   - Arızalı Parça Adı & OEM Parça Numarası (Mazda CX-5 2.2D)
+   - Google'da Arıza/Parça Ara butonu
+   - YouTube'da Tamir Videosu İzle butonu
+   - Yedek Parça Fiyat/No Sorgula butonu
+
+✅ 4 İleri Servis Modülü:
+   🔍 Akıllı Kök Neden Motoru (Çapraz Sensör Analizi)
+   🧠 Tüm Araç Beyinleri Derin Tarama (7E0, 7E1, 760, 720, 726, 730, 737, 7A6)
+   ⚙️ Aktif Bileşen & 4 Silindir Enjektör Denge Testleri
+   🔧 Adım Adım Tamir Rehberi
+
+🌐 BAĞLANTI AYARLARI:
+--------------------
+USB OTG: FTDI (0x0403), CP210x (0x10C4), CH340 (0x1A86), PL2303 (0x067B)
+Bluetooth SPP: 00001101-0000-1000-8000-00805F9B34FB
+Wi-Fi/WLAN: TCP 192.168.0.10:35000
+Demo Modu: Araç olmadan tüm ekranlar
+
+⚠️ GÜVENLİK UYARILARI:
+---------------------
+1. Motor çalışırken arıza kodlarını silmeyin!
+2. DPF rejenerasyonu sadece güvenli ortamlarda yapın.
+3. UDS servis sıfırlamaları için yönetici şifresi gerekir (varsayılan: 1001).
+
+📞 DESTEK:
+----------
+GitHub Issues: https://github.com/rcvs38/ar-obd2/issues
+Versiyon Kontrolü: Uygulama her açılışta otomatik güncelleme kontrolü yapar.
+
+==========================================
+AR-OBD2 — Mazda CX-5 (KE Facelift) 2.2 SKYACTIV-D 175 AWD
+ISO 15765-4 CAN · ELM327 · TR/DE Çift Dil
+==========================================
