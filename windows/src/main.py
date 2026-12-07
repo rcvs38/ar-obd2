@@ -1071,7 +1071,7 @@ def vehicle_display(v: dict) -> str:
 # GitHub OTOMATİK GÜNCELLEME (Windows) — Releases API kontrolü
 # ---------------------------------------------------------------------------
 GITHUB_REPO = "rcvs38/ar-obd2"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.2.1"
 
 
 def check_github_update(callback) -> None:
@@ -1082,7 +1082,7 @@ def check_github_update(callback) -> None:
                 f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
                 headers={"User-Agent": "AR-OBD2-Windows",
                          "Accept": "application/vnd.github+json"})
-            with urllib.request.urlopen(req, timeout=8) as r:
+            with urllib.request.urlopen(req, timeout=4) as r:
                 data = json.loads(r.read().decode("utf-8"))
             latest = str(data.get("tag_name", "")).lstrip("v")
             url = None
