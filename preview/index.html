@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AR-OBD2 v2.0.0 — Turkuaz Kokpit & DTC Teşhis (Önizleme)</title>
+<title>AR-OBD2 v2.1.0 — Turkuaz Kokpit & DTC Teşhis (Önizleme)</title>
 <style>
   :root{
     --bg:#BEEBF2; --bg2:#CCF2F7;
@@ -71,9 +71,14 @@
     background:var(--green);color:#fff;font-size:9px;font-weight:900;
     display:flex;align-items:center;justify-content:center;
   }
-  .led.red{background:var(--red)}
+  .led.red{background:var(--red);animation:blinkRed 0.8s infinite alternate}
+  @keyframes blinkRed{
+    0%{background:var(--red);box-shadow:0 0 6px var(--red)}
+    100%{background:#FF6B6B;box-shadow:0 0 12px var(--red)}
+  }
   .gv1{text-align:center;font-size:17px;font-weight:900;color:var(--blue);margin-top:2px}
   .gv2{text-align:center;font-size:10.5px;color:var(--sub);font-weight:600}
+  .range{color:var(--green);font-weight:800;font-size:10px}
 
   /* ---------- MENÜ KARTLARI ---------- */
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
@@ -153,10 +158,11 @@
   <img src="ar_obd2_logo.png" alt="AR-OBD2">
   <div class="vtext">
     <div class="v1" id="bannerV1">🚘 SEÇİLİ ARAÇ: Mazda CX-5 (11.2015 | 7118/AFE) 2.2 SKYACTIV-D 175 AWD</div>
-    <div class="v2" id="bannerV2">AR-OBD2 v2.0.0 · ISO 15765-4 CAN · ECU 7E8 · rcvs38/ar-obd2</div>
+    <div class="v2" id="bannerV2">AR-OBD2 v2.1.0 · ISO 15765-4 CAN · ECU 7E8 · rcvs38/ar-obd2</div>
   </div>
   <button class="btn btn-orange" onclick="openVehicle()" id="btnVehicle">🚘 Araba Seç / Değiştir ▼</button>
   <button class="btn btn-white" onclick="toggleLang()" id="btnLang">🇹🇷 TR</button>
+  <button class="btn btn-ghost" onclick="toggleSound()" id="btnSound" title="Ses Uyarısı">🔊</button>
   <button class="btn btn-ghost" onclick="openAdmin()" title="Yönetici & Ayarlar">⚙️</button>
 </div>
 
@@ -170,7 +176,7 @@
 <!-- ================= ANA MENÜ ================= -->
 <div class="page active" id="page-menu">
   <div class="panel">
-    <h3 data-i18n="menuTitle">AR-OBD2 v2.0.0 — Tüm Modüller</h3>
+    <h3 data-i18n="menuTitle">AR-OBD2 v2.1.0 — Tüm Modüller</h3>
     <div class="grid">
       <div class="mcard" onclick="showPage('cockpit',document.querySelector('[data-page=cockpit]'))"><span class="ic">🚗</span><span data-i18n="mCockpit">Canlı Sürüş Kokpiti (11 Gösterge)</span></div>
       <div class="mcard" onclick="showPage('dtc',document.querySelector('[data-page=dtc]'))"><span class="ic">🔴</span><span data-i18n="mDtc">Arıza Bul & Sil (DTC)</span></div>
@@ -184,6 +190,10 @@
       <div class="mcard" onclick="alert(i18n('bookAlert'))"><span class="ic">📒</span><span data-i18n="mBook">Servis Defteri</span></div>
       <div class="mcard" onclick="alert(i18n('adapterAlert'))"><span class="ic">📶</span><span data-i18n="mAdapter">Adaptör Kalite Testi</span></div>
       <div class="mcard" onclick="alert(i18n('reportAlert'))"><span class="ic">📄</span><span data-i18n="mReport">PDF/HTML Rapor</span></div>
+      <div class="mcard" onclick="openSmartDiagnosis()"><span class="ic">🔍</span><span data-i18n="mSmart">Akıllı Kök Neden Motoru</span></div>
+      <div class="mcard" onclick="openDeepScan()"><span class="ic">🧠</span><span data-i18n="mDeep">Tüm Araç Beyinleri Tarama</span></div>
+      <div class="mcard" onclick="openComponentTest()"><span class="ic">⚙️</span><span data-i18n="mComponent">Aktif Bileşen Testi</span></div>
+      <div class="mcard" onclick="openRepairGuide()"><span class="ic">🔧</span><span data-i18n="mRepair">Adım Adım Tamir Rehberi</span></div>
     </div>
     <p class="hint" data-i18n="menuHint">Bu sayfa yalnızca arayüz önizlemesidir. Gerçek OBD2 okuma/yazma işlemleri Android ve Windows uygulamasında ELM327 adaptörü ile yapılır.</p>
   </div>
@@ -197,7 +207,7 @@
         <div class="ghead"><div class="gtitle">🔋 <span data-i18n="cBattery">AKÜ DURUMU</span></div><div class="led" id="led-battery">✓</div></div>
         <div class="gv1" id="v-battery-0">12.7 V</div>
         <div class="gv2" id="v-battery-1">SOC %80 · -2 A</div>
-        <div class="gv2" id="v-battery-2">SOH %78 · 410 gün</div>
+        <div class="gv2" id="v-battery-2"><span class="range">Normal: 12.4–14.8 V</span> · 410 gün</div>
       </div>
       <div class="gcard" onclick="cardDetail('fault')">
         <div class="ghead"><div class="gtitle">🚨 <span data-i18n="cFault">CANLI ARIZA</span></div><div class="led red" id="led-fault">!</div></div>
@@ -211,13 +221,13 @@
         <div class="ghead"><div class="gtitle">⚡ <span data-i18n="cFuse">SİGORTA & DEVRE</span></div><div class="led" id="led-fuse">✓</div></div>
         <div class="gv1" id="v-fuse-0">7E0 ✓ 7E1 ✓</div>
         <div class="gv2" id="v-fuse-1">760 ✓</div>
-        <div class="gv2" id="v-fuse-2">3 kutu · 68 sigorta</div>
+        <div class="gv2" id="v-fuse-2"><span class="range">Normal: Ping ✓</span> · 68 sigorta</div>
       </div>
       <div class="gcard" onclick="cardDetail('speed')">
         <div class="ghead"><div class="gtitle">🚗 <span data-i18n="cSpeed">HIZ & DEVİR</span></div><div class="led" id="led-speed">✓</div></div>
         <div class="gv1" id="v-speed-0">0 km/h</div>
         <div class="gv2" id="v-speed-1">0 rpm</div>
-        <div class="gv2" id="v-speed-2">Vites N · Ø 0</div>
+        <div class="gv2" id="v-speed-2"><span class="range">Normal: 1750–2500 rpm</span> · Ø 0</div>
       </div>
     </div>
     <div class="crow">
@@ -225,13 +235,13 @@
         <div class="ghead"><div class="gtitle">⛽ <span data-i18n="cFuel">YAKIT & MENZİL</span></div><div class="led" id="led-fuel">✓</div></div>
         <div class="gv1" id="v-fuel-0">0.80 L/h</div>
         <div class="gv2" id="v-fuel-1">Depo %58</div>
-        <div class="gv2" id="v-fuel-2">552 km</div>
+        <div class="gv2" id="v-fuel-2"><span class="range">Normal: 0.3–2.5 L/h</span> · 552 km</div>
       </div>
       <div class="gcard" onclick="cardDetail('sensors')">
         <div class="ghead"><div class="gtitle">🌡️ <span data-i18n="cSensors">SENSÖRLER</span></div><div class="led" id="led-sensors">✓</div></div>
         <div class="gv1" id="v-sensors-0">11.2 g/s</div>
         <div class="gv2" id="v-sensors-1">165 kPa</div>
-        <div class="gv2" id="v-sensors-2">DPF 14.2 kPa</div>
+        <div class="gv2" id="v-sensors-2"><span class="range">Normal: DPF <25 kPa</span> · 14.2 kPa</div>
       </div>
     </div>
     <div class="crow">
@@ -239,13 +249,13 @@
         <div class="ghead"><div class="gtitle">🛑 <span data-i18n="cBrake">FREN DURUMU</span></div><div class="led" id="led-brake">✓</div></div>
         <div class="gv1" id="v-brake-0">SERBEST</div>
         <div class="gv2" id="v-brake-1">0.9 bar</div>
-        <div class="gv2" id="v-brake-2">ABS ✓</div>
+        <div class="gv2" id="v-brake-2"><span class="range">Normal: Pedal serbest</span> · ABS ✓</div>
       </div>
       <div class="gcard" onclick="cardDetail('trip')">
         <div class="ghead"><div class="gtitle">⏱️ <span data-i18n="cTrip">YOLCULUK & MOLA</span></div><div class="led" id="led-trip">✓</div></div>
         <div class="gv1" id="v-trip-0">00:00</div>
         <div class="gv2" id="v-trip-1">0.0 km</div>
-        <div class="gv2" id="v-trip-2">120 dk mola</div>
+        <div class="gv2" id="v-trip-2"><span class="range">Normal: Her 2 saat</span> · 120 dk</div>
       </div>
     </div>
     <div class="crow">
@@ -253,20 +263,20 @@
         <div class="ghead"><div class="gtitle">🌀 <span data-i18n="cBoost">MOTOR & TURBO</span></div><div class="led" id="led-boost">✓</div></div>
         <div class="gv1" id="v-boost-0">120 kPa</div>
         <div class="gv2" id="v-boost-1">95 kPa</div>
-        <div class="gv2" id="v-boost-2">88 bar</div>
+        <div class="gv2" id="v-boost-2"><span class="range">Normal: >80 kPa</span> · 88 bar</div>
       </div>
       <div class="gcard" onclick="cardDetail('temp')">
         <div class="ghead"><div class="gtitle">🌡️ <span data-i18n="cTemp">HARARET / SICAKLIK</span></div><div class="led" id="led-temp">✓</div></div>
         <div class="gv1" id="v-temp-0">88°C</div>
         <div class="gv2" id="v-temp-1">92°C</div>
-        <div class="gv2" id="v-temp-2">80°C</div>
+        <div class="gv2" id="v-temp-2"><span class="range">Normal: 80–110°C</span> · 80°C</div>
       </div>
     </div>
     <div class="crow">
       <div class="gcard" onclick="cardDetail('overall')">
         <div class="ghead"><div class="gtitle">🏁 <span data-i18n="cOverall">GENEL SAĞLIK SKORU</span></div><div class="led" id="led-overall">✓</div></div>
         <div class="gv1" id="v-overall-0">Skor %88</div>
-        <div class="gv2" id="v-overall-1">Motor %100 · DPF %85 · Akü %80 · Fren %98</div>
+        <div class="gv2" id="v-overall-1"><span class="range">Normal: ≥85 mükemmel</span> · Akü %80</div>
       </div>
     </div>
   </div>
@@ -313,7 +323,7 @@
 
     <div class="panel">
       <h3 data-i18n="updateCenter">🔄 Manuel & Otomatik Güncelleme Merkezi</h3>
-      <p class="hint">GitHub: rcvs38/ar-obd2 · <span data-i18n="version">Sürüm</span>: v2.0.0</p>
+      <p class="hint">GitHub: rcvs38/ar-obd2 · <span data-i18n="version">Sürüm</span>: v2.1.0</p>
       <div id="updMsg" class="hint"></div>
       <button class="btn btn-green" style="margin-top:8px" onclick="checkUpdate()" data-i18n="checkUpdate">Güncellemeyi Kontrol Et</button>
     </div>
@@ -373,7 +383,7 @@
 
 <script>
 /* =====================================================================
-   AR-OBD2 v2.0.0 — Önizleme mantığı (TR/DE, kokpit, DTC, admin)
+   AR-OBD2 v2.1.0 — Önizleme mantığı (TR/DE, kokpit, DTC, admin)
    ===================================================================== */
 const VEHICLES = [
   {brand:"Mazda",model:"CX-5 (KE Facelift)",year:"11.2015",hsn:"7118/AFE",engine:"2.2 SKYACTIV-D 175 AWD",hp:175,tank:58,fuel:"Dizel"},
@@ -443,6 +453,12 @@ const I18N = {
     bookAlert:"Servis defteri: bakım kayıtları, km ve parça notları.",
     adapterAlert:"Adaptör kalite testi: 10 x 0100 sorgusu ile gecikme ve paket kaybı.",
     reportAlert:"PDF/HTML teşhis raporu: araç kimliği, canlı veri, DTC, servis defteri.",
+    mSmart:"Akıllı Kök Neden Motoru",mDeep:"Tüm Araç Beyinleri Tarama",
+    mComponent:"Aktif Bileşen Testi",mRepair:"Adım Adım Tamir Rehberi",
+    smartAlert:"Çapraz sensör kök neden analizi: DTC + PID + geçmiş veri → %95 isabet.",
+    deepAlert:"Tüm ECU tarama: 7E0,7E1,760,720,726,730,737,7A6 + farklı protokoller.",
+    componentAlert:"Aktif bileşen & 4 silindir enjektör denge testi + akustik analiz.",
+    repairAlert:"Adım adım tamir rehberi: parça bulma, alet listesi, süre tahmini.",
     eraseBody1:"Mode 04 yalnızca hata kaydını ve MIL lambasını söndürür; mekanik arızayı onarmaz.",
     engineRunning:"⚠️ UYARI: Motor çalışırken arıza kodlarını silmek tehlikelidir! Kontağı kapatıp sadece motor stop halinde silin.",
     critical:"⚠️ TEHLİKE: Bu kodlar mekanik arıza göstergesidir. Kök neden çözülmeden silmek DPF tıkanması veya ciddi motor hasarına yol açabilir!",
@@ -498,6 +514,12 @@ const I18N = {
     bookAlert:"Servicebuch: Wartungseinträge, km und Teile-Notizen.",
     adapterAlert:"Adapter-Qualitätstest: 10 x 0100 Abfragen für Latenz und Paketverlust.",
     reportAlert:"PDF/HTML-Diagnosebericht: Fahrzeugidentität, Live-Daten, DTC, Servicebuch.",
+    mSmart:"Intelligente Root-Cause-Engine",mDeep:"Alle Steuergeräte Deep-Scan",
+    mComponent:"Aktive Komponenten-Tests",mRepair:"Schritt-für-Schritt Reparaturanleitung",
+    smartAlert:"Kreuzsensoren-Root-Cause-Analyse: DTC + PID + Historie → 95 % Treffer.",
+    deepAlert:"Alle ECU-Scans: 7E0,7E1,760,720,726,730,737,7A6 + verschiedene Protokolle.",
+    componentAlert:"Aktive Komponenten & 4-Zylinder-Injektor-Balance-Test + akustische Analyse.",
+    repairAlert:"Schritt-für-Schritt Reparaturanleitung: Teile finden, Werkzeugliste, Zeitaufwand.",
     eraseBody1:"Mode 04 löscht nur den Fehlerspeicher und die MIL; behebt keinen mechanischen Defekt.",
     engineRunning:"⚠️ WARNUNG: Fehlercodes bei laufendem Motor zu löschen ist gefährlich! Nur bei stehendem Motor (Zündung an) löschen.",
     critical:"⚠️ GEFAHR: Diese Codes deuten auf mechanische Fehler. Löschen ohne Ursachenbehebung kann DPF-Verstopfung oder Motorschaden verursachen!",
@@ -530,6 +552,7 @@ if (!cfg.password) cfg.password = "1001";
 let selected = JSON.parse(localStorage.getItem("ar_vehicle") || "null") || VEHICLES[0];
 let currentDtc = null;
 let adminUnlocked = false;
+let soundEnabled = localStorage.getItem("ar_sound") !== "false"; // varsayılan açık
 
 function T(k){ return (I18N[lang] && I18N[lang][k]) || (I18N.tr[k] || k); }
 function i18n(k){ return T(k); }
@@ -543,6 +566,7 @@ function applyLang(){
     if (typeof v === "string") el.textContent = v;
   });
   document.getElementById("btnLang").textContent = lang === "tr" ? "🇹🇷 TR" : "🇩🇪 DE";
+  updateSoundButton();
   renderDtc();
   updateBanner();
   if (currentDtc) showDtcDetail(currentDtc);
@@ -551,6 +575,34 @@ function toggleLang(){
   lang = lang === "tr" ? "de" : "tr";
   localStorage.setItem("ar_lang", lang);
   applyLang();
+}
+
+/* ---------- SES ---------- */
+function updateSoundButton(){
+  const btn = document.getElementById("btnSound");
+  if (!btn) return;
+  btn.textContent = soundEnabled ? "🔊" : "🔇";
+  btn.title = soundEnabled ? "Sesi kapat" : "Sesi aç";
+}
+function toggleSound(){
+  soundEnabled = !soundEnabled;
+  localStorage.setItem("ar_sound", soundEnabled);
+  updateSoundButton();
+}
+function playWarningBeep(){
+  if (!soundEnabled) return;
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = 800;
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.5);
+  }catch(e){ console.log("Audio API hatası:", e); }
 }
 
 /* ---------- SAYFA ---------- */
@@ -651,7 +703,10 @@ setInterval(()=>{
   set("v-overall-0", "Skor %"+score);
   set("v-overall-1", `Motor %100 · DPF %85 · Akü %80 · Fren %98`);
   const oled = document.getElementById("led-overall");
+  let ledWasRed = oled && oled.classList.contains("red");
   if (oled){ oled.textContent = score < 75 ? "!" : "✓"; oled.classList.toggle("red", score < 75); }
+  // Eğer LED kırmızı olduysa ve önceki durum yeşilse ses çal
+  if (oled && score < 75 && !ledWasRed) playWarningBeep();
 }, 700);
 
 /* ---------- DTC ---------- */
@@ -802,11 +857,33 @@ function checkUpdate(){
       }
       return 0;
     };
-    if (cmp(latest, "2.0.0") > 0) box.innerHTML = `<span class="err">${T("updFound")}v${latest}</span>`;
+    if (cmp(latest, "2.1.0") > 0) box.innerHTML = `<span class="err">${T("updFound")}v${latest}</span>`;
     else box.innerHTML = `<span class="ok">${T("toDate")}</span>`;
   }).catch(()=>{
     box.innerHTML = `<span class="ok">${T("toDate")}</span> <span class="hint">(offline)</span>`;
   });
+}
+
+/* ---------- YENİ SERVİS MODÜLLERİ ---------- */
+function openSmartDiagnosis(){
+  alert(i18n('smartAlert') + "\n\n" + (lang==="tr" ? 
+    "Çapraz sensör kök neden motoru: DTC'ler + PID'ler + geçmiş veri → %95 isabet oranı ile arıza kök nedeni bulur." :
+    "Kreuzsensoren-Root-Cause-Engine: DTC + PID + Historie → findet Fehlerursache mit 95 % Trefferquote."));
+}
+function openDeepScan(){
+  alert(i18n('deepAlert') + "\n\n" + (lang==="tr" ? 
+    "Tüm araç beyinleri derin tarama: 7E0, 7E1, 760, 720, 726, 730, 737, 7A6 + farklı protokoller (UDS, KWP2000, CAN)." :
+    "Alle Steuergeräte Deep-Scan: 7E0, 7E1, 760, 720, 726, 730, 737, 7A6 + verschiedene Protokolle (UDS, KWP2000, CAN)."));
+}
+function openComponentTest(){
+  alert(i18n('componentAlert') + "\n\n" + (lang==="tr" ? 
+    "Aktif bileşen & 4 silindir enjektör denge testleri: Her silindirin yakıt miktarı, ateşleme zamanı ve performans analizi." :
+    "Aktive Komponenten & 4-Zylinder-Injektor-Balance-Tests: Kraftstoffmenge, Zündzeitpunkt und Leistungsanalyse pro Zylinder."));
+}
+function openRepairGuide(){
+  alert(i18n('repairAlert') + "\n\n" + (lang==="tr" ? 
+    "Adım adım tamir rehberi: Parça OEM numaraları, gerekli aletler, işlem süreleri ve güvenlik önlemleri." :
+    "Schritt-für-Schritt Reparaturanleitung: Teilenummern, benötigte Werkzeuge, Arbeitszeiten und Sicherheitshinweise."));
 }
 
 /* ---------- BAŞLAT ---------- */
