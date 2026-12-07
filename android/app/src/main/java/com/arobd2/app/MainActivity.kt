@@ -1,4 +1,4 @@
-package com.arobd2.app
+﻿package com.arobd2.app
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -9,31 +9,37 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 
 /**
- * MainActivity.kt — AR-OBD2 Car Scanner Pro düzeninde ana ekran.
- * Üst Turkuaz bar: AR-OBD2 + "ECU ID: 7E8" + (⛽ Yakıt / ⚙️ Ayarlar) + 🇹🇷/🇩🇪.
- * Orta: 15'li ikonlu menü ızgarası. Alt: araç/protokol bilgi kartı.
- * En alt sabit çubuk: ELM / ECU bağlantı durumu + BAĞLAN / KES butonu.
+ * MainActivity.kt — AR-OBD2 v2.0.0 ana kabuk.
+ *
+ * • Her ekranın en üstünde sabit "🚘 SEÇİLİ ARAÇ … [Araba Seç ▼]" şeridi
+ * • Aynı şeritte 🇹🇷/🇩🇪 reaktif dil değiştirici (tüm ekran anında çevrilir)
+ * • 3D logo üst başlıkta, 22 markalı araç veritabanı, şifreli yönetici paneli
  */
 class MainActivity : ComponentActivity() {
 
@@ -42,7 +48,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Prefs.load(this)
         AppDatabase.load(this)
+        Vehicles.load(this)
+        Lang.syncFromPrefs()
         requestPermissions()
         setContent { AROBD2App() }
     }
@@ -62,7 +71,7 @@ class MainActivity : ComponentActivity() {
 }
 
 sealed class Screen {
-    object Menu : Screen()
+    data object Menu : Screen()
     data object Cockpit : Screen()
     data object Fuse : Screen()
     data object Dashboard : Screen()
@@ -81,9 +90,16 @@ sealed class Screen {
     data object Vehicle : Screen()
     data object Settings : Screen()
     data object Terminal : Screen()
+    data object Admin : Screen()
+    data object VehicleSelect : Screen()
+    data object PurchaseCheck : Screen()
+    data object NightHud : Screen()
+    data object ServiceBook : Screen()
+    data object AdapterTest : Screen()
+    data object Report : Screen()
 }
 
-/** Car Scanner düzeninde 15'li ana menü tanımı (icon emoji, anahtar, TR, DE, hedef ekran). */
+/** Ana menü tanımı (emoji, anahtar, TR, DE, hedef ekran). */
 data class MenuItem(val icon: String, val key: String, val tr: String, val de: String, val screen: Screen)
 
 @Composable
@@ -91,72 +107,168 @@ fun AROBD2App() {
     var screen by remember { mutableStateOf<Screen>(Screen.Menu) }
     var elmConnected by remember { mutableStateOf(false) }
     var ecuConnected by remember { mutableStateOf(false) }
-    var connectMode by remember { mutableStateOf("DEMO") }
+    var connectMode by remember { mutableStateOf(Prefs.connType) }
     val context = LocalContext.current
-    
-    // Geri tuşu çıkış kontrolü
+
     var backPressState by remember { mutableStateOf(0L) }
-    val showExitToast = remember { mutableStateOf(false) }
-    
-    // Geri tuşu işleyicisi
+
+    // Açılışta otomatik güncelleme kontrolü (yönetici ayarına bağlı)
+    var updateInfo by remember { mutableStateOf<GitHubAutoUpdater.UpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        if (Prefs.autoCheckUpdate || Prefs.updateNotify) {
+            GitHubAutoUpdater.checkForUpdate(
+                context,
+                onResult = { info -> if (info != null && Prefs.updateNotify) updateInfo = info },
+                onError = { }
+            )
+        }
+    }
+
     BackHandler(enabled = true) {
         when (screen) {
             Screen.Menu -> {
-                val currentTime = System.currentTimeMillis()
-                if (currentTime - backPressState > 2000) {
-                    Toast.makeText(
-                        context,
+                val now = System.currentTimeMillis()
+                if (now - backPressState > 2000) {
+                    Toast.makeText(context,
                         L8("Çıkmak için tekrar basın", "Zum Beenden erneut drücken").get(),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    backPressState = currentTime
+                        Toast.LENGTH_SHORT).show()
+                    backPressState = now
                 } else {
                     (context as? ComponentActivity)?.finish()
                 }
             }
-            else -> {
-                // Ana menü dışındaki tüm ekranlarda geri tuşu önceki ekrana döner
-                screen = Screen.Menu
-            }
+            else -> screen = Screen.Menu
         }
     }
 
-    when (screen) {
-        Screen.Menu -> MenuScreen(
-            elmConnected = elmConnected,
-            ecuConnected = ecuConnected,
-            onConnectToggle = {
-                if (elmConnected) {
-                    elmConnected = false; ecuConnected = false
-                } else {
-                    elmConnected = true; ecuConnected = true
-                    Toast.makeText(context,
-                        L8("Bağlandı (" + connectMode + ")", "Verbunden (" + connectMode + ")").get(),
-                        Toast.LENGTH_SHORT).show()
+    Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
+        Column(Modifier.fillMaxSize()) {
+            // ===== HER EKRANDA SABİT ARAÇ + DİL ŞERİDİ =====
+            VehicleBanner(
+                onVehicleClick = { screen = Screen.VehicleSelect },
+                onAdminClick = { screen = Screen.Admin },
+            )
+
+            Box(Modifier.weight(1f)) {
+                when (screen) {
+                    Screen.Menu -> MenuScreen(
+                        elmConnected = elmConnected,
+                        ecuConnected = ecuConnected,
+                        onConnectToggle = {
+                            if (elmConnected) {
+                                elmConnected = false; ecuConnected = false
+                            } else {
+                                elmConnected = true; ecuConnected = true
+                                Toast.makeText(context,
+                                    L8("Bağlandı (" + connectMode + ")", "Verbunden (" + connectMode + ")").get(),
+                                    Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onModeChange = { m -> connectMode = m; Prefs.saveConnType(m) },
+                        connectMode = connectMode,
+                        onNavigate = { s -> screen = s }
+                    )
+                    Screen.Cockpit -> LiveDrivingCockpitScreen(onBack = { screen = Screen.Menu })
+                    Screen.Fuse -> FuseDiagnosticsScreen(onBack = { screen = Screen.Menu })
+                    Screen.Dashboard -> DashboardScreen(onBack = { screen = Screen.Menu })
+                    Screen.Sensors -> SensorsScreen(onBack = { screen = Screen.Menu })
+                    Screen.LiveData -> LiveDataGraphScreen(onBack = { screen = Screen.Menu })
+                    Screen.Dtc -> DtcScreen(onBack = { screen = Screen.Menu })
+                    Screen.Freeze -> FreezeFrameScreen(onBack = { screen = Screen.Menu })
+                    Screen.Battery -> BatteryTestScreen(onBack = { screen = Screen.Menu })
+                    Screen.Dpf -> DpfServiceScreen(onBack = { screen = Screen.Menu })
+                    Screen.Im -> ImReadinessScreen(onBack = { screen = Screen.Menu })
+                    Screen.O2 -> O2TestScreen(onBack = { screen = Screen.Menu })
+                    Screen.Mode06 -> MonitorsScreen(onBack = { screen = Screen.Menu })
+                    Screen.Accel -> AccelerationScreen(onBack = { screen = Screen.Menu })
+                    Screen.FuelTrip -> FuelTripScreen(onBack = { screen = Screen.Menu })
+                    Screen.Logger -> DataLoggerScreen(onBack = { screen = Screen.Menu })
+                    Screen.Vehicle -> VehicleInfoScreen(onBack = { screen = Screen.Menu })
+                    Screen.Settings -> SettingsScreen(onBack = { screen = Screen.Menu })
+                    Screen.Terminal -> TerminalScreen(onBack = { screen = Screen.Menu })
+                    Screen.Admin -> AdminScreen(onBack = { screen = Screen.Menu })
+                    Screen.VehicleSelect -> VehicleSelectScreen(onBack = { screen = Screen.Menu })
+                    Screen.PurchaseCheck -> PurchaseCheckScreen(onBack = { screen = Screen.Menu })
+                    Screen.NightHud -> NightHudScreen(onBack = { screen = Screen.Menu })
+                    Screen.ServiceBook -> ServiceBookScreen(onBack = { screen = Screen.Menu })
+                    Screen.AdapterTest -> AdapterTestScreen(onBack = { screen = Screen.Menu })
+                    Screen.Report -> ReportExportScreen(onBack = { screen = Screen.Menu })
                 }
-            },
-            onModeChange = { m -> connectMode = m },
-            connectMode = connectMode,
-            onNavigate = { s -> screen = s }
-        )
-        Screen.Cockpit -> LiveDrivingCockpitScreen(onBack = { screen = Screen.Menu })
-        Screen.Fuse -> FuseDiagnosticsScreen(onBack = { screen = Screen.Menu })
-        Screen.Dashboard -> DashboardScreen(onBack = { screen = Screen.Menu })
-        Screen.Sensors -> SensorsScreen(onBack = { screen = Screen.Menu })
-        Screen.LiveData -> LiveDataGraphScreen(onBack = { screen = Screen.Menu })
-        Screen.Dtc -> DtcScreen(onBack = { screen = Screen.Menu }, clear = false)
-        Screen.Freeze -> FreezeFrameScreen(onBack = { screen = Screen.Menu })
-        Screen.Battery -> BatteryTestScreen(onBack = { screen = Screen.Menu })
-        Screen.Dpf -> DpfServiceScreen(onBack = { screen = Screen.Menu })
-        Screen.Im -> ImReadinessScreen(onBack = { screen = Screen.Menu })
-        Screen.O2 -> O2TestScreen(onBack = { screen = Screen.Menu })
-        Screen.Mode06 -> MonitorsScreen(onBack = { screen = Screen.Menu })
-        Screen.Accel -> AccelerationScreen(onBack = { screen = Screen.Menu })
-        Screen.FuelTrip -> FuelTripScreen(onBack = { screen = Screen.Menu })
-        Screen.Logger -> DataLoggerScreen(onBack = { screen = Screen.Menu })
-        Screen.Vehicle -> VehicleInfoScreen(onBack = { screen = Screen.Menu })
-        Screen.Settings -> SettingsScreen(onBack = { screen = Screen.Menu })
-        Screen.Terminal -> TerminalScreen(onBack = { screen = Screen.Menu })
+            }
+        }
+
+        // Güncelleme bildirimi
+        updateInfo?.let { info ->
+            AlertDialog(
+                onDismissRequest = { updateInfo = null },
+                title = { Text("🚀 " + l("Yeni Sürüm Mevcut", "Neue Version verfügbar")) },
+                text = {
+                    Text(l("AR-OBD2 v${info.version} yayınlandı. Şimdi indirip kuralım mı?",
+                        "AR-OBD2 v${info.version} ist verfügbar. Jetzt herunterladen und installieren?"))
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val url = info.apkUrl
+                        if (url != null) GitHubAutoUpdater.downloadAndInstall(context, url)
+                        else GitHubAutoUpdater.openReleasePage(context, info.version)
+                        updateInfo = null
+                    }) { Text(l("İndir ve Kur", "Herunterladen & installieren")) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { updateInfo = null }) { Text(T.cancel.get()) }
+                }
+            )
+        }
+    }
+}
+
+/** Tüm ekranlarda en üstte sabit araç şeridi + reaktif dil değiştirici. */
+@Composable
+private fun VehicleBanner(onVehicleClick: () -> Unit, onAdminClick: () -> Unit) {
+    val v = Prefs.selectedVehicle
+    Surface(color = CockpitColors.header, tonalElevation = 0.dp) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("🚘", fontSize = 18.sp)
+            Spacer(Modifier.width(6.dp))
+            Column(Modifier.weight(1f)) {
+                val modelClean = v.model.replace(Regex("\\s*\\(.*?\\)"), "").trim()
+                val engineClean = v.engine.replace(Regex("\\s*\\(.*?\\)"), "").trim()
+                Text("${T.selectedVehicle.get()}: ${v.brand} ${modelClean}",
+                    color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("(${v.year} | ${v.hsnTsn}) $engineClean",
+                    color = Color(0xFFD9F5F8), fontSize = 10.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Button(
+                onClick = onVehicleClick,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFD180), contentColor = Color(0xFF1A202C))
+            ) {
+                Text("🚘 " + T.changeVehicle.get(), fontSize = 10.sp, fontWeight = FontWeight.Black,
+                    maxLines = 1)
+            }
+            Spacer(Modifier.width(4.dp))
+            IconButton(onClick = onAdminClick, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Settings, null, tint = Color.White, modifier = Modifier.size(19.dp))
+            }
+            // Reaktif dil değiştirici
+            Button(
+                onClick = { Lang.toggle() },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White, contentColor = CockpitColors.header)
+            ) {
+                Text(if (Lang.isDE) "🇩🇪 DE" else "🇹🇷 TR",
+                    fontSize = 11.sp, fontWeight = FontWeight.Black)
+            }
+        }
     }
 }
 
@@ -171,52 +283,54 @@ fun MenuScreen(
 ) {
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize()) {
-            // ===== Üst Turkuaz bar (Car Scanner) =====
-            TurquoiseHeader(elmConnected, ecuConnected) { s -> onNavigate(s) }
+            TurquoiseHeader(elmConnected, ecuConnected, onNavigate)
 
-            // ===== Orta: 15'li menü + bilgi kartı =====
             Column(
                 Modifier.weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // En üstte tam genişlik Canlı Kokpit butonu
                 BigMenuButton(
                     text = T.liveCockpit.get(),
                     color = CockpitColors.header,
                     onClick = { onNavigate(Screen.Cockpit) }
                 )
-                // 15'li ikonlu ızgara
+
                 val items = buildList {
+                    add(MenuItem("🔴", "dtc", T.dtcMenu.tr, T.dtcMenu.de, Screen.Dtc))
+                    add(MenuItem("⚙️", "admin", T.settings.tr, T.settings.de, Screen.Admin))
+                    add(MenuItem("🚘", "car", T.vehicleSelect.tr, T.vehicleSelect.de, Screen.VehicleSelect))
+                    add(MenuItem("🔍", "buy", T.purchaseCheck.tr, T.purchaseCheck.de, Screen.PurchaseCheck))
+                    add(MenuItem("🌙", "hud", T.nightHud.tr, T.nightHud.de, Screen.NightHud))
+                    add(MenuItem("📒", "book", T.serviceBook.tr, T.serviceBook.de, Screen.ServiceBook))
+                    add(MenuItem("📶", "adapter", T.adapterTest.tr, T.adapterTest.de, Screen.AdapterTest))
+                    add(MenuItem("📄", "report", T.reportExport.tr, T.reportExport.de, Screen.Report))
                     add(MenuItem("📊", "dash", T.customizeDash.tr, T.customizeDash.de, Screen.Dashboard))
-                    add(MenuItem("📈", "live", L8("Canlı Veri & Grafik", "Live-Daten & Diagramm").tr,
-                        L8("Canlı Veri & Grafik", "Live-Daten & Diagramm").de, Screen.LiveData))
+                    add(MenuItem("📈", "live", "Canlı Veri & Grafik",
+                        "Live-Daten & Diagramm", Screen.LiveData))
                     add(MenuItem("🌡️", "sensors", T.allSensors.tr, T.allSensors.de, Screen.Sensors))
-                    add(MenuItem("🔴", "dtc", L8("Arıza Kodları Oku & Sil", "Fehlercodes Lesen & Löschen").tr,
-                        L8("Arıza Kodları Oku & Sil", "Fehlercodes Lesen & Löschen").de, Screen.Dtc))
                     add(MenuItem("🧊", "freeze", T.freezeFrame.tr, T.freezeFrame.de, Screen.Freeze))
                     add(MenuItem("🔋", "batt", T.batteryTest.tr, T.batteryTest.de, Screen.Battery))
                     add(MenuItem("⚡", "fuse", T.fuseMenu.tr, T.fuseMenu.de, Screen.Fuse))
                     add(MenuItem("🧹", "dpf", T.dpfService.tr, T.dpfService.de, Screen.Dpf))
                     add(MenuItem("🖥️", "im", T.imReadiness.tr, T.imReadiness.de, Screen.Im))
-                    add(MenuItem("🔬", "mode06", L8("Sürekli Olmayan İzleyiciler", "Nicht-kontinuierliche Monitore").tr,
-                        L8("Sürekli Olmayan İzleyiciler", "Nicht-kontinuierliche Monitore").de, Screen.Mode06))
+                    add(MenuItem("🔬", "mode06", "Sürekli Olmayan İzleyiciler",
+                        "Nicht-kontinuierliche Monitore", Screen.Mode06))
                     add(MenuItem("💨", "o2", T.o2Test.tr, T.o2Test.de, Screen.O2))
                     add(MenuItem("🏎️", "accel", T.accelTest.tr, T.accelTest.de, Screen.Accel))
-                    add(MenuItem("⛽", "fuel", L8("Yakıt & Yolculuk", "Kraftstoff & Fahrt").tr,
-                        L8("Yakıt & Yolculuk", "Kraftstoff & Fahrt").de, Screen.FuelTrip))
+                    add(MenuItem("⛽", "fuel", "Yakıt & Yolculuk",
+                        "Kraftstoff & Fahrt", Screen.FuelTrip))
                     add(MenuItem("💾", "log", T.dataLog.tr, T.dataLog.de, Screen.Logger))
-                    add(MenuItem("⚙️", "term", L8("Terminal / Ayarlar", "Terminal / Einstellungen").tr,
-                        L8("Terminal / Ayarlar", "Terminal / Einstellungen").de, Screen.Terminal))
+                    add(MenuItem("🪪", "vin", T.vehicleInfo.tr, T.vehicleInfo.de, Screen.Vehicle))
+                    add(MenuItem("🖥️", "term", "OBD2 / Hex Terminali",
+                        "OBD2 / Hex-Terminal", Screen.Terminal))
                 }
                 MenuGrid(items) { item -> onNavigate(item.screen) }
-                // Araç & protokol bilgi kartı
                 VehicleInfoCard()
-                Spacer(Modifier.height(70.dp))
+                Spacer(Modifier.height(12.dp))
             }
 
-            // ===== En alt sabit bağlantı çubuğu =====
             BottomBar(
                 elmConnected = elmConnected,
                 ecuConnected = ecuConnected,
@@ -232,40 +346,27 @@ fun MenuScreen(
 private fun TurquoiseHeader(elmConnected: Boolean, ecuConnected: Boolean, onNavigate: (Screen) -> Unit) {
     Surface(color = CockpitColors.header, tonalElevation = 0.dp) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text("🚗 AR-OBD2", color = Color.White,
-                    fontSize = 19.sp, fontWeight = FontWeight.Black)
+            Image(
+                painter = painterResource(R.drawable.ar_logo),
+                contentDescription = "AR-OBD2",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("AR-OBD2", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
                 Text("ECU ID: 7E8" + if (ecuConnected) "  ●" else "",
-                    color = Color(0xFFE0F7FA), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    color = Color(0xFFD9F5F8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            Spacer(Modifier.weight(1f))
-            // Yakıt ikonu -> Kokpit (yakıt kartı)
             IconButton(onClick = { onNavigate(Screen.Cockpit) }) {
                 Icon(Icons.Filled.LocalGasStation, null, tint = Color.White)
             }
-            // Ayarlar ikonu
-            IconButton(onClick = { onNavigate(Screen.Settings) }) {
+            IconButton(onClick = { onNavigate(Screen.Admin) }) {
                 Icon(Icons.Filled.Settings, null, tint = Color.White)
             }
-            Spacer(Modifier.width(4.dp))
-            Button(
-                onClick = { Lang.current = "tr" },
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (Lang.isDE) Color(0xFF006064) else Color.White,
-                    contentColor = if (Lang.isDE) Color.White else CockpitColors.sub)
-            ) { Text("🇹🇷 TR", fontWeight = FontWeight.Bold) }
-            Spacer(Modifier.width(6.dp))
-            Button(
-                onClick = { Lang.current = "de" },
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (Lang.isDE) Color.White else Color(0xFF006064),
-                    contentColor = if (Lang.isDE) CockpitColors.sub else Color.White)
-            ) { Text("🇩🇪 DE", fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -274,11 +375,12 @@ private fun TurquoiseHeader(elmConnected: Boolean, ecuConnected: Boolean, onNavi
 private fun BigMenuButton(text: String, color: Color, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(62.dp),
+        modifier = Modifier.fillMaxWidth().height(58.dp),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color)
     ) {
-        Text(text, fontSize = 16.sp, fontWeight = FontWeight.Black)
+        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
@@ -290,28 +392,39 @@ private fun MenuGrid(items: List<MenuItem>, onItem: (MenuItem) -> Unit) {
                 rowItems.forEach { item ->
                     GridMenuButton(item) { onItem(item) }
                 }
-                if (rowItems.size == 1) {
-                    Spacer(Modifier.weight(1f))
-                }
+                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
+/** Menü butonu — yazı ASLA "..." ile kesilmez (softWrap + 3 satır + Visible). */
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.GridMenuButton(item: MenuItem, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = Modifier.weight(1f).height(74.dp),
+        modifier = Modifier.weight(1f).heightIn(min = 86.dp),
         shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-        border = androidx.compose.foundation.BorderStroke(1.dp, CockpitColors.line)
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = CockpitColors.card, contentColor = CockpitColors.txt),
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, CockpitColors.line)
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center) {
             Text(item.icon, fontSize = 20.sp)
-            Text(if (Lang.isDE) item.de else item.tr, color = CockpitColors.sub,
-                fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (Lang.isDE) item.de else item.tr,
+                color = CockpitColors.txt,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 3,
+                softWrap = true,
+                overflow = TextOverflow.Visible,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
@@ -319,15 +432,15 @@ private fun androidx.compose.foundation.layout.RowScope.GridMenuButton(item: Men
 @Composable
 private fun VehicleInfoCard() {
     val v = AppDatabase.vehicle
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White),
+    Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.card),
         border = androidx.compose.foundation.BorderStroke(1.dp, CockpitColors.line)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("OBD2 protocol: ${v.getString("protocol")}",
-                color = CockpitColors.sub, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text("VIN: MAZDA CX-5 KE · " + v.getString("hsn_tsn"),
-                color = CockpitColors.sub, fontSize = 12.sp)
+                color = CockpitColors.txt, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("VIN: ${v.getString("make")} ${v.getString("model")} · " + v.getString("hsn_tsn"),
+                color = CockpitColors.txt, fontSize = 12.sp)
             Text("Calibration Id: SH-VPTS-2.2D-175AWD",
-                color = CockpitColors.sub, fontSize = 12.sp)
+                color = CockpitColors.txt, fontSize = 12.sp)
         }
     }
 }
@@ -351,14 +464,13 @@ private fun BottomBar(
                     if (ecuConnected) T.connected.get() else T.notConnected.get(),
                     if (ecuConnected) CockpitColors.green else CockpitColors.acc)
                 Spacer(Modifier.weight(1f))
-                // Bağlantı modu seçici (USB / BT / WIFI / DEMO)
                 val modes = listOf("DEMO", "USB", "BT", "WIFI")
                 var modeIdx by remember { mutableStateOf(modes.indexOf(connectMode).coerceAtLeast(0)) }
                 TextButton(onClick = {
                     modeIdx = (modeIdx + 1) % modes.size
                     onModeChange(modes[modeIdx])
                 }) {
-                    Text(modes[modeIdx], color = CockpitColors.blue, fontWeight = FontWeight.Bold,
+                    Text(modes[modeIdx], color = CockpitColors.header, fontWeight = FontWeight.Bold,
                         fontSize = 12.sp)
                 }
             }
@@ -386,6 +498,6 @@ private fun StatusPill(label: String, value: String, color: Color) {
     ) {
         Box(Modifier.size(8.dp).background(color, RoundedCornerShape(50)))
         Spacer(Modifier.width(5.dp))
-        Text("$label $value", color = CockpitColors.sub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text("$label $value", color = CockpitColors.txt, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }

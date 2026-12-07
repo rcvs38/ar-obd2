@@ -188,76 +188,8 @@ fun SensorsScreen(onBack: () -> Unit) {
 }
 
 // ===========================================================================
-// 4) DTC OKU & SİL (+ Sigorta Eşleştirme) ve 5) Freeze Frame
+// 4) DTC OKU & SİL artık DtcScreen.kt dosyasında (güvenlik uyarısı + internet)
 // ===========================================================================
-@Composable
-fun DtcScreen(onBack: () -> Unit, clear: Boolean = false) {
-    val dtcActive = remember { mutableStateListOf("P242F", "P0299") }
-    val dtcPending = remember { mutableStateListOf("P2463") }
-    var actionMsg by remember { mutableStateOf("") }
-    Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
-        Column(Modifier.fillMaxSize().padding(12.dp)) {
-            HeaderBar(if (clear) L8("🚽 Arıza Kodları Sil", "Fehlercodes Löschen").get()
-            else T.dtcMenu.get(), onBack)
-
-            if (!clear) {
-                Text(L8("Aktif Arızalar (Mode 03)", "Aktive Fehler (Mode 03)").get(),
-                    color = CockpitColors.acc, fontWeight = FontWeight.Bold)
-                dtcActive.forEach { code ->
-                    DtcCard(code, AppDatabase.dtcMap[code])
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(L8("Bekleyen Arızalar (Mode 07)", "Pendente Fehler (Mode 07)").get(),
-                    color = CockpitColors.amber, fontWeight = FontWeight.Bold)
-                dtcPending.forEach { code -> DtcCard(code, AppDatabase.dtcMap[code]) }
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = {
-                    actionMsg = L8("Mode 04 (DTC Sil) gönderildi → PCM yanıtı bekleniyor…",
-                        "Mode 04 (Fehler löschen) gesendet → warte auf PCM…").get()
-                }, colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.acc),
-                    modifier = Modifier.fillMaxWidth()) {
-                    Text(L8("🗑️ Arıza Kodlarını Sil (Mode 04)", "🗑️ Fehlercodes Löschen (Mode 04)").get())
-                }
-                if (actionMsg.isNotEmpty()) {
-                    Text(actionMsg, color = CockpitColors.green, fontSize = 13.sp,
-                        modifier = Modifier.padding(top = 8.dp))
-                }
-            } else {
-                // Silme ekranı
-                dtcActive.forEach { code -> DtcCard(code, AppDatabase.dtcMap[code]) }
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = {
-                    dtcActive.clear()
-                    actionMsg = L8("✓ Tüm DTC'ler temizlendi (Mode 04)", "✓ Alle DTC gelöscht (Mode 04)").get()
-                }, colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.green),
-                    modifier = Modifier.fillMaxWidth()) {
-                    Text(L8("✓ Silmeyi Onayla", "✓ Löschen Bestätigen").get())
-                }
-                if (actionMsg.isNotEmpty()) {
-                    Text(actionMsg, color = CockpitColors.green, fontSize = 13.sp,
-                        modifier = Modifier.padding(top = 8.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DtcCard(code: String, def: DtcDef?) {
-    val desc = def?.let { if (Lang.isDE) it.de else it.tr } ?: code
-    val hint = def?.fuseHint ?: "-"
-    Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Column(Modifier.padding(10.dp)) {
-            Text(code, color = CockpitColors.acc, fontWeight = FontWeight.Black, fontSize = 16.sp)
-            Text(desc, color = CockpitColors.txt, fontSize = 13.sp)
-            if (hint != "-") {
-                Text("⚡ " + hint, color = CockpitColors.amber, fontSize = 12.sp)
-            }
-        }
-    }
-}
-
 @Composable
 fun FreezeFrameScreen(onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
@@ -665,9 +597,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Column(Modifier.padding(12.dp)) {
                         Text(L8("🧭 Dil / Sprache", "🧭 Sprache").get(), fontWeight = FontWeight.Bold)
                         Row {
-                            Button(onClick = { Lang.current = "tr" }, modifier = Modifier.weight(1f)) { Text("🇹🇷 TR") }
+                            Button(onClick = { Lang.set("tr") }, modifier = Modifier.weight(1f)) { Text("🇹🇷 TR") }
                             Spacer(Modifier.width(8.dp))
-                            Button(onClick = { Lang.current = "de" }, modifier = Modifier.weight(1f)) { Text("🇩🇪 DE") }
+                            Button(onClick = { Lang.set("de") }, modifier = Modifier.weight(1f)) { Text("🇩🇪 DE") }
                         }
                     }
                 }

@@ -3,741 +3,816 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AR-OBD2 — Turkuaz Car Scanner Pro VORSCHAU v1.0.3</title>
+<title>AR-OBD2 v2.0.0 — Turkuaz Kokpit & DTC Teşhis (Önizleme)</title>
 <style>
-  :root {
-    --turkuaz: #00ACC1;
-    --turkuaz-dark: #00838F;
-    --turkuaz-light: #26C6DA;
-    --turkuaz-bg: #E0F7FA;
-    --panel: #FFFFFF;
-    --line: #B2EBF2;
-    --text: #006064;
-    --subtext: #00838F;
-    --ok: #2ecc71;
-    --warn: #f1c40f;
-    --error: #e63946;
+  :root{
+    --bg:#BEEBF2; --bg2:#CCF2F7;
+    --header:#177F99; --header-dark:#0F5F73;
+    --card:#FFE0B2; --card2:#FFD180; --line:#F57C00;
+    --txt:#1A202C; --sub:#5D4037;
+    --red:#D32F2F; --green:#2E7D32; --amber:#EF6C00;
+    --blue:#177F99; --white:#FFFFFF;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { 
-    background: var(--turkuaz-bg); 
-    color: var(--text); 
-    font-family: 'Segoe UI', system-ui, sans-serif; 
-    margin: 0;
-    padding: 0;
-    height: 100vh;
-    overflow: hidden;
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--txt);
+    font-family:'Segoe UI',system-ui,Arial,sans-serif;
+    min-height:100vh;
   }
-  
-  /* ÜST BANNER - Aktif Araç Seçici */
-  .vehicle-banner {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background: linear-gradient(135deg, var(--turkuaz-dark), var(--turkuaz));
-    color: white;
-    padding: 12px 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 3px solid var(--turkuaz-dark);
-    box-shadow: 0 4px 12px rgba(0, 131, 143, 0.2);
+  /* ---------- SABİT ÜST ŞERİT ---------- */
+  .banner{
+    position:sticky; top:0; z-index:60; background:var(--header);
+    display:flex; align-items:center; gap:10px; padding:8px 12px;
+    color:#fff; box-shadow:0 2px 8px rgba(0,0,0,.18);
   }
-  .vehicle-title {
-    font-size: 16px;
-    font-weight: 800;
+  .banner img{width:42px;height:42px;border-radius:10px;flex:0 0 auto}
+  .banner .vtext{flex:1;min-width:0}
+  .banner .v1{font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .banner .v2{font-size:10.5px;color:#D9F5F8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .btn{
+    border:none;border-radius:9px;padding:8px 12px;font-weight:800;font-size:11px;
+    cursor:pointer;transition:filter .15s;white-space:nowrap;
   }
-  .vehicle-change-btn {
-    background: rgba(255, 255, 255, 0.2);
-    color: white;
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    border-radius: 8px;
-    padding: 8px 14px;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.2s;
+  .btn:hover{filter:brightness(1.07)}
+  .btn-orange{background:var(--card2);color:var(--txt)}
+  .btn-white{background:#fff;color:var(--header)}
+  .btn-blue{background:var(--header);color:#fff}
+  .btn-red{background:var(--red);color:#fff}
+  .btn-green{background:var(--green);color:#fff}
+  .btn-ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
+
+  /* ---------- SEKMELER ---------- */
+  .tabs{display:flex;gap:6px;padding:8px 12px 0;flex-wrap:wrap}
+  .tab{
+    background:#fff;color:var(--header);border:1.5px solid var(--line);
+    border-radius:10px 10px 0 0;padding:8px 14px;font-weight:800;font-size:12px;
+    cursor:pointer;
   }
-  .vehicle-change-btn:hover {
-    background: rgba(255, 255, 255, 0.3);
+  .tab.active{background:var(--header);color:#fff;border-color:var(--header)}
+  .page{display:none;padding:10px 12px 30px}
+  .page.active{display:block}
+
+  /* ---------- KOKPİT ---------- */
+  .cockpit{display:flex;flex-direction:column;gap:6px}
+  .crow{display:flex;gap:6px}
+  .gcard{
+    flex:1;background:var(--card);border:2px solid var(--line);border-radius:12px;
+    padding:7px 9px;min-height:74px;cursor:pointer;
+    display:flex;flex-direction:column;justify-content:center;
+    transition:background .15s,transform .08s;
   }
-  
-  /* 11 GÖSTERGE IZGARASI - KOMPAKT, SIFIR KAYDIRMA */
-  .cockpit-container {
-    height: calc(100vh - 140px); /* üst banner + alt bar = ~140px */
-    display: flex;
-    flex-direction: column;
-    padding: 8px;
+  .gcard:hover{background:var(--card2)}
+  .gcard:active{transform:scale(.985)}
+  .gcard.red{background:#FFD180;border-color:var(--red)}
+  .ghead{display:flex;align-items:flex-start;gap:6px}
+  .gtitle{flex:1;font-size:10.5px;font-weight:900;line-height:1.2}
+  .led{
+    width:14px;height:14px;border-radius:50%;flex:0 0 auto;
+    background:var(--green);color:#fff;font-size:9px;font-weight:900;
+    display:flex;align-items:center;justify-content:center;
   }
-  
-  .cockpit-grid {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    overflow: hidden;
+  .led.red{background:var(--red)}
+  .gv1{text-align:center;font-size:17px;font-weight:900;color:var(--blue);margin-top:2px}
+  .gv2{text-align:center;font-size:10.5px;color:var(--sub);font-weight:600}
+
+  /* ---------- MENÜ KARTLARI ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+  .mcard{
+    background:var(--card);border:1.5px solid var(--line);border-radius:12px;
+    padding:12px 10px;text-align:center;font-size:11.5px;font-weight:800;
+    color:var(--txt);cursor:pointer;
   }
-  
-  .cockpit-row {
-    display: flex;
-    gap: 8px;
-    flex: 1;
+  .mcard:hover{background:var(--card2)}
+  .mcard .ic{display:block;font-size:22px;margin-bottom:4px}
+
+  /* ---------- GENEL KUTULAR ---------- */
+  .panel{
+    background:#fff;border:1.5px solid var(--line);border-radius:12px;
+    padding:12px;margin-bottom:10px;
   }
-  
-  .cockpit-row.full-width {
-    height: 120px;
+  .panel h3{font-size:13px;color:var(--header);margin-bottom:8px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  input[type=password],input[type=text],input[type=number],select{
+    background:#fff;border:1.5px solid var(--line);border-radius:8px;
+    padding:8px 10px;font-size:12px;color:var(--txt);width:100%;
   }
-  
-  /* GÖSTERGE KARTI */
-  .compact-gauge-card {
-    background: var(--panel);
-    border: 2px solid var(--line);
-    border-radius: 12px;
-    padding: 12px;
-    position: relative;
-    transition: all 0.2s;
-    cursor: pointer;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    min-height: 0;
-    overflow: hidden;
+  label{font-size:11.5px;font-weight:700;color:var(--sub)}
+  .hint{font-size:10.5px;color:var(--sub);margin-top:6px;line-height:1.45}
+  .ok{color:var(--green);font-weight:800;font-size:12px}
+  .err{color:var(--red);font-weight:800;font-size:12px}
+
+  /* ---------- DTC ---------- */
+  .dtc-list{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+  .dtc-item{
+    background:var(--card);border:1.5px solid var(--line);border-radius:10px;
+    padding:10px;cursor:pointer;
   }
-  .compact-gauge-card:hover {
-    border-color: var(--turkuaz);
-    box-shadow: 0 4px 12px rgba(0, 172, 193, 0.15);
+  .dtc-item.critical{border-color:var(--red)}
+  .dtc-item:hover{background:var(--card2)}
+  .dtc-code{font-size:15px;font-weight:900;color:var(--red)}
+  .dtc-desc{font-size:11.5px;color:var(--txt);margin-top:2px}
+  .dtc-fuse{font-size:10.5px;color:var(--sub);margin-top:2px}
+  .detail{
+    background:#FFF8E1;border:1.5px solid var(--line);border-radius:10px;
+    padding:12px;margin-top:8px;font-size:12px;line-height:1.55;
   }
-  .compact-gauge-card.warning {
-    border-color: var(--error);
-    box-shadow: 0 0 0 1px var(--error);
+  .detail h4{font-size:13px;color:var(--header);margin:8px 0 4px}
+  .detail ul{margin-left:18px}
+  .ibtns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .ibtns .btn{flex:1;min-width:130px}
+
+  /* ---------- MODAL ---------- */
+  .modal-bg{
+    display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);
+    z-index:200;align-items:center;justify-content:center;padding:16px;
   }
-  .compact-gauge-card.ok {
-    border-color: var(--ok);
+  .modal-bg.open{display:flex}
+  .modal{
+    background:var(--bg2);border:2px solid var(--header);border-radius:16px;
+    width:min(640px,96vw);max-height:88vh;overflow:auto;padding:16px;
+    box-shadow:0 18px 50px rgba(0,0,0,.35);
   }
-  
-  /* LED GÖSTERGESİ */
-  .compact-led {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
+  .modal h2{font-size:16px;color:var(--header);margin-bottom:10px}
+  .warnbox{
+    background:#FFF3E0;border:2px solid var(--red);border-radius:10px;
+    padding:12px;font-size:12px;line-height:1.5;
   }
-  .compact-led-ok { background: var(--ok); color: white; }
-  .compact-led-warn { 
-    background: var(--error); 
-    color: white;
-    animation: blink 1s infinite;
-  }
-  @keyframes blink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
-  }
-  
-  /* KOMPAKT KART İÇERİĞİ */
-  .compact-gauge-title {
-    font-size: 13px;
-    font-weight: 800;
-    color: var(--text);
-    margin-bottom: 8px;
-    text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    width: 100%;
-  }
-  .compact-gauge-icon {
-    font-size: 20px;
-    margin-bottom: 4px;
-  }
-  .compact-gauge-values {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    align-items: center;
-    width: 100%;
-  }
-  .compact-gauge-value {
-    font-size: 16px;
-    font-weight: 900;
-    color: var(--turkuaz);
-    font-family: Consolas, monospace;
-    text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    width: 100%;
-  }
-  .compact-gauge-subvalue {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--subtext);
-    text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    width: 100%;
-  }
-  
-  /* DETAY BUTONU */
-  .detail-btn {
-    background: var(--turkuaz-bg);
-    color: var(--turkuaz);
-    border: 1px solid var(--turkuaz);
-    border-radius: 8px;
-    padding: 8px 12px;
-    margin-top: 10px;
-    width: 100%;
-    font-weight: 700;
-    cursor: pointer;
-    text-align: center;
-    transition: all 0.2s;
-  }
-  .detail-btn:hover {
-    background: var(--turkuaz);
-    color: white;
-  }
-  
-  /* MODAL - DETAY PENCERESİ */
-  .modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.7);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-    padding: 20px;
-  }
-  .modal-overlay.active {
-    display: flex;
-  }
-  .modal-content {
-    background: white;
-    border-radius: 20px;
-    width: 100%;
-    max-width: 600px;
-    max-height: 80vh;
-    overflow-y: auto;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-  }
-  .modal-header {
-    background: linear-gradient(135deg, var(--turkuaz-dark), var(--turkuaz));
-    color: white;
-    padding: 20px;
-    border-radius: 20px 20px 0 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .modal-title {
-    font-size: 18px;
-    font-weight: 800;
-  }
-  .modal-close {
-    background: rgba(255, 255, 255, 0.2);
-    color: white;
-    border: none;
-    border-radius: 50%;
-    width: 36px;
-    height: 36px;
-    font-size: 18px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .modal-body {
-    padding: 20px;
-    color: var(--text);
-  }
-  .modal-section {
-    margin-bottom: 20px;
-  }
-  .modal-section h4 {
-    color: var(--turkuaz-dark);
-    margin-bottom: 8px;
-    font-size: 16px;
-  }
-  .modal-section p {
-    line-height: 1.6;
-    margin-bottom: 8px;
-  }
-  
-  /* ALT BAĞLANTI ÇUBUĞU */
-  .status-bar {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: white;
-    border-top: 2px solid var(--line);
-    padding: 12px 16px;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    z-index: 50;
-  }
-  .status-item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .status-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-  }
-  .status-dot.ok { background: var(--ok); }
-  .status-dot.error { background: var(--error); }
-  .connect-btn {
-    background: linear-gradient(135deg, var(--turkuaz), var(--turkuaz-dark));
-    color: white;
-    border: none;
-    border-radius: 10px;
-    padding: 10px 24px;
-    font-weight: 800;
-    cursor: pointer;
-    margin-left: auto;
-  }
-  .connect-btn.disconnected {
-    background: linear-gradient(135deg, var(--turkuaz), var(--turkuaz-dark));
-  }
-  .connect-btn.connected {
-    background: linear-gradient(135deg, var(--error), #c62828);
+  .warnbox p{margin-bottom:8px}
+  .warnbox b{color:var(--red)}
+  details.closed>summary{cursor:pointer;font-weight:800;color:var(--header);font-size:12.5px}
+  @media (max-width:640px){
+    .crow{flex-direction:column}
+    .banner{flex-wrap:wrap}
   }
 </style>
 </head>
 <body>
 
-<!-- ÜSTTE AKTİF ARAÇ BANNER -->
-<div class="vehicle-banner" id="vehicleBanner">
-  <div class="vehicle-title">
-    🚘 AKTİF ARAÇ: Mazda CX-5 (11.2015 | 7118/AFE) 2.2 SKYACTIV-D 175 AWD
+<!-- ================= SABİT ARAÇ ŞERİDİ ================= -->
+<div class="banner">
+  <img src="ar_obd2_logo.png" alt="AR-OBD2">
+  <div class="vtext">
+    <div class="v1" id="bannerV1">🚘 SEÇİLİ ARAÇ: Mazda CX-5 (11.2015 | 7118/AFE) 2.2 SKYACTIV-D 175 AWD</div>
+    <div class="v2" id="bannerV2">AR-OBD2 v2.0.0 · ISO 15765-4 CAN · ECU 7E8 · rcvs38/ar-obd2</div>
   </div>
-  <button class="vehicle-change-btn" onclick="openVehicleSelector()">
-    [Araç Değiştir ▼]
-  </button>
+  <button class="btn btn-orange" onclick="openVehicle()" id="btnVehicle">🚘 Araba Seç / Değiştir ▼</button>
+  <button class="btn btn-white" onclick="toggleLang()" id="btnLang">🇹🇷 TR</button>
+  <button class="btn btn-ghost" onclick="openAdmin()" title="Yönetici & Ayarlar">⚙️</button>
 </div>
 
-<!-- KOMPAKT KOKPİT CONTAINER (SIFIR KAYDIRMA) -->
-<div class="cockpit-container">
-  <div class="cockpit-grid" id="cockpitGrid">
-    <!-- Göstergeler JavaScript ile dinamik olarak oluşturulacak -->
+<div class="tabs">
+  <button class="tab active" data-page="menu" onclick="showPage('menu',this)">🏠 <span data-i18n="tabMenu">Ana Menü</span></button>
+  <button class="tab" data-page="cockpit" onclick="showPage('cockpit',this)">🚗 <span data-i18n="tabCockpit">Kokpit (11)</span></button>
+  <button class="tab" data-page="dtc" onclick="showPage('dtc',this)">🔴 <span data-i18n="tabDtc">Arıza Bul & Sil</span></button>
+  <button class="tab" data-page="admin" onclick="showPage('admin',this)">⚙️ <span data-i18n="tabAdmin">Yönetici & Ayarlar</span></button>
+</div>
+
+<!-- ================= ANA MENÜ ================= -->
+<div class="page active" id="page-menu">
+  <div class="panel">
+    <h3 data-i18n="menuTitle">AR-OBD2 v2.0.0 — Tüm Modüller</h3>
+    <div class="grid">
+      <div class="mcard" onclick="showPage('cockpit',document.querySelector('[data-page=cockpit]'))"><span class="ic">🚗</span><span data-i18n="mCockpit">Canlı Sürüş Kokpiti (11 Gösterge)</span></div>
+      <div class="mcard" onclick="showPage('dtc',document.querySelector('[data-page=dtc]'))"><span class="ic">🔴</span><span data-i18n="mDtc">Arıza Bul & Sil (DTC)</span></div>
+      <div class="mcard" onclick="openAdmin()"><span class="ic">⚙️</span><span data-i18n="mAdmin">Yönetici & Ayarlar</span></div>
+      <div class="mcard" onclick="alert(i18n('fuseAlert'))"><span class="ic">⚡</span><span data-i18n="mFuse">Sigorta Kontrol & Tespit</span></div>
+      <div class="mcard" onclick="alert(i18n('sensorAlert'))"><span class="ic">🌡️</span><span data-i18n="mSensors">Tüm Sensörler (35+ PID)</span></div>
+      <div class="mcard" onclick="alert(i18n('batteryAlert'))"><span class="ic">🔋</span><span data-i18n="mBattery">Akü & i-stop Testi</span></div>
+      <div class="mcard" onclick="alert(i18n('dpfAlert'))"><span class="ic">🧹</span><span data-i18n="mDpf">DPF & UDS Servis Sıfırlama</span></div>
+      <div class="mcard" onclick="alert(i18n('purchaseAlert'))"><span class="ic">🔍</span><span data-i18n="mPurchase">Satın Alma Öncesi Kontrol</span></div>
+      <div class="mcard" onclick="alert(i18n('hudAlert'))"><span class="ic">🌙</span><span data-i18n="mHud">Gece HUD Modu</span></div>
+      <div class="mcard" onclick="alert(i18n('bookAlert'))"><span class="ic">📒</span><span data-i18n="mBook">Servis Defteri</span></div>
+      <div class="mcard" onclick="alert(i18n('adapterAlert'))"><span class="ic">📶</span><span data-i18n="mAdapter">Adaptör Kalite Testi</span></div>
+      <div class="mcard" onclick="alert(i18n('reportAlert'))"><span class="ic">📄</span><span data-i18n="mReport">PDF/HTML Rapor</span></div>
+    </div>
+    <p class="hint" data-i18n="menuHint">Bu sayfa yalnızca arayüz önizlemesidir. Gerçek OBD2 okuma/yazma işlemleri Android ve Windows uygulamasında ELM327 adaptörü ile yapılır.</p>
   </div>
 </div>
 
-<!-- MODAL DETAY PENCERESİ -->
-<div class="modal-overlay" id="detailModal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <div class="modal-title" id="modalTitle">Detay Bilgisi</div>
-      <button class="modal-close" onclick="closeModal()">✕</button>
-    </div>
-    <div class="modal-body" id="modalBody">
-      <!-- Detay içeriği buraya gelecek -->
-    </div>
-  </div>
-</div>
-
-<!-- ARAÇ SEÇİCİ MODAL -->
-<div class="modal-overlay" id="vehicleModal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <div class="modal-title">🚗 Araç Seçimi</div>
-      <button class="modal-close" onclick="closeVehicleModal()">✕</button>
-    </div>
-    <div class="modal-body">
-      <div class="vehicle-list">
-        <div class="vehicle-option active" onclick="selectVehicle('mazda_cx5')">
-          <div class="vehicle-name">1. Mazda CX-5 (11.2015 | 7118/AFE | 2.2 SKYACTIV-D 175 AWD)</div>
-          <div class="vehicle-desc">58L Depo, 85-95Ah EFB • Tam Mazda Mode 22 + 3 Kutu Sigorta + UDS Sıfırlama aktif</div>
-        </div>
-        <div class="vehicle-option" onclick="selectVehicle('vin_auto')">
-          <div class="vehicle-name">2. Otomatik VIN Algılama (Mode 09 PID 02)</div>
-          <div class="vehicle-desc">Bağlı aracın Şasi Numarasını okuyup üreticiyi (WMI) ve model yılını otomatik tanıma</div>
-        </div>
-        <div class="vehicle-option" onclick="selectVehicle('universal')">
-          <div class="vehicle-name">3. Diğer Tüm Araçlar</div>
-          <div class="vehicle-desc">VW, Audi, BMW, Mercedes, Ford, Opel, Renault, Toyota, Hyundai, Kia, Fiat, Peugeot, Skoda, Seat, Volvo ve Evrensel OBD2</div>
-        </div>
+<!-- ================= KOKPİT ================= -->
+<div class="page" id="page-cockpit">
+  <div class="cockpit">
+    <div class="crow">
+      <div class="gcard" onclick="cardDetail('battery')">
+        <div class="ghead"><div class="gtitle">🔋 <span data-i18n="cBattery">AKÜ DURUMU</span></div><div class="led" id="led-battery">✓</div></div>
+        <div class="gv1" id="v-battery-0">12.7 V</div>
+        <div class="gv2" id="v-battery-1">SOC %80 · -2 A</div>
+        <div class="gv2" id="v-battery-2">SOH %78 · 410 gün</div>
       </div>
-      <button class="detail-btn" style="margin-top: 20px;" onclick="closeVehicleModal()">
-        Seçimi Tamamla ve Araç Yükleniyor...
-      </button>
+      <div class="gcard" onclick="cardDetail('fault')">
+        <div class="ghead"><div class="gtitle">🚨 <span data-i18n="cFault">CANLI ARIZA</span></div><div class="led red" id="led-fault">!</div></div>
+        <div class="gv1" id="v-fault-0">1 Aktif</div>
+        <div class="gv2" id="v-fault-1">2 Bekleyen</div>
+        <div class="gv2" id="v-fault-2">MIL ⚠</div>
+      </div>
+    </div>
+    <div class="crow">
+      <div class="gcard" onclick="cardDetail('fuse')">
+        <div class="ghead"><div class="gtitle">⚡ <span data-i18n="cFuse">SİGORTA & DEVRE</span></div><div class="led" id="led-fuse">✓</div></div>
+        <div class="gv1" id="v-fuse-0">7E0 ✓ 7E1 ✓</div>
+        <div class="gv2" id="v-fuse-1">760 ✓</div>
+        <div class="gv2" id="v-fuse-2">3 kutu · 68 sigorta</div>
+      </div>
+      <div class="gcard" onclick="cardDetail('speed')">
+        <div class="ghead"><div class="gtitle">🚗 <span data-i18n="cSpeed">HIZ & DEVİR</span></div><div class="led" id="led-speed">✓</div></div>
+        <div class="gv1" id="v-speed-0">0 km/h</div>
+        <div class="gv2" id="v-speed-1">0 rpm</div>
+        <div class="gv2" id="v-speed-2">Vites N · Ø 0</div>
+      </div>
+    </div>
+    <div class="crow">
+      <div class="gcard" onclick="cardDetail('fuel')">
+        <div class="ghead"><div class="gtitle">⛽ <span data-i18n="cFuel">YAKIT & MENZİL</span></div><div class="led" id="led-fuel">✓</div></div>
+        <div class="gv1" id="v-fuel-0">0.80 L/h</div>
+        <div class="gv2" id="v-fuel-1">Depo %58</div>
+        <div class="gv2" id="v-fuel-2">552 km</div>
+      </div>
+      <div class="gcard" onclick="cardDetail('sensors')">
+        <div class="ghead"><div class="gtitle">🌡️ <span data-i18n="cSensors">SENSÖRLER</span></div><div class="led" id="led-sensors">✓</div></div>
+        <div class="gv1" id="v-sensors-0">11.2 g/s</div>
+        <div class="gv2" id="v-sensors-1">165 kPa</div>
+        <div class="gv2" id="v-sensors-2">DPF 14.2 kPa</div>
+      </div>
+    </div>
+    <div class="crow">
+      <div class="gcard" onclick="cardDetail('brake')">
+        <div class="ghead"><div class="gtitle">🛑 <span data-i18n="cBrake">FREN DURUMU</span></div><div class="led" id="led-brake">✓</div></div>
+        <div class="gv1" id="v-brake-0">SERBEST</div>
+        <div class="gv2" id="v-brake-1">0.9 bar</div>
+        <div class="gv2" id="v-brake-2">ABS ✓</div>
+      </div>
+      <div class="gcard" onclick="cardDetail('trip')">
+        <div class="ghead"><div class="gtitle">⏱️ <span data-i18n="cTrip">YOLCULUK & MOLA</span></div><div class="led" id="led-trip">✓</div></div>
+        <div class="gv1" id="v-trip-0">00:00</div>
+        <div class="gv2" id="v-trip-1">0.0 km</div>
+        <div class="gv2" id="v-trip-2">120 dk mola</div>
+      </div>
+    </div>
+    <div class="crow">
+      <div class="gcard" onclick="cardDetail('boost')">
+        <div class="ghead"><div class="gtitle">🌀 <span data-i18n="cBoost">MOTOR & TURBO</span></div><div class="led" id="led-boost">✓</div></div>
+        <div class="gv1" id="v-boost-0">120 kPa</div>
+        <div class="gv2" id="v-boost-1">95 kPa</div>
+        <div class="gv2" id="v-boost-2">88 bar</div>
+      </div>
+      <div class="gcard" onclick="cardDetail('temp')">
+        <div class="ghead"><div class="gtitle">🌡️ <span data-i18n="cTemp">HARARET / SICAKLIK</span></div><div class="led" id="led-temp">✓</div></div>
+        <div class="gv1" id="v-temp-0">88°C</div>
+        <div class="gv2" id="v-temp-1">92°C</div>
+        <div class="gv2" id="v-temp-2">80°C</div>
+      </div>
+    </div>
+    <div class="crow">
+      <div class="gcard" onclick="cardDetail('overall')">
+        <div class="ghead"><div class="gtitle">🏁 <span data-i18n="cOverall">GENEL SAĞLIK SKORU</span></div><div class="led" id="led-overall">✓</div></div>
+        <div class="gv1" id="v-overall-0">Skor %88</div>
+        <div class="gv2" id="v-overall-1">Motor %100 · DPF %85 · Akü %80 · Fren %98</div>
+      </div>
+    </div>
+  </div>
+  <p class="hint" data-i18n="cockpitHint">Karta dokunun → tam açıklama, normal aralıklar ve servis önerisi. Kırmızı LED + sesli uyarı gerçek uygulamada otomatik tetiklenir; ekran açık tutulur.</p>
+</div>
+
+<!-- ================= DTC ================= -->
+<div class="page" id="page-dtc">
+  <div class="panel">
+    <h3 data-i18n="dtcTitle">🔴 Arıza Kodları — Oku, Araştır, Sil</h3>
+    <p class="hint" data-i18n="dtcHint">Koda dokunun: çevrimdışı açıklama + olası sebepler + sigorta numarası ve 3 internet araştırma butonu açılır.</p>
+    <div class="dtc-list" id="dtcList"></div>
+    <button class="btn btn-red" style="width:100%;padding:12px" onclick="eraseDtc()" data-i18n="dtcErase">🗑️ Arıza Kodlarını Sil (MIL Söndür / Mode 04)</button>
+    <div id="dtcMsg" style="margin-top:8px"></div>
+    <div class="detail" id="dtcDetail" style="display:none"></div>
+  </div>
+</div>
+
+<!-- ================= ADMIN (sayfa) ================= -->
+<div class="page" id="page-admin">
+  <div class="panel" id="adminLock">
+    <h3 data-i18n="adminTitle">🔐 Yönetici & Ayarlar</h3>
+    <p class="hint" data-i18n="adminHint">Varsayılan şifre: <b>1001</b>. Şifre değiştirilebilir ve kaydedilir.</p>
+    <div style="max-width:320px;margin:10px auto">
+      <label data-i18n="password">Şifre</label>
+      <input type="password" id="adminPass" placeholder="••••" onkeydown="if(event.key==='Enter')login()">
+      <div id="adminErr" class="err" style="margin-top:6px"></div>
+      <button class="btn btn-blue" style="width:100%;margin-top:8px;padding:10px" onclick="login()" data-i18n="login">GİRİŞ YAP</button>
+    </div>
+  </div>
+
+  <div id="adminPanel" style="display:none">
+    <div class="panel">
+      <h3 data-i18n="changePass">🔑 Yönetici Şifresini Değiştir</h3>
+      <label data-i18n="currentPass">Mevcut şifre</label>
+      <input type="password" id="curPass" placeholder="1001">
+      <label style="display:block;margin-top:6px" data-i18n="newPass">Yeni şifre (min. 4)</label>
+      <input type="password" id="newPass">
+      <label style="display:block;margin-top:6px" data-i18n="newPass2">Yeni şifre (tekrar)</label>
+      <input type="password" id="newPass2">
+      <div id="passMsg" style="margin-top:6px"></div>
+      <button class="btn btn-blue" style="margin-top:8px" onclick="savePassword()" data-i18n="save">KAYDET</button>
+    </div>
+
+    <div class="panel">
+      <h3 data-i18n="updateCenter">🔄 Manuel & Otomatik Güncelleme Merkezi</h3>
+      <p class="hint">GitHub: rcvs38/ar-obd2 · <span data-i18n="version">Sürüm</span>: v2.0.0</p>
+      <div id="updMsg" class="hint"></div>
+      <button class="btn btn-green" style="margin-top:8px" onclick="checkUpdate()" data-i18n="checkUpdate">Güncellemeyi Kontrol Et</button>
+    </div>
+
+    <div class="panel">
+      <h3 data-i18n="connSettings">📡 Bağlantı & ELM327 Zamanlama</h3>
+      <div class="row">
+        <select id="connType" onchange="saveCfg()">
+          <option>USB</option><option>BT</option><option>WIFI</option><option>DEMO</option>
+        </select>
+        <input type="number" id="bufferMs" value="40" min="10" max="200" style="max-width:120px" onchange="saveCfg()">
+        <span class="hint" data-i18n="bufferDelay">ECU tampon gecikmesi (ms)</span>
+        <select id="protocol" onchange="saveCfg()">
+          <option>AUTO</option><option>ISO15765</option><option>ISO14230</option><option>ISO9141</option><option>J1850</option>
+        </select>
+      </div>
+      <div class="hint" data-i18n="connHint">USB OTG kablolu bağlantı en düşük gecikmeyi verir. 40 ms tampon Mazda PCM (7E0) için önerilir.</div>
+    </div>
+
+    <div class="panel">
+      <h3 data-i18n="udsPerms">🧹 Gelişmiş Servis & UDS Reset Yetkileri</h3>
+      <label style="display:block"><input type="checkbox" id="udsOil" checked onchange="saveCfg()"> <span data-i18n="oilPerm">Yağ sıfırlama izni (31 01 03 01)</span></label>
+      <label style="display:block;margin-top:4px"><input type="checkbox" id="udsBatt" checked onchange="saveCfg()"> <span data-i18n="battPerm">Akü tanıtma (BMS) izni (31 01 40 01)</span></label>
+      <label style="display:block;margin-top:4px"><input type="checkbox" id="udsDpf" onchange="saveCfg()"> <span data-i18n="dpfPerm">Statik DPF rejenerasyonu izni (31 01 03 05)</span></label>
+      <p class="hint" data-i18n="adminOnly">Bu işlemler yalnızca yönetici şifresiyle açılır.</p>
     </div>
   </div>
 </div>
 
-<!-- ALT BAĞLANTI ÇUBUĞU -->
-<div class="status-bar">
-  <div class="status-item">
-    <div class="status-dot" id="elmStatus"></div>
-    <span id="elmText">ELM: Bağlı Değil</span>
+<!-- ================= DTC SİLME GÜVENLİK MODALI ================= -->
+<div class="modal-bg" id="eraseModal">
+  <div class="modal">
+    <h2 data-i18n="eraseWarningTitle">⚠️ GÜVENLİK UYARISI</h2>
+    <div class="warnbox" id="eraseWarn"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button class="btn btn-ghost" style="color:#1A202C;border-color:#F57C00" onclick="closeErase()" data-i18n="cancel">İptal</button>
+      <button class="btn btn-red" onclick="confirmErase()" data-i18n="confirmErase">Evet, Sorumluluğu Alıyorum ve Sil</button>
+    </div>
   </div>
-  <div class="status-item">
-    <div class="status-dot" id="ecuStatus"></div>
-    <span id="ecuText">ECU: Bağlı Değil</span>
+</div>
+
+<!-- ================= ARAÇ SEÇİM MODALI ================= -->
+<div class="modal-bg" id="vehModal">
+  <div class="modal">
+    <h2 data-i18n="vehicleSelect">🚘 Araç Seçimi</h2>
+    <label data-i18n="brand">Marka</label>
+    <select id="brandSel" onchange="fillModels()"></select>
+    <label style="display:block;margin-top:8px" data-i18n="model">Model</label>
+    <select id="modelSel" onchange="updateVehicleInfo()"></select>
+    <div class="detail" id="vehInfo"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button class="btn btn-ghost" style="color:#1A202C;border-color:#F57C00" onclick="closeVehicle()" data-i18n="cancel">İptal</button>
+      <button class="btn btn-blue" onclick="applyVehicle()" data-i18n="apply">UYGULA</button>
+    </div>
   </div>
-  <button class="connect-btn disconnected" id="connectBtn" onclick="toggleConnection()">
-    BAĞLAN / KES (CONNECT / DISCONNECT)
-  </button>
 </div>
 
 <script>
-// DEMO VERİSİ
-const demoData = {
-  battery: { volt: 12.8, curr: -3.2, soc: 82, soh: 79, life: "~19 ay", led: false },
-  fault: { active: 1, pending: 2, mil: true, dtc: "P242F", led: true },
-  fuse: { pcm: "✓", tcm: "✓", abs: "✓", suspect: "Yok", led: false },
-  speed: { speed: 88, rpm: 2100, gear: "D3", avg: 64, max: 146, led: false },
-  fuel: { consumption: "5.8 L/100km", level: "55%", remaining: "32.0L", range: "552 km", led: false },
-  sensors: { maf: "11.2 g/s", map: "165 kPa", dpf: "14.2 kPa", egt: "512/486/402°C", led: false },
-  brake: { pedal: "Serbest", pressure: "0.9 bar", abs: "✓", vacuum: "✓", led: false },
-  trip: { time: "00:12", distance: "3.2 km", rest: "108 dk", transTemp: "82°C", led: false },
-  boost: { oil: "245 kPa", turbo: "162 kPa", rail: "88 bar", dpf: "14.2 kPa", led: false },
-  temp: { coolant: "88°C", oil: "92°C", trans: "82°C", dpf: "486°C", led: false },
-  overall: { score: "88%", status: "MÜKEMMEL", led: false }
-};
-
-// DETAY METİNLERİ
-const detailTexts = {
-  battery: {
-    title: "1. AKÜ DURUMU",
-    sections: [
-      {
-        title: "📊 Ölçülen Değerler",
-        content: "Voltaj: 12.8V (Normal: 12.4V–14.8V)<br>Akım: -3.2A (Deşarj)<br>Doluluk (SOC): %82<br>Sağlık (SOH): %79<br>Kalan Ömür: ~19 ay (410 gün)"
-      },
-      {
-        title: "⚠ Kırmızı Işık Sebebi",
-        content: "Şu durumlarda kırmızı yanar:<br>• Volt <12.2V veya >15.0V<br>• SOC <%75<br>• SOH <%70<br>• Akım deşarj >20A"
-      },
-      {
-        title: "🎯 Önerilen Aksiyon",
-        content: "• Akü şarj durumunu kontrol edin<br>• i-stop SOC şartı: ≥%75<br>• EFB akü ömrü: 1825 gün (5 yıl)<br>• Yaş = (1 - SOH/100) × 1825"
-      }
-    ]
-  },
-  fault: {
-    title: "2. CANLI ARIZA",
-    sections: [
-      {
-        title: "🚨 Aktif Arıza Durumu",
-        content: "Aktif (Mode 03): 1 arıza<br>Bekleyen (Mode 07): 2 arıza<br>MIL: Açık<br>Arıza Kodu: P242F - DPF Kül Birikimi"
-      },
-      {
-        title: "🔍 Detaylı Analiz",
-        content: "P242F: DPF kül birikimi sınırı aşıldı<br>• Sigorta İlişkisi: Motor #25 (ENGINE 3 - 15A)<br>• Çözüm: Statik DPF rejenerasyonu veya temizlik"
-      }
-    ]
-  },
-  fuse: {
-    title: "3. SİGORTA DURUMU",
-    sections: [
-      {
-        title: "⚡ ECU Modül Yanıtları",
-        content: "7E0 PCM: ✓ Bağlı<br>7E1 TCM: ✓ Bağlı<br>760 ABS: ✓ Bağlı<br>Şüpheli Sigorta: Yok"
-      },
-      {
-        title: "🗺️ 3 Kutu Sigorta Haritası",
-        content: "1. Motor Bölmesi: 54 sigorta<br>2. İç Kabin: 21 sigorta<br>3. Akü Artı Bloğu: F1-F5"
-      }
-    ]
-  },
-  speed: {
-    title: "4. HIZ & DEVİR",
-    sections: [
-      {
-        title: "🚗 Sürüş Verileri",
-        content: "Anlık Hız: 88 km/h (01 0D)<br>Motor Devri: 2100 RPM (01 0C)<br>Aktif Vites: D3 (22 1E12)<br>Ortalama Hız: 64 km/h<br>Maksimum Hız: 146 km/h"
-      }
-    ]
-  },
-  fuel: {
-    title: "5. YAKIT & MENZİL",
-    sections: [
-      {
-        title: "⛽ Yakıt Durumu",
-        content: "Anlık Tüketim: 5.8 L/100km<br>Depo Seviyesi: %55 (01 2F)<br>Kalan Yakıt: 32.0 Litre / 58L<br>Kalan Menzil: 552 km"
-      }
-    ]
-  },
-  sensors: {
-    title: "6. SENSÖRLER DURUMU",
-    sections: [
-      {
-        title: "🌡️ Tüm Sensör Özeti",
-        content: "MAF: 11.2 g/s (Normal: 2-150)<br>MAP Turbo: 165 kPa (85-260)<br>DPF Fark Basıncı: 14.2 kPa (<25)<br>3x EGT: 512/486/402°C<br>EGR A/B: %14/%9<br>Yakıt Rayı: 880 bar"
-      }
-    ]
-  },
-  brake: {
-    title: "7. FREN DURUMU",
-    sections: [
-      {
-        title: "🛑 Fren Sistemi",
-        content: "Fren Pedalı: Serbest<br>Fren Hidrolik Basıncı: 0.9 bar (760 → 22 2B01)<br>Dizel Vakum Pompası: Çalışıyor<br>ABS/DSC (760): Sağlıklı"
-      }
-    ]
-  },
-  trip: {
-    title: "8. YOLCULUK & MOLA",
-    sections: [
-      {
-        title: "⏱️ Yolculuk Bilgileri",
-        content: "Kesintisiz Sürüş: 00:12 Saat:Dakika<br>Yolculuk Mesafesi: 3.2 km<br>Mola Geri Sayımı: 108 dk"
-      }
-    ]
-  },
-  boost: {
-    title: "9. MOTOR & TURBO BASINCI",
-    sections: [
-      {
-        title: "🌀 Basınç Değerleri",
-        content: "Motor Yağ Basıncı: 245 kPa (22 041D)<br>Çift Turbo Basıncı: 162 kPa (22 033E)<br>Rail Yakıt Basıncı: 88 bar (01 23)<br>DPF Fark Basıncı: 14.2 kPa (22 037B)"
-      }
-    ]
-  },
-  temp: {
-    title: "10. HARARET / SICAKLIK",
-    sections: [
-      {
-        title: "🌡️ Sıcaklık Değerleri",
-        content: "Soğutma Suyu: 88°C (01 05)<br>Motor Yağı: 92°C (22 1310)<br>Şanzıman Yağı: 82°C (22 1E1C)<br>DPF Egzoz Sıcaklığı: 486°C (22 0382)"
-      }
-    ]
-  },
-  overall: {
-    title: "11. GENEL DURUM BİLDİRİMİ",
-    sections: [
-      {
-        title: "🏁 Genel Araç Sağlık Skoru",
-        content: "Skor: %88 (MÜKEMMEL)<br>• Motor: %100<br>• DPF: %85<br>• Akü: %80<br>• Şanzıman: %95<br>• Fren: %98<br>• Sensörler: %92"
-      }
-    ]
-  }
-};
-
-// GÖSTERGE TANIMLARI
-const gauges = [
-  { id: 'battery', title: '🔋 AKÜ DURUMU', icon: '🔋', values: ['12.8V', '-3.2A', 'SOC: 82%', 'SOH: 79%'] },
-  { id: 'fault', title: '🚨 CANLI ARIZA', icon: '🚨', values: ['Aktif: 1', 'Bekleyen: 2', 'MIL: ⚠', 'P242F'] },
-  { id: 'fuse', title: '⚡ SİGORTA DURUMU', icon: '⚡', values: ['7E0: ✓', '7E1: ✓', '760: ✓', 'Şüpheli: Yok'] },
-  { id: 'speed', title: '🚗 HIZ & DEVİR', icon: '🚗', values: ['88 km/h', '2100 rpm', 'Vites: D3', 'Ø: 64 km/h'] },
-  { id: 'fuel', title: '⛽ YAKIT & MENZİL', icon: '⛽', values: ['5.8 L/100km', 'Depo: 55%', '32.0L/58L', 'Menzil: 552km'] },
-  { id: 'sensors', title: '🌡️ SENSÖRLER', icon: '🌡️', values: ['MAF: 11.2 g/s', 'MAP: 165 kPa', 'DPF ΔP: 14.2', 'EGT: 512°C'] },
-  { id: 'brake', title: '🛑 FREN DURUMU', icon: '🛑', values: ['Pedal: Serbest', 'Basınç: 0.9 bar', 'ABS: ✓', 'Vakum: ✓'] },
-  { id: 'trip', title: '⏱️ YOLCULUK & MOLA', icon: '⏱️', values: ['Sürüş: 00:12', 'Mesafe: 3.2 km', 'Mola: 108 dk', 'Şanz: 82°C'] },
-  { id: 'boost', title: '🌀 BASINÇ', icon: '🌀', values: ['Yağ: 245 kPa', 'Turbo: 162 kPa', 'Rail: 88 bar', 'DPF: 14.2'] },
-  { id: 'temp', title: '🌡️ HARARET', icon: '🌡️', values: ['Soğutma: 88°C', 'Motor Yağı: 92°C', 'Şanzıman: 82°C', 'DPF: 486°C'] },
-  { id: 'overall', title: '🏁 GENEL DURUM', icon: '🏁', values: ['Sağlık: %88', 'Durum: MÜKEMMEL', '', ''] }
+/* =====================================================================
+   AR-OBD2 v2.0.0 — Önizleme mantığı (TR/DE, kokpit, DTC, admin)
+   ===================================================================== */
+const VEHICLES = [
+  {brand:"Mazda",model:"CX-5 (KE Facelift)",year:"11.2015",hsn:"7118/AFE",engine:"2.2 SKYACTIV-D 175 AWD",hp:175,tank:58,fuel:"Dizel"},
+  {brand:"Mazda",model:"CX-5 (KF) 2.0 Skyactiv-G",year:"2017-2023",hsn:"7118/AFZ",engine:"2.0 SKYACTIV-G 165",hp:165,tank:56,fuel:"Benzin"},
+  {brand:"Volkswagen",model:"Golf VII 2.0 TDI",year:"2012-2020",hsn:"0603/BNS",engine:"2.0 TDI CR 150",hp:150,tank:50,fuel:"Dizel"},
+  {brand:"Volkswagen",model:"Passat B8 2.0 TDI",year:"2015-2023",hsn:"0603/CFA",engine:"2.0 TDI EA288 150",hp:150,tank:66,fuel:"Dizel"},
+  {brand:"Audi",model:"A4 B8 2.0 TDI",year:"2008-2015",hsn:"0588/ALQ",engine:"2.0 TDI CR 143",hp:143,tank:65,fuel:"Dizel"},
+  {brand:"BMW",model:"320d (F30)",year:"2012-2019",hsn:"0005/BXZ",engine:"N47D20 184",hp:184,tank:57,fuel:"Dizel"},
+  {brand:"Mercedes-Benz",model:"C 220 d (W205)",year:"2014-2021",hsn:"1313/EFP",engine:"OM651 170",hp:170,tank:66,fuel:"Dizel"},
+  {brand:"Ford",model:"Focus III 1.5 TDCi",year:"2014-2018",hsn:"8566/BGF",engine:"1.5 TDCi 120",hp:120,tank:52,fuel:"Dizel"},
+  {brand:"Opel",model:"Astra J 1.7 CDTI",year:"2009-2015",hsn:"0035/AJX",engine:"1.7 CDTI 125",hp:125,tank:56,fuel:"Dizel"},
+  {brand:"Renault",model:"Mégane IV 1.5 dCi",year:"2016-2023",hsn:"3333/BDG",engine:"K9K 1.5 dCi 110",hp:110,tank:50,fuel:"Dizel"},
+  {brand:"Dacia",model:"Duster 1.5 dCi 4x4",year:"2010-2017",hsn:"8212/AAC",engine:"K9K 1.5 dCi 110",hp:110,tank:50,fuel:"Dizel"},
+  {brand:"Peugeot",model:"308 II 1.6 BlueHDi",year:"2014-2020",hsn:"3003/BDX",engine:"DV6 1.6 BlueHDi 120",hp:120,tank:53,fuel:"Dizel"},
+  {brand:"Citroën",model:"C4 II 1.6 e-HDi",year:"2010-2018",hsn:"3001/AFH",engine:"DV6 1.6 e-HDi 115",hp:115,tank:60,fuel:"Dizel"},
+  {brand:"Toyota",model:"Corolla 1.8 Hybrid",year:"2019-2023",hsn:"5013/AKZ",engine:"2ZR-FXE HSD 122",hp:122,tank:43,fuel:"Hibrit"},
+  {brand:"Lexus",model:"IS 300h (XE30)",year:"2013-2023",hsn:"5012/AAK",engine:"2AR-FSE HSD 223",hp:223,tank:66,fuel:"Hibrit"},
+  {brand:"Hyundai",model:"i30 III 1.6 CRDi",year:"2016-2023",hsn:"8252/AGZ",engine:"D4FE 1.6 CRDi 136",hp:136,tank:50,fuel:"Dizel"},
+  {brand:"Kia",model:"Ceed III 1.6 CRDi",year:"2018-2023",hsn:"8253/ABG",engine:"D4FE 1.6 CRDi 136",hp:136,tank:50,fuel:"Dizel"},
+  {brand:"Fiat",model:"Ducato 2.3 Multijet",year:"2006-2023",hsn:"1727/AAA",engine:"2.3 JTD 130",hp:130,tank:90,fuel:"Dizel"},
+  {brand:"Volvo",model:"V60 II D4",year:"2018-2023",hsn:"9101/ABF",engine:"D4204T14 D4 190",hp:190,tank:60,fuel:"Dizel"},
+  {brand:"Nissan",model:"Qashqai II 1.5 dCi",year:"2014-2021",hsn:"1329/AGX",engine:"K9K 1.5 dCi 110",hp:110,tank:55,fuel:"Dizel"},
+  {brand:"Honda",model:"Civic X 1.6 i-DTEC",year:"2018-2023",hsn:"2131/AAC",engine:"N16A1 1.6 i-DTEC 120",hp:120,tank:46,fuel:"Dizel"},
+  {brand:"Skoda",model:"Octavia III 2.0 TDI",year:"2013-2020",hsn:"8004/AGX",engine:"2.0 TDI CR 150",hp:150,tank:50,fuel:"Dizel"},
+  {brand:"Seat",model:"Leon III 2.0 TDI",year:"2012-2020",hsn:"7593/AAJ",engine:"2.0 TDI CR 150",hp:150,tank:50,fuel:"Dizel"},
+  {brand:"MINI",model:"Cooper D (F56)",year:"2014-2023",hsn:"0005/BYW",engine:"B37C15 116",hp:116,tank:40,fuel:"Dizel"},
+  {brand:"Evrensel OBD2",model:"EOBD / OBD-II",year:"2001+",hsn:"—",engine:"Tüm araçlar",hp:0,tank:0,fuel:"Bilinmiyor"}
 ];
 
-// UYGULAMA DURUMU
-let connected = false;
-let currentVehicle = 'mazda_cx5';
+const DTCS = [
+  {code:"P242F",crit:true,tr:"DPF kül birikimi sınırı aşıldı. Rejenerasyonla temizlenmez; DPF sökülüp yıkanmalı veya değiştirilmelidir.",de:"DPF-Aschebeladung über Grenze. Nicht durch Regeneration entfernbar; DPF muss gereinigt/ersetzt werden.",fuse:"Motor #25 (ENGINE 3 - 15A)",causesTr:["Yüksek km / uzun ömür","Yanlış yağ kullanımı","Sık kısa mesafe","Enjektör aşırı yakıt"],causesDe:["Hohe Laufleistung","Falsches Öl","Viele Kurzstrecken","Injektor-Überkraftstoffung"]},
+  {code:"P0299",crit:true,tr:"Turbo/kompresör düşük basınç. Kaçak, VNT kilitlenmesi veya basınç sensörü arızası olabilir.",de:"Turbolader zu niedriger Ladedruck. Leckage, VNT-Klemmen oder Drucksensorfehler möglich.",fuse:"Motor #12 (ENGINE 1 - 20A)",causesTr:["Turbo hortumu kaçağı","VNT mekanizması kilitlenmesi","MAP sensörü arızası","Wastegate arızası"],causesDe:["Ladedruckschlauch-Leckage","VNT-Mechanik klemmt","MAP-Sensor defekt","Wastegate-Fehler"]},
+  {code:"P2463",crit:true,tr:"DPF kurum yükü eşiği aşıldı. Statik rejenerasyon veya DPF temizliği gerekir.",de:"DPF-Rußbeladung über Grenzwert. Statische Regeneration oder DPF-Reinigung nötig.",fuse:"Motor #25 (ENGINE 3 - 15A)",causesTr:["Kısa mesafe sürüş","DPF fark basınç sensörü","EGR aşırı kurum","Düşük kül yağı"],causesDe:["Kurzstreckenbetrieb","DPF-Differenzdrucksensor","AGR-Verschmutzung","Öl mit niedriger Asche"]},
+  {code:"P0401",crit:false,tr:"EGR akışı yetersiz. EGR kanalı veya valfi tıkalı olabilir.",de:"AGR-Durchfluss unzureichend. AGR-Kanal/Ventil möglicherweise verstopft.",fuse:"Motor #18 (ENGINE 2 - 10A)",causesTr:["EGR valfi kurum","EGR soğutucu tıkanıklığı","DPFE sensörü","Vakum kaçağı"],causesDe:["AGR-Ventil verrußt","AGR-Kühler verstopft","DPFE-Sensor","Unterdruckleck"]},
+  {code:"P0087",crit:true,tr:"Yakıt rayı basıncı çok düşük. Filtre tıkalı veya düşük basınç pompası zayıf.",de:"Kraftstoff-Raildruck zu niedrig. Filter verstopft oder Niederdruckpumpe schwach.",fuse:"Motor #31 (FUEL PUMP - 20A)",causesTr:["Yakıt filtresi","Depo pompası","Basınç kontrol valfi","Hava emişi"],causesDe:["Kraftstofffilter","Intankpumpe","Druckregelventil","Lufteintritt"]}
+];
 
-// DOM YÜKLENDİĞİNDE
-document.addEventListener('DOMContentLoaded', () => {
-  renderCockpit();
-  setInterval(updateDemoData, 2000);
-});
-
-// KOMPAKT KOKPİT RENDER (SIFIR KAYDIRMA)
-function renderCockpit() {
-  const container = document.getElementById('cockpitGrid');
-  container.innerHTML = '';
-  
-  // SATIR 1: 2 kart
-  const row1 = document.createElement('div');
-  row1.className = 'cockpit-row';
-  row1.innerHTML = `
-    ${createCompactCard('battery', '🔋', 'AKÜ', ['12.8V', 'SOC: 82%', '-3.2A'])}
-    ${createCompactCard('fault', '🚨', 'ARİZA', ['Aktif: 1', 'Bekleyen: 2', 'MIL: ⚠'])}
-  `;
-  container.appendChild(row1);
-  
-  // SATIR 2: 2 kart
-  const row2 = document.createElement('div');
-  row2.className = 'cockpit-row';
-  row2.innerHTML = `
-    ${createCompactCard('fuse', '⚡', 'SİGORTA', ['7E0: ✓', '7E1: ✓', '760: ✓'])}
-    ${createCompactCard('speed', '🚗', 'HİZ', ['88 km/h', '2100 rpm', 'Vites: D3'])}
-  `;
-  container.appendChild(row2);
-  
-  // SATIR 3: 2 kart
-  const row3 = document.createElement('div');
-  row3.className = 'cockpit-row';
-  row3.innerHTML = `
-    ${createCompactCard('fuel', '⛽', 'YAKİT', ['5.8 L/100km', 'Depo: 55%', '552 km'])}
-    ${createCompactCard('sensors', '🌡️', 'SENSÖR', ['11.2 g/s', '165 kPa', '14.2 kPa'])}
-  `;
-  container.appendChild(row3);
-  
-  // SATIR 4: 2 kart
-  const row4 = document.createElement('div');
-  row4.className = 'cockpit-row';
-  row4.innerHTML = `
-    ${createCompactCard('brake', '🛑', 'FREN', ['Serbest', '0.9 bar', 'ABS: ✓'])}
-    ${createCompactCard('trip', '⏱️', 'YOLCULUK', ['00:12', '3.2 km', '108 dk'])}
-  `;
-  container.appendChild(row4);
-  
-  // SATIR 5: 2 kart
-  const row5 = document.createElement('div');
-  row5.className = 'cockpit-row';
-  row5.innerHTML = `
-    ${createCompactCard('boost', '🌀', 'BASINÇ', ['245 kPa', '162 kPa', '88 bar'])}
-    ${createCompactCard('temp', '🌡️', 'SICAKLIK', ['88°C', '92°C', '82°C'])}
-  `;
-  container.appendChild(row5);
-  
-  // SATIR 6: TAM GENİŞLİKTE 1 KART
-  const row6 = document.createElement('div');
-  row6.className = 'cockpit-row full-width';
-  row6.innerHTML = createCompactCard('overall', '🏁', 'GENEL SAĞLIK', ['Skor: 88%', 'Motor: 100%', 'DPF: 85%', 'Akü: 80%']);
-  container.appendChild(row6);
-}
-
-function createCompactCard(id, icon, title, values) {
-  const ledClass = demoData[id]?.led ? 'compact-led-warn' : 'compact-led-ok';
-  const cardClass = demoData[id]?.led ? 'warning' : 'ok';
-  
-  return `
-    <div class="compact-gauge-card ${cardClass}" onclick="openDetail('${id}')">
-      <div class="compact-led ${ledClass}">${demoData[id]?.led ? '🔴' : '🟢'}</div>
-      <div class="compact-gauge-icon">${icon}</div>
-      <div class="compact-gauge-title">${title}</div>
-      <div class="compact-gauge-values">
-        ${values.map((value, index) => `
-          <div class="${index === 0 ? 'compact-gauge-value' : 'compact-gauge-subvalue'}">${value}</div>
-        `).join('')}
-      </div>
-    </div>
-  `;
-}
-
-// DEMO VERİ GÜNCELLEME
-function updateDemoData() {
-  // Rastgele LED durumları değiştir (simülasyon)
-  Object.keys(demoData).forEach(key => {
-    if (Math.random() < 0.1) { // %10 olasılıkla LED değişimi
-      demoData[key].led = !demoData[key].led;
+const I18N = {
+  tr:{
+    tabMenu:"Ana Menü",tabCockpit:"Kokpit (11)",tabDtc:"Arıza Bul & Sil",tabAdmin:"Yönetici & Ayarlar",
+    menuTitle:"AR-OBD2 v2.0.0 — Tüm Modüller",mCockpit:"Canlı Sürüş Kokpiti (11 Gösterge)",mDtc:"Arıza Bul & Sil (DTC)",
+    mAdmin:"Yönetici & Ayarlar",mFuse:"Sigorta Kontrol & Tespit",mSensors:"Tüm Sensörler (35+ PID)",mBattery:"Akü & i-stop Testi",
+    mDpf:"DPF & UDS Servis Sıfırlama",mPurchase:"Satın Alma Öncesi Kontrol",mHud:"Gece HUD Modu",mBook:"Servis Defteri",
+    mAdapter:"Adaptör Kalite Testi",mReport:"PDF/HTML Rapor",
+    menuHint:"Bu sayfa yalnızca arayüz önizlemesidir. Gerçek OBD2 okuma/yazma işlemleri Android ve Windows uygulamasında ELM327 adaptörü ile yapılır.",
+    cockpitHint:"Karta dokunun → tam açıklama, normal aralıklar ve servis önerisi. Kırmızı LED + sesli uyarı gerçek uygulamada otomatik tetiklenir; ekran açık tutulur.",
+    cBattery:"AKÜ DURUMU",cFault:"CANLI ARIZA",cFuse:"SİGORTA & DEVRE",cSpeed:"HIZ & DEVİR",cFuel:"YAKIT & MENZİL",
+    cSensors:"SENSÖRLER",cBrake:"FREN DURUMU",cTrip:"YOLCULUK & MOLA",cBoost:"MOTOR & TURBO",cTemp:"HARARET / SICAKLIK",cOverall:"GENEL SAĞLIK SKORU",
+    dtcTitle:"🔴 Arıza Kodları — Oku, Araştır, Sil",dtcHint:"Koda dokunun: çevrimdışı açıklama + olası sebepler + sigorta numarası ve 3 internet araştırma butonu açılır.",
+    dtcErase:"🗑️ Arıza Kodlarını Sil (MIL Söndür / Mode 04)",
+    adminTitle:"🔐 Yönetici & Ayarlar",adminHint:"Varsayılan şifre: 1001. Şifre değiştirilebilir ve kaydedilir.",
+    password:"Şifre",login:"GİRİŞ YAP",changePass:"🔑 Yönetici Şifresini Değiştir",currentPass:"Mevcut şifre",
+    newPass:"Yeni şifre (min. 4)",newPass2:"Yeni şifre (tekrar)",save:"KAYDET",updateCenter:"🔄 Manuel & Otomatik Güncelleme Merkezi",
+    version:"Sürüm",checkUpdate:"Güncellemeyi Kontrol Et",connSettings:"📡 Bağlantı & ELM327 Zamanlama",bufferDelay:"ECU tampon gecikmesi (ms)",
+    connHint:"USB OTG kablolu bağlantı en düşük gecikmeyi verir. 40 ms tampon Mazda PCM (7E0) için önerilir.",
+    udsPerms:"🧹 Gelişmiş Servis & UDS Reset Yetkileri",oilPerm:"Yağ sıfırlama izni (31 01 03 01)",
+    battPerm:"Akü tanıtma (BMS) izni (31 01 40 01)",dpfPerm:"Statik DPF rejenerasyonu izni (31 01 03 05)",
+    adminOnly:"Bu işlemler yalnızca yönetici şifresiyle açılır.",
+    eraseWarningTitle:"⚠️ GÜVENLİK UYARISI",cancel:"İptal",confirmErase:"Evet, Sorumluluğu Alıyorum ve Sil",
+    vehicleSelect:"🚘 Araç Seçimi",brand:"Marka",model:"Model",apply:"UYGULA",
+    fuseAlert:"Sigorta modülü: 3 kutu (motor 49, kabin 14, akü F1–F5) — tam sürümde canlı harita.",
+    sensorAlert:"35+ PID canlı sensör tablosu tam sürümde ELM327 ile okunur.",
+    batteryAlert:"Akü & i-stop testi: voltaj, akım, SOC, SOH ve i-stop şartları.",
+    dpfAlert:"DPF & UDS: yağ sıfırlama, akü tanıtma ve statik DPF rejenerasyonu (şifreli izin).",
+    purchaseAlert:"Satın alma öncesi kontrol: Mode 0A kalıcı kodlar + 01 31 silinmiş km.",
+    hudAlert:"Gece HUD: aynalanmış, yüksek kontrastlı ön cam yansıtma modu.",
+    bookAlert:"Servis defteri: bakım kayıtları, km ve parça notları.",
+    adapterAlert:"Adaptör kalite testi: 10 x 0100 sorgusu ile gecikme ve paket kaybı.",
+    reportAlert:"PDF/HTML teşhis raporu: araç kimliği, canlı veri, DTC, servis defteri.",
+    eraseBody1:"Mode 04 yalnızca hata kaydını ve MIL lambasını söndürür; mekanik arızayı onarmaz.",
+    engineRunning:"⚠️ UYARI: Motor çalışırken arıza kodlarını silmek tehlikelidir! Kontağı kapatıp sadece motor stop halinde silin.",
+    critical:"⚠️ TEHLİKE: Bu kodlar mekanik arıza göstergesidir. Kök neden çözülmeden silmek DPF tıkanması veya ciddi motor hasarına yol açabilir!",
+    safe:"Motor stop halinde, kontak açıkken silme güvenlidir.",
+    eraseDone:"✓ Mode 04 gönderildi — DTC'ler silindi, MIL söndürüldü.",
+    offline:"Çevrimdışı veritabanı açıklaması",causes:"Olası sebepler",fuse:"İlgili sigorta",
+    bGoogle:"🌐 Google'da Ara",bYoutube:"▶️ YouTube Videoları",bOnline:"📋 Online Açıklama Getir",
+    onlineFail:"İnternet bağlantısı yok veya kaynak yanıt vermedi. Çevrimdışı veri gösteriliyor.",
+    toDate:"✓ En son sürüm kullanılıyor.",updFound:"🚀 Yeni sürüm mevcut: ",
+    wrongPass:"❌ Hatalı şifre! Varsayılan: 1001",saved:"✓ Kaydedildi",mismatch:"❌ Yeni şifreler eşleşmiyor veya çok kısa.",
+    cardDetails:{
+      battery:["Voltaj 12.4–14.8 V normal; <12.0 V zayıf. Şarj akımı (+) yeşil, deşarj (−) kırmızı. EFB ömrü 1825 gün: SOH = 100 − (Yaş×100/1825). i-stop yalnızca SOC ≥ %75 ve 5–55 °C'de devreye girer."],
+      fault:["Mode 03 aktif, Mode 07 bekleyen arızadır. MIL kırmızı ise motor arızası var. Kod detayında açıklama, olası sebep ve ilgili sigorta gösterilir."],
+      fuse:["ECU ping (7E0 PCM, 7E1 TCM, 760 ABS) ve aktif DTC'lere göre sigorta sağlığı değerlendirilir. Şüpheli sigortanın kutusu, numarası ve amper rengi listelenir."],
+      speed:["İdeal devir 1750–2500 rpm: DPF rejenerasyonu ve yakıt tasarrufu için optimum. Vites 22 1E12, ortalama/maksimum hız bu yolculukta hesaplanır."],
+      fuel:["L/h = (MAF×3600)/(AFR×835); L/100 km = L/h ÷ hız × 100. DPF rejenerasyonunda +2.0 L/100 km artış normaldir. Depo 58 L."],
+      sensors:["MAF 2–150 g/s · MAP 85–260 kPa · DPF fark <25 kPa · EGT ön turbo 150–750 °C · EGR %0–80 · Rail 300–2000 bar. Aralık dışı 'Sapma Var' işaretlenir."],
+      brake:["760 (ABS/DSC) yanıtı ✓ = modül iletişimi sağlam. Pedal serbestken ~1 bar, basılıyken 15–50 bar. Sigorta #16/#45 kontrol edilmeli."],
+      trip:["Her 2 saatte mola önerilir. Turbo yağ soğuması için stop öncesi 2 dk rölanti. Şanzıman yağı 60–95 °C, motor yağı 80–110 °C. DPF rejenerasyonu aktifse sürüşe devam edin."],
+      boost:["Yağ basıncı rölantide >80 kPa, yükte 250–500 kPa. Turbo/MAP 20–260 kPa. Rail 300–2000 bar. DPF fark >50 kPa tıkanma riski (P2463)."],
+      temp:["Soğutma 60–105 °C ideal; >115 °C hararet. Motor yağı 80–110 °C, şanzıman 60–95 °C. DPF giriş 400–650 °C rejenerasyon seviyesi."],
+      overall:["Motor, DPF, akü, şanzıman, fren ve sensörlerin ağırlıklı ortalaması: ≥85 mükemmel, 60–84 dikkat, <60 acil servis."]
     }
+  },
+  de:{
+    tabMenu:"Hauptmenü",tabCockpit:"Cockpit (11)",tabDtc:"Fehler lesen & löschen",tabAdmin:"Admin & Einstellungen",
+    menuTitle:"AR-OBD2 v2.0.0 — Alle Module",mCockpit:"Live-Driving-Cockpit (11 Anzeigen)",mDtc:"Fehler lesen & löschen (DTC)",
+    mAdmin:"Admin & Einstellungen",mFuse:"Sicherungsdiagnose",mSensors:"Alle Sensoren (35+ PID)",mBattery:"Batterie- & i-stop-Test",
+    mDpf:"DPF- & UDS-Service-Reset",mPurchase:"Fahrzeugcheck vor dem Kauf",mHud:"Nacht-HUD-Modus",mBook:"Servicebuch",
+    mAdapter:"Adapter-Qualitätstest",mReport:"PDF/HTML-Bericht",
+    menuHint:"Nur eine UI-Vorschau. Echte OBD2-Lese-/Schreibvorgänge erfolgen in der Android- und Windows-App mit ELM327.",
+    cockpitHint:"Auf Karte tippen → Erklärung, Normalbereiche und Servicehinweis. Rote LED + Warnton werden in der echten App automatisch ausgelöst; Bildschirm bleibt an.",
+    cBattery:"BATTERIESTATUS",cFault:"LIVE-FEHLER",cFuse:"SICHERUNG & KREIS",cSpeed:"TEMPO & DREHZAHL",cFuel:"KRAFTSTOFF & REICHWEITE",
+    cSensors:"SENSOREN",cBrake:"BREMSZUSTAND",cTrip:"FAHRT & PAUSE",cBoost:"MOTOR & LADEDRUCK",cTemp:"TEMPERATUR",cOverall:"GESAMTGESUNDHEIT",
+    dtcTitle:"🔴 Fehlercodes — Lesen, Recherchieren, Löschen",dtcHint:"Auf Code tippen: Offline-Beschreibung + Ursachen + Sicherung und 3 Internet-Buttons.",
+    dtcErase:"🗑️ Fehlercodes löschen (MIL aus / Mode 04)",
+    adminTitle:"🔐 Admin & Einstellungen",adminHint:"Standardpasswort: 1001. Passwort änderbar und gespeichert.",
+    password:"Passwort",login:"ANMELDEN",changePass:"🔑 Admin-Passwort ändern",currentPass:"Aktuelles Passwort",
+    newPass:"Neues Passwort (min. 4)",newPass2:"Neues Passwort (wiederholen)",save:"SPEICHERN",updateCenter:"🔄 Manuelles & automatisches Update-Center",
+    version:"Version",checkUpdate:"Auf Update prüfen",connSettings:"📡 Verbindung & ELM327-Timing",bufferDelay:"ECU-Pufferverzögerung (ms)",
+    connHint:"USB OTG liefert die geringste Latenz. 40 ms Puffer wird für Mazda PCM (7E0) empfohlen.",
+    udsPerms:"🧹 Erweiterte Service- & UDS-Reset-Rechte",oilPerm:"Ölwechsel-Reset erlauben (31 01 03 01)",
+    battPerm:"Batterieregistrierung (BMS) erlauben (31 01 40 01)",dpfPerm:"Statische DPF-Regeneration erlauben (31 01 03 05)",
+    adminOnly:"Diese Funktionen nur mit Admin-Passwort.",
+    eraseWarningTitle:"⚠️ SICHERHEITSWARNUNG",cancel:"Abbrechen",confirmErase:"Ja, Verantwortung übernehmen und löschen",
+    vehicleSelect:"🚘 Fahrzeugauswahl",brand:"Marke",model:"Modell",apply:"ÜBERNEHMEN",
+    fuseAlert:"Sicherungsmodul: 3 Kästen (Motor 49, Innenraum 14, Batterie F1–F5) — Live-Karte in der Vollversion.",
+    sensorAlert:"35+ PID Live-Sensortabelle wird in der Vollversion mit ELM327 gelesen.",
+    batteryAlert:"Batterie- & i-stop-Test: Spannung, Strom, SOC, SOH und i-stop-Bedingungen.",
+    dpfAlert:"DPF & UDS: Öl-Reset, Batterieregistrierung und statische DPF-Regeneration (Passwort).",
+    purchaseAlert:"Check vor dem Kauf: Mode 0A permanente Codes + 01 31 gefahrene Strecke seit Löschung.",
+    hudAlert:"Nacht-HUD: gespiegelter, kontrastreicher Windschutzscheibenmodus.",
+    bookAlert:"Servicebuch: Wartungseinträge, km und Teile-Notizen.",
+    adapterAlert:"Adapter-Qualitätstest: 10 x 0100 Abfragen für Latenz und Paketverlust.",
+    reportAlert:"PDF/HTML-Diagnosebericht: Fahrzeugidentität, Live-Daten, DTC, Servicebuch.",
+    eraseBody1:"Mode 04 löscht nur den Fehlerspeicher und die MIL; behebt keinen mechanischen Defekt.",
+    engineRunning:"⚠️ WARNUNG: Fehlercodes bei laufendem Motor zu löschen ist gefährlich! Nur bei stehendem Motor (Zündung an) löschen.",
+    critical:"⚠️ GEFAHR: Diese Codes deuten auf mechanische Fehler. Löschen ohne Ursachenbehebung kann DPF-Verstopfung oder Motorschaden verursachen!",
+    safe:"Löschen bei stehendem Motor und Zündung an ist sicher.",
+    eraseDone:"✓ Mode 04 gesendet — DTC gelöscht, MIL aus.",
+    offline:"Offline-Datenbankbeschreibung",causes:"Mögliche Ursachen",fuse:"Zugehörige Sicherung",
+    bGoogle:"🌐 Google-Suche",bYoutube:"▶️ YouTube-Videos",bOnline:"📋 Online-Beschreibung abrufen",
+    onlineFail:"Keine Internetverbindung oder Quelle antwortet nicht. Offline-Daten werden angezeigt.",
+    toDate:"✓ Neueste Version installiert.",updFound:"🚀 Neue Version verfügbar: ",
+    wrongPass:"❌ Falsches Passwort! Standard: 1001",saved:"✓ Gespeichert",mismatch:"❌ Passwörter stimmen nicht überein oder zu kurz.",
+    cardDetails:{
+      battery:["Spannung 12.4–14.8 V normal; <12.0 V schwach. Ladestrom (+) grün, Entladung (−) rot. EFB-Lebensdauer 1825 Tage: SOH = 100 − (Alter×100/1825). i-stop nur bei SOC ≥ 75 % und 5–55 °C."],
+      fault:["Mode 03 aktiv, Mode 07 pendent. Rote MIL = Motorfehler. Detail zeigt Beschreibung, Ursachen und zugehörige Sicherung."],
+      fuse:["ECU-Ping (7E0 PCM, 7E1 TCM, 760 ABS) und aktive DTC bewerten die Sicherungsgesundheit. Kasten, Nummer und Ampere-Farbe werden gelistet."],
+      speed:["Ideal 1750–2500 U/min: optimal für DPF-Regeneration und Verbrauch. Gang aus 22 1E12, Ø/Max dieser Fahrt."],
+      fuel:["L/h = (MAF×3600)/(AFR×835); L/100 km = L/h ÷ V × 100. Bei DPF-Regeneration +2.0 L/100 km normal. Tank 58 L."],
+      sensors:["MAF 2–150 g/s · MAP 85–260 kPa · DPF <25 kPa · EGT vor Turbo 150–750 °C · AGR 0–80 % · Rail 300–2000 bar. Außerhalb = Abweichung."],
+      brake:["760 (ABS/DSC) ✓. Druck frei ~1 bar, getreten 15–50 bar. Sicherungen #16/#45 prüfen."],
+      trip:["Alle 2 Stunden Pause. 2 Min Leerlauf vor Abstellen (Turbo). Getriebeöl 60–95 °C, Motoröl 80–110 °C. DPF-Regeneration nicht unterbrechen!"],
+      boost:["Öldruck Leerlauf >80 kPa, Last 250–500 kPa. Ladedruck 20–260 kPa. Rail 300–2000 bar. DPF >50 kPa Gefahr (P2463)."],
+      temp:["Kühlmittel 60–105 °C; >115 °C Überhitzung. Motoröl 80–110 °C, Getriebe 60–95 °C. DPF-Eingang 400–650 °C."],
+      overall:["Gewichtetes Mittel Motor, DPF, Batterie, Getriebe, Bremse, Sensoren: ≥85 ausgezeichnet, 60–84 Achtung, <60 Werkstatt."]
+    }
+  }
+};
+
+let lang = localStorage.getItem("ar_lang") || "tr";
+let cfg = JSON.parse(localStorage.getItem("ar_cfg") || "{}");
+if (!cfg.password) cfg.password = "1001";
+let selected = JSON.parse(localStorage.getItem("ar_vehicle") || "null") || VEHICLES[0];
+let currentDtc = null;
+let adminUnlocked = false;
+
+function T(k){ return (I18N[lang] && I18N[lang][k]) || (I18N.tr[k] || k); }
+function i18n(k){ return T(k); }
+
+/* ---------- DİL ---------- */
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el=>{
+    const k = el.getAttribute("data-i18n");
+    const v = T(k);
+    if (typeof v === "string") el.textContent = v;
   });
-  
-  // Hız ve RPM değiştir
-  demoData.speed.speed = Math.floor(60 + Math.random() * 60);
-  demoData.speed.rpm = Math.floor(1500 + Math.random() * 1500);
-  demoData.fuel.consumption = (5 + Math.random() * 3).toFixed(1) + ' L/100km';
-  
-  renderCockpit();
+  document.getElementById("btnLang").textContent = lang === "tr" ? "🇹🇷 TR" : "🇩🇪 DE";
+  renderDtc();
+  updateBanner();
+  if (currentDtc) showDtcDetail(currentDtc);
+}
+function toggleLang(){
+  lang = lang === "tr" ? "de" : "tr";
+  localStorage.setItem("ar_lang", lang);
+  applyLang();
 }
 
-// DETAY AÇ
-function openDetail(gaugeId) {
-  const detail = detailTexts[gaugeId];
-  if (!detail) return;
-  
-  document.getElementById('modalTitle').textContent = detail.title;
-  
-  const modalBody = document.getElementById('modalBody');
-  modalBody.innerHTML = `
-    <div style="margin-bottom: 10px; color: #666; font-size: 14px;">
-      🚘 AKTİF ARAÇ: Mazda CX-5 (11.2015 | 7118/AFE) 2.2 SKYACTIV-D 175 AWD
+/* ---------- SAYFA ---------- */
+function showPage(id, btn){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.getElementById("page-"+id).classList.add("active");
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  else {
+    const b = document.querySelector(`.tab[data-page="${id}"]`);
+    if (b) b.classList.add("active");
+  }
+}
+
+/* ---------- ARAÇ ---------- */
+function updateBanner(){
+  const prefix = lang === "tr" ? "🚘 SEÇİLİ ARAÇ" : "🚘 GEWÄHLTES FAHRZEUG";
+  document.getElementById("bannerV1").textContent =
+    `${prefix}: ${selected.brand} ${selected.model.replace(/\s*\(.*?\)/,"")} (${selected.year} | ${selected.hsn}) ${selected.engine}`;
+}
+function openVehicle(){
+  const brands = [...new Set(VEHICLES.map(v=>v.brand))];
+  const bs = document.getElementById("brandSel");
+  bs.innerHTML = brands.map(b=>`<option ${b===selected.brand?"selected":""}>${b}</option>`).join("");
+  fillModels();
+  document.getElementById("vehModal").classList.add("open");
+}
+function fillModels(){
+  const brand = document.getElementById("brandSel").value;
+  const ms = document.getElementById("modelSel");
+  const list = VEHICLES.filter(v=>v.brand===brand);
+  ms.innerHTML = list.map((v,i)=>`<option value="${VEHICLES.indexOf(v)}">${v.model} · ${v.year}</option>`).join("");
+  updateVehicleInfo();
+}
+function updateVehicleInfo(){
+  const idx = parseInt(document.getElementById("modelSel").value, 10);
+  const v = VEHICLES[idx] || VEHICLES[0];
+  document.getElementById("vehInfo").innerHTML =
+    `<b>${v.brand} ${v.model}</b><br>${v.year} · ${v.hsn} · ${v.engine}<br>` +
+    `⛽ ${v.fuel} · ${v.hp} HP · ${v.tank} L<br>🔋 12V EFB · ISO 15765-4 CAN`;
+}
+function applyVehicle(){
+  const idx = parseInt(document.getElementById("modelSel").value, 10);
+  selected = VEHICLES[idx] || VEHICLES[0];
+  localStorage.setItem("ar_vehicle", JSON.stringify(selected));
+  updateBanner();
+  closeVehicle();
+}
+function closeVehicle(){ document.getElementById("vehModal").classList.remove("open"); }
+
+/* ---------- KOKPİT ---------- */
+const CARD_KEYS = ["battery","fault","fuse","speed","fuel","sensors","brake","trip","boost","temp","overall"];
+function cardDetail(key){
+  const body = (T("cardDetails") || I18N.tr.cardDetails)[key];
+  const title = T("c" + key.charAt(0).toUpperCase() + key.slice(1));
+  const d = document.createElement("div");
+  d.className = "detail";
+  d.innerHTML = `<b>${title}</b><br>${body}`;
+  const page = document.getElementById("page-cockpit");
+  const old = page.querySelector(".detail.tmp");
+  if (old) old.remove();
+  d.classList.add("tmp");
+  page.appendChild(d);
+  d.scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+
+/* Canlı demo verisi (0.7 sn) */
+let demoFrame = 0;
+setInterval(()=>{
+  demoFrame++;
+  const wave = (Math.sin(demoFrame/6)+1)/2;
+  const speed = Math.round(60 + 60*wave);
+  const rpm = Math.round(850 + 2200*wave);
+  const volt = (12.6 + 0.25*Math.sin(demoFrame/9)).toFixed(1);
+  const set = (id,txt)=>{ const e=document.getElementById(id); if(e) e.textContent=txt; };
+  set("v-battery-0", volt+" V");
+  set("v-battery-1", `SOC %80 · ${(-3+14*wave).toFixed(0)} A`);
+  set("v-battery-2", `SOH %78 · 410 gün`);
+  set("v-fault-0", "1 Aktif"); set("v-fault-1", "2 Bekleyen"); set("v-fault-2", "MIL ⚠");
+  set("v-speed-0", speed+" km/h"); set("v-speed-1", rpm+" rpm");
+  set("v-speed-2", `Vites D${1+Math.floor(wave*4)} · Ø ${speed-4}`);
+  set("v-fuel-0", (0.8+2.6*wave).toFixed(1)+" L/100");
+  set("v-fuel-1", "Depo %58"); set("v-fuel-2", Math.round(520+120*wave)+" km");
+  set("v-sensors-0", (2+22*wave).toFixed(1)+" g/s");
+  set("v-sensors-1", Math.round(90+150*wave)+" kPa");
+  set("v-sensors-2", "DPF "+(9+7*wave).toFixed(1)+" kPa");
+  set("v-brake-0", demoFrame % 9 === 0 ? "BASILI" : "SERBEST");
+  set("v-brake-1", (demoFrame % 9 === 0 ? 18 : 0.9).toFixed(1)+" bar");
+  set("v-trip-0", "00:"+String(demoFrame%60).padStart(2,"0"));
+  set("v-trip-1", (demoFrame*0.03).toFixed(1)+" km");
+  set("v-boost-0", Math.round(120+240*wave)+" kPa");
+  set("v-boost-1", Math.round(95+130*wave)+" kPa");
+  set("v-boost-2", Math.round(30+80*wave)+" bar");
+  set("v-temp-0", Math.round(88+4*wave)+"°C");
+  set("v-temp-1", Math.round(92+3*wave)+"°C");
+  set("v-temp-2", Math.round(80+6*wave)+"°C");
+  const score = Math.round(55+34*wave);
+  set("v-overall-0", "Skor %"+score);
+  set("v-overall-1", `Motor %100 · DPF %85 · Akü %80 · Fren %98`);
+  const oled = document.getElementById("led-overall");
+  if (oled){ oled.textContent = score < 75 ? "!" : "✓"; oled.classList.toggle("red", score < 75); }
+}, 700);
+
+/* ---------- DTC ---------- */
+function renderDtc(){
+  const box = document.getElementById("dtcList");
+  if (!box) return;
+  box.innerHTML = DTCS.map(d=>{
+    const desc = lang === "tr" ? d.tr : d.de;
+    return `<div class="dtc-item ${d.crit?"critical":""}" onclick="showDtcDetail('${d.code}')">
+      <div class="dtc-code">${d.code} ${d.crit?"🔴":"🟠"}</div>
+      <div class="dtc-desc">${desc}</div>
+      <div class="dtc-fuse">⚡ ${d.fuse}</div>
+    </div>`;
+  }).join("");
+}
+function showDtcDetail(code){
+  currentDtc = code;
+  const d = DTCS.find(x=>x.code===code);
+  if (!d) return;
+  const desc = lang === "tr" ? d.tr : d.de;
+  const causes = (lang === "tr" ? d.causesTr : d.causesDe) || [];
+  const box = document.getElementById("dtcDetail");
+  box.style.display = "block";
+  box.innerHTML = `
+    <h4>🔧 ${code} — ${lang==="tr"?"Arıza Detayı":"Fehlerdetails"}</h4>
+    <b>${T("offline")}:</b> ${desc}
+    <h4>${T("causes")}</h4>
+    <ul>${causes.map(c=>`<li>${c}</li>`).join("")}</ul>
+    <b>${T("fuse")}:</b> ${d.fuse}<br>
+    <b>${lang==="tr"?"Araç":"Fahrzeug"}:</b> ${selected.brand} ${selected.model} (${selected.year})
+    <div class="ibtns">
+      <button class="btn btn-blue" onclick="searchGoogle('${code}')">${T("bGoogle")}</button>
+      <button class="btn btn-red" onclick="searchYoutube('${code}')">${T("bYoutube")}</button>
+      <button class="btn btn-green" onclick="fetchOnline('${code}')">${T("bOnline")}</button>
     </div>
-    ${detail.sections.map(section => `
-      <div class="modal-section">
-        <h4>${section.title}</h4>
-        <p>${section.content}</p>
-      </div>
-    `).join('')}
-    <button class="detail-btn" onclick="closeModal()" style="margin-top: 20px;">
-      ✕ Kapat
-    </button>
-  `;
-  
-  document.getElementById('detailModal').classList.add('active');
+    <div class="hint" id="onlineBox"></div>`;
 }
-
-// MODAL KAPAT
-function closeModal() {
-  document.getElementById('detailModal').classList.remove('active');
+function vehicleQuery(code){
+  return `${selected.brand} ${selected.model} ${code}`;
 }
-
-// ARAÇ SEÇİCİ AÇ
-function openVehicleSelector() {
-  document.getElementById('vehicleModal').classList.add('active');
+function searchGoogle(code){
+  window.open("https://www.google.com/search?q=" +
+    encodeURIComponent(vehicleQuery(code) + " OBD2 arıza kodu açıklaması çözüm"), "_blank");
 }
-
-// ARAÇ SEÇİCİ KAPAT
-function closeVehicleModal() {
-  document.getElementById('vehicleModal').classList.remove('active');
+function searchYoutube(code){
+  window.open("https://www.youtube.com/results?search_query=" +
+    encodeURIComponent(vehicleQuery(code) + " tamir sensör arıza"), "_blank");
 }
-
-// ARAÇ SEÇ
-function selectVehicle(vehicleId) {
-  currentVehicle = vehicleId;
-  const banner = document.getElementById('vehicleBanner');
-  const options = document.querySelectorAll('.vehicle-option');
-  
-  options.forEach(opt => opt.classList.remove('active'));
-  event.currentTarget.classList.add('active');
-  
-  if (vehicleId === 'mazda_cx5') {
-    banner.querySelector('.vehicle-title').textContent = 
-      '🚘 AKTİF ARAÇ: Mazda CX-5 (11.2015 | 7118/AFE) 2.2 SKYACTIV-D 175 AWD';
-  } else if (vehicleId === 'vin_auto') {
-    banner.querySelector('.vehicle-title').textContent = 
-      '🚘 AKTİF ARAÇ: Otomatik VIN Algılama (Mode 09 PID 02)';
-  } else {
-    banner.querySelector('.vehicle-title').textContent = 
-      '🚘 AKTİF ARAÇ: Evrensel OBD2 Araç Profili';
+async function fetchOnline(code){
+  const box = document.getElementById("onlineBox");
+  box.textContent = lang==="tr" ? "İnternetten açıklama getiriliyor…" : "Beschreibung wird online abgerufen…";
+  const sources = [`https://www.dtcdecode.com/${code}`, `https://www.obd-codes.com/${code}`];
+  for (const url of sources){
+    try{
+      const r = await fetch(url, {mode:"cors"});
+      if (!r.ok) continue;
+      const html = await r.text();
+      const m = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{25,})/i);
+      if (m && m[1]){
+        box.innerHTML = `<b class="ok">✓ ${lang==="tr"?"Online açıklama":"Online-Beschreibung"}:</b><br>` +
+          m[1].replace(/<[^>]+>/g,"").slice(0,900);
+        return;
+      }
+    }catch(e){ /* CORS / ağ hatası → sonraki kaynak */ }
   }
-  
-  setTimeout(closeVehicleModal, 500);
+  box.innerHTML = `<span class="err">${T("onlineFail")}</span><br>` +
+    `<b>${T("offline")}:</b> ${lang==="tr" ? DTCS.find(x=>x.code===code).tr : DTCS.find(x=>x.code===code).de}`;
 }
 
-// BAĞLANTI DEĞİŞTİR
-function toggleConnection() {
-  connected = !connected;
-  const btn = document.getElementById('connectBtn');
-  const elmDot = document.getElementById('elmStatus');
-  const ecuDot = document.getElementById('ecuStatus');
-  const elmText = document.getElementById('elmText');
-  const ecuText = document.getElementById('ecuText');
-  
-  if (connected) {
-    btn.textContent = 'KES (DISCONNECT)';
-    btn.classList.remove('disconnected');
-    btn.classList.add('connected');
-    elmDot.className = 'status-dot ok';
-    ecuDot.className = 'status-dot ok';
-    elmText.textContent = 'ELM: Bağlı';
-    ecuText.textContent = 'ECU: Bağlı';
+/* ---------- DTC SİLME GÜVENLİK ---------- */
+function eraseDtc(){
+  const crit = DTCS.filter(d=>d.crit).map(d=>d.code);
+  const rpm = Math.round(850 + 2200*((Math.sin(demoFrame/6)+1)/2));
+  let html = "";
+  if (rpm > 0) html += `<p><b>${T("engineRunning")}</b></p>`;
+  if (crit.length) html += `<p><b>${T("critical")}</b><br>${crit.join(", ")}</p>`;
+  if (!html) html = `<p class="ok">${T("safe")}</p>`;
+  html += `<p>${T("eraseBody1")}</p>`;
+  document.getElementById("eraseWarn").innerHTML = html;
+  document.getElementById("eraseModal").classList.add("open");
+}
+function closeErase(){ document.getElementById("eraseModal").classList.remove("open"); }
+function confirmErase(){
+  document.getElementById("dtcList").innerHTML = "";
+  document.getElementById("dtcDetail").style.display = "none";
+  document.getElementById("dtcMsg").innerHTML = `<span class="ok">${T("eraseDone")}</span>`;
+  closeErase();
+  setTimeout(()=>{ renderDtc(); }, 2500);
+}
+
+/* ---------- ADMIN ---------- */
+function openAdmin(){
+  showPage("admin", document.querySelector('.tab[data-page="admin"]'));
+  if (adminUnlocked) unlockAdmin();
+}
+function login(){
+  const v = document.getElementById("adminPass").value;
+  if (v === cfg.password){
+    adminUnlocked = true;
+    document.getElementById("adminErr").textContent = "";
+    unlockAdmin();
   } else {
-    btn.textContent = 'BAĞLAN / KES (CONNECT / DISCONNECT)';
-    btn.classList.remove('connected');
-    btn.classList.add('disconnected');
-    elmDot.className = 'status-dot error';
-    ecuDot.className = 'status-dot error';
-    elmText.textContent = 'ELM: Bağlı Değil';
-    ecuText.textContent = 'ECU: Bağlı Değil';
+    document.getElementById("adminErr").textContent = T("wrongPass");
   }
 }
+function unlockAdmin(){
+  document.getElementById("adminLock").style.display = "none";
+  document.getElementById("adminPanel").style.display = "block";
+  document.getElementById("connType").value = cfg.connType || "USB";
+  document.getElementById("bufferMs").value = cfg.bufferMs || 40;
+  document.getElementById("protocol").value = cfg.protocol || "AUTO";
+  document.getElementById("udsOil").checked = cfg.udsOil !== false;
+  document.getElementById("udsBatt").checked = cfg.udsBatt !== false;
+  document.getElementById("udsDpf").checked = !!cfg.udsDpf;
+}
+function savePassword(){
+  const cur = document.getElementById("curPass").value;
+  const n1 = document.getElementById("newPass").value;
+  const n2 = document.getElementById("newPass2").value;
+  const msg = document.getElementById("passMsg");
+  if (cur !== cfg.password){ msg.className="err"; msg.textContent = T("wrongPass"); return; }
+  if (n1.length < 4 || n1 !== n2){ msg.className="err"; msg.textContent = T("mismatch"); return; }
+  cfg.password = n1; persistCfg();
+  msg.className="ok"; msg.textContent = T("saved");
+}
+function saveCfg(){
+  cfg.connType = document.getElementById("connType").value;
+  cfg.bufferMs = parseInt(document.getElementById("bufferMs").value,10) || 40;
+  cfg.protocol = document.getElementById("protocol").value;
+  cfg.udsOil = document.getElementById("udsOil").checked;
+  cfg.udsBatt = document.getElementById("udsBatt").checked;
+  cfg.udsDpf = document.getElementById("udsDpf").checked;
+  persistCfg();
+}
+function persistCfg(){ localStorage.setItem("ar_cfg", JSON.stringify(cfg)); }
+function checkUpdate(){
+  const box = document.getElementById("updMsg");
+  box.textContent = lang==="tr" ? "🔄 Kontrol ediliyor…" : "🔄 Prüfe…";
+  fetch("https://api.github.com/repos/rcvs38/ar-obd2/releases/latest", {
+    headers: {"Accept":"application/vnd.github+json"}
+  }).then(r=>r.json()).then(j=>{
+    const latest = String(j.tag_name||"").replace(/^v/,"");
+    const cmp = (a,b)=>{
+      const pa=a.split(".").map(Number), pb=b.split(".").map(Number);
+      for(let i=0;i<Math.max(pa.length,pb.length);i++){
+        const x=pa[i]||0,y=pb[i]||0;
+        if(x!==y) return x>y?1:-1;
+      }
+      return 0;
+    };
+    if (cmp(latest, "2.0.0") > 0) box.innerHTML = `<span class="err">${T("updFound")}v${latest}</span>`;
+    else box.innerHTML = `<span class="ok">${T("toDate")}</span>`;
+  }).catch(()=>{
+    box.innerHTML = `<span class="ok">${T("toDate")}</span> <span class="hint">(offline)</span>`;
+  });
+}
 
-// SAYFA YÜKLEME
-renderCockpit();
+/* ---------- BAŞLAT ---------- */
+applyLang();
+renderDtc();
+updateBanner();
 </script>
 </body>
 </html>

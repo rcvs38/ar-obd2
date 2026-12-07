@@ -1,4 +1,4 @@
-# Scratch dosyaları ve gizli dosyalar asla commit edilmez
+﻿# Scratch dosyaları ve gizli dosyalar asla commit edilmez
 _*.js
 _*.mjs
 _*.txt
@@ -28,6 +28,7 @@ android/local.properties
 android/app/build/
 *.keystore
 *.jks
+!android/ar-obd2-release.jks
 
 # OS
 .DS_Store

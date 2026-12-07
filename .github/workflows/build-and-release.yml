@@ -1,11 +1,8 @@
 # ============================================================================
-# AR-OBD2 — GitHub Actions CI/CD
-# Her push (main) işleminde:
-#   1) Android APK          (AR-OBD2.apk + KAYTOM-GUNCEL.apk isimleri de yüklenir)
-#   2) Windows Setup .exe   (AR-OBD2_Setup-<v>.exe)
-# otomatik derlenir ve GitHub Releases altına yüklenir.
-# Uygulama içindeki Auto-Updater (GitHubAutoUpdater.kt / main.py) her açılışta
-# burayı kontrol edip yeni sürümü kullanıcıya bildirir.
+# AR-OBD2 — GitHub Actions CI/CD (v2.x)
+#  • Android: imzalı RELEASE APK (sabit keystore + apksigner v2/v3)
+#  • Windows: PyInstaller AR-OBD2.exe + Inno Setup kurulum sihirbazı
+#  • Tag (v*) push edildiğinde GitHub Release otomatik oluşturulur.
 # ============================================================================
 name: build-and-release
 
@@ -20,7 +17,7 @@ env:
 
 jobs:
   build-android:
-    name: Build Android APK
+    name: Build signed Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -32,35 +29,51 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: 8.9
 
-      - name: Generate Gradle wrapper
+      - name: Configure SDK path
         working-directory: android
-        run: |
-          gradle wrapper --gradle-version 8.9 --no-daemon
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
 
-      - name: Build Debug APK
+      - name: Build release APK (signed)
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: arobd2pass
+          ANDROID_KEY_ALIAS: arobd2
+          ANDROID_KEY_PASSWORD: arobd2pass
         run: |
-          echo "Debug APK derleniyor..."
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Rename & collect APK
+      - name: zipalign + apksigner v2/v3
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: arobd2pass
         run: |
-          # Sadece release APK kullan
-          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
-          if [ -z "$APK" ]; then
-            echo "Release APK bulunamadı!"
-            exit 1
-          fi
-          echo "APK=$APK"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "Build tools: $BT"
+          UNSIGNED=$(find app/build/outputs/apk/release -name "*.apk" ! -name "*-aligned.apk" | head -1)
+          echo "APK=$UNSIGNED"
+          "$BT/zipalign" -f -p 4 "$UNSIGNED" app-release-aligned.apk
+          "$BT/apksigner" sign \
+            --ks ar-obd2-release.jks \
+            --ks-pass "pass:$ANDROID_KEYSTORE_PASSWORD" \
+            --ks-key-alias arobd2 \
+            --key-pass "pass:$ANDROID_KEYSTORE_PASSWORD" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out AR-OBD2.apk app-release-aligned.apk
+          "$BT/apksigner" verify --print-certs AR-OBD2.apk
+
+      - name: Collect APK
+        run: |
           mkdir -p release
-          cp "$APK" release/AR-OBD2.apk
-          cp "$APK" release/KAYTOM-GUNCEL.apk
-          cp "$APK" release/AR-OBD2-${VERSION}.apk
+          cp android/AR-OBD2.apk release/AR-OBD2.apk
+          cp android/AR-OBD2.apk "release/AR-OBD2-${VERSION}.apk"
+          ls -la release
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
@@ -81,49 +94,45 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        working-directory: windows
         run: |
           python -m pip install --upgrade pip
           pip install PySide6 pyserial pyinstaller
 
       - name: PyInstaller build
-        working-directory: windows
+        shell: pwsh
         run: |
           python -m PyInstaller --noconfirm --clean --name "AR-OBD2" --onefile --windowed `
-            --distpath "..\dist" --workpath "..\build" `
-            --add-data "..\assets;assets" `
+            --icon "assets\ar_obd2_icon.ico" `
+            --distpath "dist" --workpath "build" `
+            --add-data "assets;assets" `
             --hidden-import "serial.tools.list_ports" `
-            --paths "src" "src\main.py"
-          dir ..\dist
+            --paths "windows\src" "windows\src\main.py"
+          if (-not (Test-Path "dist\AR-OBD2.exe")) { throw "PyInstaller cikti uretmedi" }
+          Get-ChildItem dist
 
       - name: Install Inno Setup
         shell: pwsh
-        run: |
-          # Inno Setup 6 CLI (istall-cli) - kisa yol
-          choco install innosetup -y --no-progress
+        run: choco install innosetup -y --no-progress
 
-      - name: Compile Inno Setup installer
+      - name: Compile installer
         shell: pwsh
         working-directory: windows
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (Test-Path $iscc) {
-            & $iscc "AR-OBD2_Setup.iss"
-          } else {
-            Write-Host "Inno Setup bulunamadi, exe'yi dogrudan yukluyoruz."
-          }
-          Get-ChildItem Output -ErrorAction SilentlyContinue
+          if (-not (Test-Path $iscc)) { $iscc = "C:\Program Files\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe bulunamadi" }
+          & $iscc "AR-OBD2_Setup.iss"
+          Get-ChildItem Output
 
       - name: Collect Windows artifacts
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release | Out-Null
-          if (Test-Path "windows\Output\*.exe") {
-            Copy-Item "windows\Output\*.exe" "release\"
+          $setup = Get-ChildItem "windows\Output\*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($setup) {
+            Copy-Item $setup.FullName "release\AR-OBD2-Setup-$env:VERSION.exe"
           } else {
-            if (Test-Path "dist\AR-OBD2.exe") {
-            Copy-Item "dist\AR-OBD2.exe" "release\AR-OBD2-Setup-${env:VERSION}.exe"
-          }
+            Copy-Item "dist\AR-OBD2.exe" "release\AR-OBD2-Setup-$env:VERSION.exe"
           }
           Get-ChildItem release
 
@@ -159,24 +168,20 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: "AR-OBD2 ${{ github.ref_name }}"
           body: |
-            ## AR-OBD2 ${{ github.ref_name }}
-            ## Çift platform (Android APK + Windows EXE) & Çift dil (TR/DE)
+            ## AR-OBD2 ${{ github.ref_name }} — Çift platform & çift dil (TR/DE)
 
-            ### CI tarafından otomatik üretilen varlıklar:
-            - `AR-OBD2.apk` — Android kurulum dosyası
-            - `AR-OBD2-<version>.apk` — sürümlü APK
+            ### Varlıklar
+            - `AR-OBD2.apk` — Android kurulum dosyası (imzalı, apksigner v2/v3)
             - `AR-OBD2-Setup-<version>.exe` — Windows kurulum sihirbazı
-            - `KAYTOM-GUNCEL.apk` — güncel APK (varsayılan)
 
-            ### Özellikler:
-            - 🚗 Canlı Sürüş Kokpiti (11 gösterge + ℹ️ DETAY butonları)
-            - ⚡ Sigorta Kontrol, 3 Kutu Haritası & Arıza Tespiti
-            - 🌡️ 35+ PID canlı sensör tablosu
-            - 🔴 DTC Oku & Sil + kütüphane + sigorta eşleştirme
-            - 🧊 Freeze Frame · 🔋 Akü/i-stop · 🧹 DPF & UDS · 🖥️ I/M TÜV
-            - 💾 CSV Logger · 🪪 VIN · ⚙️ Ayarlar + ham hex konsolu
-            - 🇹🇷 TR / 🇩🇪 DE çift dil
-            - 📲 Dahili GitHub Auto-Updater
+            ### Yenilikler (v2.0.0)
+            - 🎨 Yeni 3D turkuaz logo (AR / SUV / OBD2) tüm ikonlarda
+            - 🍊 Açık turuncu 11'li tek ekran kokpit + yeşil/kırmızı LED + sesli uyarı
+            - 🔐 Şifreli yönetici paneli (varsayılan 1001): güncelleme, bağlantı, UDS izinleri
+            - 🚘 22 markalı araç veritabanı + VIN otomatik algılama + sabit araç şeridi
+            - 🔴 DTC güvenlik uyarısı + çevrimdışı açıklama + Google/YouTube/online araştırma
+            - 💡 Ekranı açık tut, 🌙 Gece HUD, 📒 Servis defteri, 📄 PDF/HTML rapor
+            - 🇹🇷/🇩🇪 Anında yeniden çevrilen arayüz
           files: artifacts/*
           fail_on_unmatched_files: true
           generate_release_notes: false

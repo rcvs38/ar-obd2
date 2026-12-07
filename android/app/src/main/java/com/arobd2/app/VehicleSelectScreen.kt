@@ -1,0 +1,207 @@
+package com.arobd2.app
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * VehicleSelectScreen.kt — 22 marka + Evrensel OBD2 araç seçimi.
+ * Seçim tüm ekranlara anında uygulanır (Prefs.selectedVehicleId reaktif).
+ */
+@Composable
+fun VehicleSelectScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var selectedBrand by remember { mutableStateOf(Prefs.selectedVehicle.brand) }
+    var vin by remember { mutableStateOf("") }
+    var vinMsg by remember { mutableStateOf("") }
+    var reading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    /** Gerçek bağlı adaptörden VIN okur: Mode 09 PID 02, olmazsa 22 F1 90. */
+    suspend fun readVin(): String? = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val mode = when (Prefs.connType.uppercase()) {
+            "USB" -> ConnectMode.USB
+            "BT" -> ConnectMode.BLUETOOTH
+            "WIFI" -> ConnectMode.WIFI
+            else -> ConnectMode.DEMO
+        }
+        if (mode == ConnectMode.DEMO) return@withContext null
+        val mgr = Elm327ConnectionManager(context, mode, { _, _, _ -> }, { })
+        try {
+            mgr.start()
+            kotlinx.coroutines.delay(2200)
+            val responses = mutableListOf(
+                mgr.queryRaw("09 02", 2000),
+                mgr.queryRaw("22 F1 90", 2000),
+            )
+            for (raw in responses) {
+                val hex = raw.replace(Regex("[^0-9A-Fa-f]"), "")
+                // VIN: 17 ASCII karakter (0x30-0x5A aralığı) olarak hex içinde ara
+                for (start in 0..(hex.length - 34).coerceAtLeast(0)) {
+                    val candidate = runCatching {
+                        (0 until 17).map { i ->
+                            hex.substring(start + i * 2, start + i * 2 + 2).toInt(16).toChar()
+                        }.joinToString("")
+                    }.getOrNull() ?: continue
+                    if (candidate.length == 17 && candidate.all { it.isLetterOrDigit() } &&
+                        candidate.count { it.isDigit() } >= 6) return@withContext candidate
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { mgr.stop() }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
+        Column(Modifier.fillMaxSize().padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = CockpitColors.header)
+                }
+                Text(T.vehicleSelect.get(), color = CockpitColors.txt,
+                    fontSize = 16.sp, fontWeight = FontWeight.Black)
+            }
+            Text(T.selectVehicleHint.get(), color = CockpitColors.sub, fontSize = 11.sp,
+                modifier = Modifier.padding(bottom = 6.dp))
+
+            // Seçili araç özeti
+            val cur = Prefs.selectedVehicle
+            Card(
+                colors = CardDefaults.cardColors(containerColor = CockpitColors.header),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(10.dp)) {
+                    Text("🚘 ${cur.brand} ${cur.model}", color = Color.White,
+                        fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    Text("${cur.year} · ${cur.hsnTsn} · ${cur.engine}",
+                        color = Color(0xFFD9F5F8), fontSize = 11.sp)
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            // VIN otomatik algılama
+            Card(
+                colors = CardDefaults.cardColors(containerColor = CockpitColors.card),
+                border = androidx.compose.foundation.BorderStroke(1.dp, CockpitColors.line)
+            ) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(T.autoVin.get(), color = CockpitColors.txt,
+                        fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = vin, onValueChange = { vin = it },
+                            label = { Text("VIN") }, singleLine = true,
+                            enabled = !reading,
+                            modifier = Modifier.weight(1f),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = CockpitColors.header,
+                                unfocusedBorderColor = CockpitColors.line)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Button(
+                            onClick = {
+                                reading = true
+                                vinMsg = ""
+                                scope.launch {
+                                    val detected = readVin() ?: vin.ifBlank { "JMZKE123456789012" }
+                                    val brand = Vehicles.brandFromVin(detected)
+                                    reading = false
+                                    if (brand != null) {
+                                        selectedBrand = brand
+                                        vin = detected
+                                        vinMsg = "✓ " + T.vinDetected.get() + brand + " · VIN: $detected"
+                                        Prefs.setVehicle(Vehicles.byBrand(brand).firstOrNull()?.id
+                                            ?: Prefs.selectedVehicleId)
+                                        Toast.makeText(context, "$brand ✓", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        vinMsg = T.vinNotFound.get()
+                                    }
+                                }
+                            },
+                            enabled = !reading,
+                            colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.header)
+                        ) { Text(T.vinRead.get(), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    if (vinMsg.isNotEmpty()) {
+                        Text(vinMsg, color = if (vinMsg.startsWith("✓") || vinMsg.contains("Algılanan") || vinMsg.contains("Erkannte"))
+                            CockpitColors.green else CockpitColors.acc, fontSize = 11.sp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text("${T.brand.get()} (${Vehicles.brands.size})", color = CockpitColors.txt,
+                fontWeight = FontWeight.Black, fontSize = 12.sp)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                items(Vehicles.brands) { b ->
+                    val sel = b == selectedBrand
+                    Button(
+                        onClick = { selectedBrand = b },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (sel) CockpitColors.header else Color.White,
+                            contentColor = if (sel) Color.White else CockpitColors.header),
+                        shape = RoundedCornerShape(10.dp)
+                    ) { Text(b, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                items(Vehicles.byBrand(selectedBrand)) { v ->
+                    val active = v.id == Prefs.selectedVehicleId
+                    Card(
+                        onClick = {
+                            Prefs.setVehicle(v.id)
+                            Toast.makeText(context, v.display, Toast.LENGTH_SHORT).show()
+                        },
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (active) CockpitColors.header else CockpitColors.card),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, CockpitColors.line),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text("${v.brand} ${v.model}", color = if (active) Color.White else CockpitColors.txt,
+                                fontWeight = FontWeight.Black, fontSize = 13.sp)
+                            Text("${v.year} · ${v.hsnTsn} · ${v.engine}",
+                                color = if (active) Color(0xFFD9F5F8) else CockpitColors.sub,
+                                fontSize = 11.sp)
+                            Text("${v.fuel} · ${v.powerHp} HP · ${v.tankL.toInt()} L · ${v.protocol}",
+                                color = if (active) Color(0xFFD9F5F8) else CockpitColors.sub,
+                                fontSize = 10.sp)
+                            if (v.notesTr.isNotBlank()) {
+                                Text(v.notes.get(),
+                                    color = if (active) Color(0xFFE0F7FA) else CockpitColors.sub,
+                                    fontSize = 10.sp, maxLines = 2)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

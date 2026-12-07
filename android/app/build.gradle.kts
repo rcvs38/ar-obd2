@@ -1,4 +1,4 @@
-// AR-OBD2 — App modülü (Android APK)
+// AR-OBD2 — App modülü (Android APK) v2.0.0
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,12 +11,25 @@ android {
 
     defaultConfig {
         applicationId = "com.arobd2.app"
-        // AGENTS.md kurali: her yayinda versionCode +1
-        versionCode = 9
-        versionName = "1.0.9"
+        // AGENTS.md kuralı: her yayında versionCode +1
+        versionCode = 20
+        versionName = "2.0.0"
         minSdk = 26
         targetSdk = 35
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        create("release") {
+            // Depoda sabit keystore: android/ar-obd2-release.jks
+            val ks = rootProject.file("ar-obd2-release.jks")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "arobd2pass"
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "arobd2"
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: "arobd2pass"
+            }
+        }
     }
 
     buildTypes {
@@ -26,6 +39,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (rootProject.file("ar-obd2-release.jks").exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_bg">#0B1220</color>
-    <color name="ar_red">#E63946</color>
-    <color name="ar_blue">#38BDF8</color>
+    <color name="ic_bg">#00B4BE</color>
+    <color name="ar_red">#D32F2F</color>
+    <color name="ar_blue">#177F99</color>
 </resources>

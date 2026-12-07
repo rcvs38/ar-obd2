@@ -1,8 +1,14 @@
 ﻿package com.arobd2.app
 
+import android.app.Activity
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.view.WindowManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -13,30 +19,37 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.clickable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * LiveDrivingCockpitScreen.kt — 11 Özel Gösterge Kartı + Her kartın altında
- * "ℹ️ DETAY / AÇIKLAMA" butonu (BottomSheet/modal açılır).
+ * LiveDrivingCockpitScreen.kt — TEK EKRANDA 11 CANLI GÖSTERGE.
+ *
+ * • Arka plan: Açık Turkuaz #BEEBF2
+ * • 11 kart: Açık Turuncu #FFE0B2 / #FFD180, turuncu çerçeve #F57C00, koyu yazı #1A202C
+ * • Dikey kaydırma YOK: 5 satır x 2 kart (weight 1f) + 6. satır tam genişlik
+ * • Her kartta 🟢 / 🔴 LED, karta dokun → tam detay penceresi
+ * • FLAG_KEEP_SCREEN_ON + kırmızı durumda sesli uyarı (🔊/🔇)
  */
 object CockpitColors {
-    // Turkuaz (Türkis) Car Scanner teması
-    val bg = Color(0xFFF5F7F8)      // açık gri-beyaz arka plan
-    val panel = Color(0xFFFFFFFF)   // beyaz kartlar
-    val panel2 = Color(0xFFE0F7FA)  // açık turkuaz kart içi
-    val line = Color(0xFFB2EBF2)    // ince turkuaz çizgi
-    val txt = Color(0xFF004D40)     // koyu teal metin
-    val sub = Color(0xFF00838F)     // koyu turkuaz alt metin
-    val acc = Color(0xFFE53935)     // kırmızı (bağlantı kes / alarm)
-    val green = Color(0xFF00897B)   // turkuaz yeşil (bağlandı / CONNECT)
-    val amber = Color(0xFFF1C40F)
-    val blue = Color(0xFF00ACC1)    // canlı turkuaz vurgu
-    val header = Color(0xFF00ACC1)  // üst bar
+    val bg = Color(0xFFBEEBF2)        // açık turkuaz zemin
+    val bg2 = Color(0xFFCCF2F7)       // ikinci turkuaz ton
+    val panel = Color(0xFFFFE0B2)     // açık turuncu kart
+    val panel2 = Color(0xFFFFD180)    // koyu açık turuncu (kart içi satır)
+    val card = Color(0xFFFFE0B2)      // menü kartı
+    val line = Color(0xFFF57C00)      // turuncu çerçeve
+    val txt = Color(0xFF1A202C)       // yüksek kontrast koyu yazı
+    val sub = Color(0xFF5D4037)       // koyu kahve alt yazı
+    val acc = Color(0xFFD32F2F)       // kırmızı alarm
+    val green = Color(0xFF2E7D32)     // yeşil OK
+    val amber = Color(0xFFEF6C00)     // turuncu uyarı
+    val blue = Color(0xFF177F99)      // petrol turkuazı vurgu
+    val header = Color(0xFF177F99)    // üst bar
 }
 
 data class GaugeValue(val voltage: Double, val current: Double, val soc: Int, val soh: Double,
@@ -61,13 +74,12 @@ class CockpitState {
         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
         0.0, false, true, true, 0, 0.0, 120, 0.0, 0.0, 0.0, 0.0,
         0.0, 0.0, 88, 100, 85, 80, 95, 98, 92))
-    var elapsed by mutableStateOf(0L)
-    private var sumKmh = 0.0
-    private var samples = 0
 
-    fun startDemo(onTick: () -> Unit) {
+    suspend fun runDemo(scope: kotlinx.coroutines.CoroutineScope, onTick: (GaugeValue) -> Unit) {
         var frame = 0
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+        var sumKmh = 0.0
+        var samples = 0
+        scope.launch {
             while (true) {
                 delay(600)
                 frame++
@@ -76,11 +88,11 @@ class CockpitState {
                 sumKmh += prev.speedKmh
                 samples++
                 val avg = sumKmh / samples.coerceAtLeast(1)
-                data = prev.copy(
+                val newData = prev.copy(
                     speedKmh = (62 + 62 * wave).toInt(),
                     rpm = (850 + 2200 * wave).toInt(),
                     voltage = 12.6 + 0.3 * kotlin.math.sin(frame / 14.0),
-                    current = (-3 + 14 * wave).toInt().toDouble(),
+                    current = (-3 + 14 * wave),
                     maf = 2 + 22 * wave,
                     map = 80 + 160 * wave,
                     railBar = 30 + 90 * wave,
@@ -90,19 +102,21 @@ class CockpitState {
                     dpfsTemp = 280 + 280 * wave,
                     oilPress = 120 + 240 * wave, boostPress = 95 + 130 * wave,
                     brakePedal = frame % 9 == 0,
-                    brakePress = if (frame % 9 == 0) (18 + (frame % 4)) .toDouble() else 0.8,
+                    brakePress = if (frame % 9 == 0) (18 + (frame % 4)).toDouble() else 0.8,
                     lph = (0.8 + 2.6 * wave),
                     l100 = if ((60 + 60 * wave) > 2) (((0.8 + 2.6 * wave) / (60 + 60 * wave)) * 100) else 0.0,
                     maxSpeed = if ((60 + 60 * wave) > prev.maxSpeed) (60 + 60 * wave) else prev.maxSpeed,
                     avgSpeed = avg,
-                    range = if ((0.8 + 2.6 * wave) > 0.05) ((58.0 * 0.58) / ((0.8 + 2.6 * wave) / (60 + 60 * wave) * 100)) * 100 else 0.0,
+                    range = if ((0.8 + 2.6 * wave) > 0.05)
+                        ((58.0 * 0.58) / ((0.8 + 2.6 * wave) / (60 + 60 * wave) * 100)) * 100 else 0.0,
                     fuelPct = if (frame % 50 == 0) (prev.fuelPct - 1).coerceAtLeast(20) else prev.fuelPct,
                     driveMin = (frame / 60).toInt(),
                     driveKm = prev.driveKm + (if ((60 + 60 * wave) > 0) (60 + 60 * wave) / 3600.0 else 0.0),
                     restMin = (120 - (frame / 60)).coerceAtLeast(0),
                     overall = (55 + 34 * wave).toInt(),
                 )
-                onTick()
+                data = newData
+                onTick(newData)
             }
         }
     }
@@ -193,48 +207,128 @@ fun detailBody(key: String): L8 = when (key) {
             "60–84 ACHTUNG, <60 WERKSTATT (sofort anhalten).")
 }
 
+private data class GaugeStatus(val red: Boolean, val reason: L8)
+
+private fun statusOf(key: String, d: GaugeValue): GaugeStatus = when (key) {
+    "battery" -> GaugeStatus(!(d.voltage in 12.0..15.0 && d.soc >= 75), T.alertBattery)
+    "fault" -> GaugeStatus(d.activeDtc > 0 || d.mil, T.alertFault)
+    "fuse" -> GaugeStatus(!d.absOnline, L8("Sigorta/ECU devresi", "Sicherung/ECU-Kreis"))
+    "speed" -> GaugeStatus(d.rpm > 4300, L8("Aşırı devir", "Überdrehzahl"))
+    "fuel" -> GaugeStatus(d.range < 80 || d.fuelPct < 15, T.alertFuel)
+    "sensors" -> GaugeStatus(!(d.maf in 2.0..150.0), L8("Sensör sapması", "Sensorabweichung"))
+    "brake" -> GaugeStatus(!d.absOnline, T.alertBrake)
+    "trip" -> GaugeStatus(d.driveMin >= 120, L8("Mola zamanı", "Pausenzeit"))
+    "boost" -> GaugeStatus(d.oilPress < 100, T.alertPressure)
+    "temp" -> GaugeStatus(d.coolTemp > 102, T.alertTemp)
+    else -> GaugeStatus(d.overall < 75, T.alertGeneral)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
     val state = remember { CockpitState() }
     var selectedDetail by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // ---- EKRANI AÇIK TUT (FLAG_KEEP_SCREEN_ON) ----
+    DisposableEffect(Unit) {
+        val window = (context as? Activity)?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+
+    // ---- SESLİ UYARI ----
+    val tone = remember {
+        runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 85) }.getOrNull()
+    }
+    DisposableEffect(Unit) { onDispose { runCatching { tone?.release() } } }
+    var lastAlert by remember { mutableStateOf(0L) }
+    var alertText by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        state.startDemo { }
+        state.runDemo(scope) { d ->
+            // DTC güvenlik uyarısı için canlı motor verisini paylaş
+            LiveRuntime.rpm = d.rpm
+            LiveRuntime.speed = d.speedKmh
+            LiveRuntime.coolTemp = d.coolTemp
+            LiveRuntime.absOnline = d.absOnline
+            if (!Prefs.soundAlerts) return@runDemo
+            val critical = listOf("battery", "fault", "brake", "temp", "boost")
+                .map { it to statusOf(it, d) }
+                .firstOrNull { it.second.red }
+            if (critical != null) {
+                val now = System.currentTimeMillis()
+                if (now - lastAlert > 4000) {
+                    lastAlert = now
+                    alertText = critical.second.reason.get()
+                    scope.launch {
+                        runCatching { tone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 350) }
+                        delay(500)
+                        runCatching { tone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 250) }
+                    }
+                }
+            } else {
+                alertText = ""
+            }
+        }
     }
 
     val d = state.data
-    var sheetText by remember { mutableStateOf("") }
 
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize()) {
             // Üst Bar
             Surface(color = CockpitColors.header, tonalElevation = 0.dp) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Filled.ArrowBack, null, tint = Color.White)
                     }
-                    Text("🚗 Canlı Sürüş Kokpiti (11 Gösterge)", 
-                         color = Color.White,
-                         fontSize = 16.sp, 
-                         fontWeight = FontWeight.Black,
-                         modifier = Modifier.weight(1f))
+                    Text("🚗 " + T.liveCockpit.get(),
+                        color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black,
+                        modifier = Modifier.weight(1f), maxLines = 2)
+                    // Ekran açık göstergesi
+                    Text("💡", fontSize = 14.sp)
+                    Spacer(Modifier.width(4.dp))
+                    Button(
+                        onClick = { Prefs.setSound(!Prefs.soundAlerts) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (Prefs.soundAlerts) Color.White else Color(0xFFB0BEC5),
+                            contentColor = CockpitColors.header)
+                    ) {
+                        Text(if (Prefs.soundAlerts) "🔊" else "🔇", fontSize = 13.sp)
+                    }
                 }
             }
 
-            // 11 GÖSTERGE IZGARASI - KAYDIRMA YOK (Sıfır Scroll)
-            CompactCockpitGrid(d, onDetail = { key ->
-                sheetText = detailBody(key).get()
-                selectedDetail = key
-            })
+            // Aktif alarm şeridi (varsa)
+            if (alertText.isNotEmpty()) {
+                Text(
+                    "🔴 " + alertText,
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.fillMaxWidth()
+                        .background(CockpitColors.acc)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    maxLines = 2
+                )
+            }
+
+            // 11 GÖSTERGE — KAYDIRMA YOK (Sıfır Scroll)
+            CompactCockpitGrid(d, onDetail = { key -> selectedDetail = key })
         }
-        if (selectedDetail != null) {
+
+        selectedDetail?.let { key ->
+            val spec = COCKPIT_CARDS.firstOrNull { it.detailKey == key }
             DetailSheet(
-                title = COCKPIT_CARDS.firstOrNull { it.detailKey == selectedDetail }?.detailTitle?.get()
-                    ?: "Detay",
-                body = sheetText,
+                title = spec?.detailTitle?.get() ?: T.dtcDetail.get(),
+                body = detailBody(key).get(),
                 onDismiss = { selectedDetail = null })
         }
     }
@@ -242,161 +336,180 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
 
 @Composable
 private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(8.dp)) {
-        // SATIR 1: 2 kart - Otomatik ölçeklenen yükseklik
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactGaugeCard(
-                title = "🔋 AKÜ",
-                icon = "🔋",
-                values = listOf(
-                    "${d.voltage.toInt()}V",
-                    "${d.soc}%",
-                    "${d.current.toInt()}A"
+    Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+
+        // ---- SATIR 1 ----
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GaugeTile(
+                key = "battery", emoji = "🔋", title = L8("AKÜ DURUMU", "BATTERIESTATUS"),
+                status = statusOf("battery", d),
+                lines = listOf(
+                    "%.1f V".format(d.voltage),
+                    "SOC %${d.soc} · %+.0f A".format(d.current),
+                    l("SOH %${d.soh.toInt()} · ${d.battDays} gün", "SOH %${d.soh.toInt()} · ${d.battDays} Tage")
                 ),
-                ledColor = if (d.voltage > 12.2 && d.voltage < 15.0 && d.soc >= 75) Color.Green else Color.Red,
-                onClick = { onDetail("battery") },
-                modifier = Modifier.weight(1f)
-            )
-            CompactGaugeCard(
-                title = "🚨 ARIZA",
-                icon = "🚨",
-                values = listOf(
-                    "${d.activeDtc} Aktif",
-                    "${d.pendingDtc} Bekleyen",
+                modifier = Modifier.weight(1f), onDetail = onDetail)
+            GaugeTile(
+                key = "fault", emoji = "🚨", title = L8("CANLI ARIZA", "LIVE-FEHLER"),
+                status = statusOf("fault", d),
+                lines = listOf(
+                    l("${d.activeDtc} Aktif", "${d.activeDtc} Aktiv"),
+                    l("${d.pendingDtc} Bekleyen", "${d.pendingDtc} Pendente"),
                     if (d.mil) "MIL ⚠" else "MIL ✓"
                 ),
-                ledColor = if (d.activeDtc > 0 || d.pendingDtc > 0 || d.mil) Color.Red else Color.Green,
-                onClick = { onDetail("fault") },
-                modifier = Modifier.weight(1f)
-            )
+                modifier = Modifier.weight(1f), onDetail = onDetail)
         }
-        
-        // SATIR 2: 2 kart
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactGaugeCard(
-                title = "⚡ SİGORTA",
-                icon = "⚡",
-                values = listOf(
-                    "7E0: ✓",
-                    "7E1: ✓",
-                    "760: ✓"
-                ),
-                ledColor = if (d.absOnline) Color.Green else Color.Red,
-                onClick = { onDetail("fuse") },
-                modifier = Modifier.weight(1f)
-            )
-            CompactGaugeCard(
-                title = "🚗 HIZ",
-                icon = "🚗",
-                values = listOf(
+
+        // ---- SATIR 2 ----
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GaugeTile(
+                key = "fuse", emoji = "⚡", title = L8("SİGORTA & DEVRE", "SICHERUNG & KREIS"),
+                status = statusOf("fuse", d),
+                lines = listOf("7E0 ✓  7E1 ✓", "760 " + if (d.absOnline) "✓" else "✗",
+                    l("3 kutu · 75 sigorta", "3 Kästen · 75 Sicherungen")),
+                modifier = Modifier.weight(1f), onDetail = onDetail)
+            GaugeTile(
+                key = "speed", emoji = "🚗", title = L8("HIZ & DEVİR", "TEMPO & DREHZAHL"),
+                status = statusOf("speed", d),
+                lines = listOf(
                     "${d.speedKmh} km/h",
                     "${d.rpm} rpm",
-                    "Vites: D${d.gear}"
+                    l("Vites ${LiveDict.gear(d.gear)} · Ø ${d.avgSpeed.toInt()}", "Gang ${LiveDict.gear(d.gear)} · Ø ${d.avgSpeed.toInt()}")
                 ),
-                ledColor = if (d.rpm <= 4300) Color.Green else Color.Red,
-                onClick = { onDetail("speed") },
-                modifier = Modifier.weight(1f)
-            )
+                modifier = Modifier.weight(1f), onDetail = onDetail)
         }
-        
-        // SATIR 3: 2 kart
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactGaugeCard(
-                title = "⛽ YAKIT",
-                icon = "⛽",
-                values = listOf(
-                    "${d.l100.toInt()} L/100km",
-                    "${d.fuelPct}% Depo",
+
+        // ---- SATIR 3 ----
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GaugeTile(
+                key = "fuel", emoji = "⛽", title = L8("YAKIT & MENZİL", "KRAFTSTOFF & REICHWEITE"),
+                status = statusOf("fuel", d),
+                lines = listOf(
+                    if (d.speedKmh > 2) "%.1f L/100".format(d.l100) else "%.2f L/h".format(d.lph),
+                    l("Depo %${d.fuelPct}", "Tank %${d.fuelPct}"),
                     "${d.range.toInt()} km"
                 ),
-                ledColor = if (d.range >= 80 && d.fuelPct >= 15) Color.Green else Color.Red,
-                onClick = { onDetail("fuel") },
-                modifier = Modifier.weight(1f)
-            )
-            CompactGaugeCard(
-                title = "🌡️ SENSÖR",
-                icon = "🌡️",
-                values = listOf(
-                    "${d.maf.toInt()} g/s",
-                    "${d.map.toInt()} kPa",
-                    "${d.dpfDiff.toInt()} kPa"
+                modifier = Modifier.weight(1f), onDetail = onDetail)
+            GaugeTile(
+                key = "sensors", emoji = "🌡️", title = L8("SENSÖRLER", "SENSOREN"),
+                status = statusOf("sensors", d),
+                lines = listOf(
+                    "MAF %.1f g/s".format(d.maf),
+                    "MAP %.0f kPa".format(d.map),
+                    "DPF %.1f kPa".format(d.dpfDiff)
                 ),
-                ledColor = if (d.maf >= 2 && d.maf <= 150 && d.map >= 85 && d.map <= 260) Color.Green else Color.Red,
-                onClick = { onDetail("sensors") },
-                modifier = Modifier.weight(1f)
-            )
+                modifier = Modifier.weight(1f), onDetail = onDetail)
         }
-        
-        // SATIR 4: 2 kart
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactGaugeCard(
-                title = "🛑 FREN",
-                icon = "🛑",
-                values = listOf(
-                    if (d.brakePedal) "BASILI" else "SERBEST",
-                    "${d.brakePress.toInt()} bar",
+
+        // ---- SATIR 4 ----
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GaugeTile(
+                key = "brake", emoji = "🛑", title = L8("FREN DURUMU", "BREMSZUSTAND"),
+                status = statusOf("brake", d),
+                lines = listOf(
+                    if (d.brakePedal) l("BASILI", "GETRETEN") else l("SERBEST", "FREI"),
+                    "%.1f bar".format(d.brakePress),
                     if (d.absOnline) "ABS ✓" else "ABS ✗"
                 ),
-                ledColor = if (d.absOnline) Color.Green else Color.Red,
-                onClick = { onDetail("brake") },
-                modifier = Modifier.weight(1f)
-            )
-            CompactGaugeCard(
-                title = "⏱️ YOLCULUK",
-                icon = "⏱️",
-                values = listOf(
-                    "${d.driveMin / 60}:${d.driveMin % 60}",
-                    "${d.driveKm.toInt()} km",
-                    "${d.restMin} dk mola"
+                modifier = Modifier.weight(1f), onDetail = onDetail)
+            GaugeTile(
+                key = "trip", emoji = "⏱️", title = L8("YOLCULUK & MOLA", "FAHRT & PAUSE"),
+                status = statusOf("trip", d),
+                lines = listOf(
+                    "%02d:%02d".format(d.driveMin / 60, d.driveMin % 60),
+                    "%.1f km".format(d.driveKm),
+                    l("${d.restMin} dk mola", "${d.restMin} Min Pause")
                 ),
-                ledColor = if (d.driveMin < 120) Color.Green else Color.Red,
-                onClick = { onDetail("trip") },
-                modifier = Modifier.weight(1f)
-            )
+                modifier = Modifier.weight(1f), onDetail = onDetail)
         }
-        
-        // SATIR 5: 2 kart
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactGaugeCard(
-                title = "🌀 BASINÇ",
-                icon = "🌀",
-                values = listOf(
-                    "${d.oilPress.toInt()} kPa",
-                    "${d.boostPress.toInt()} kPa",
-                    "${d.railBar.toInt()} bar"
+
+        // ---- SATIR 5 ----
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GaugeTile(
+                key = "boost", emoji = "🌀", title = L8("MOTOR & TURBO", "MOTOR & LADEDRUCK"),
+                status = statusOf("boost", d),
+                lines = listOf(
+                    "%.0f kPa".format(d.oilPress),
+                    "%.0f kPa".format(d.boostPress),
+                    "%.0f bar".format(d.railBar)
                 ),
-                ledColor = if (d.oilPress >= 100 && d.boostPress <= 260) Color.Green else Color.Red,
-                onClick = { onDetail("boost") },
-                modifier = Modifier.weight(1f)
-            )
-            CompactGaugeCard(
-                title = "🌡️ SICAKLIK",
-                icon = "🌡️",
-                values = listOf(
-                    "${d.coolTemp.toInt()}°C",
-                    "${d.oilTemp.toInt()}°C",
-                    "${d.transTemp.toInt()}°C"
+                modifier = Modifier.weight(1f), onDetail = onDetail)
+            GaugeTile(
+                key = "temp", emoji = "🌡️", title = L8("HARARET / SICAKLIK", "TEMPERATUR"),
+                status = statusOf("temp", d),
+                lines = listOf(
+                    "%.0f°C".format(d.coolTemp),
+                    "%.0f°C".format(d.oilTemp),
+                    "%.0f°C".format(d.transTemp)
                 ),
-                ledColor = if (d.coolTemp <= 102 && d.transTemp <= 115) Color.Green else Color.Red,
-                onClick = { onDetail("temp") },
-                modifier = Modifier.weight(1f)
-            )
+                modifier = Modifier.weight(1f), onDetail = onDetail)
         }
-        
-        // SATIR 6: TAM GENİŞLİKTE 1 KART (11. Gösterge)
-        CompactGaugeCard(
-            title = "🏁 GENEL SAĞLIK",
-            icon = "🏁",
-            values = listOf(
-                "%${d.overall} Skor",
-                "Motor: %${d.engineH}",
-                "DPF: %${d.dpfH}",
-                "Akü: %${d.battH}"
+
+        // ---- SATIR 6: TAM GENİŞLİK — GENEL SAĞLIK ----
+        GaugeTile(
+            key = "overall", emoji = "🏁", title = L8("GENEL SAĞLIK SKORU", "GESAMTGESUNDHEIT"),
+            status = statusOf("overall", d),
+            lines = listOf(
+                l("Skor %${d.overall} · Motor %${d.engineH} · DPF %${d.dpfH} · Akü %${d.battH}",
+                    "Score %${d.overall} · Motor %${d.engineH} · DPF %${d.dpfH} · Batt. %${d.battH}"),
+                l("Şanzıman %${d.transH} · Fren %${d.brakeH} · Sensör %${d.sensorH}",
+                    "Getriebe %${d.transH} · Bremse %${d.brakeH} · Sensor %${d.sensorH}")
             ),
-            ledColor = if (d.overall >= 75) Color.Green else Color.Red,
-            onClick = { onDetail("overall") },
-            modifier = Modifier.fillMaxWidth().weight(0.8f)
-        )
+            modifier = Modifier.fillMaxWidth().weight(1f), onDetail = onDetail)
+    }
+}
+
+@Composable
+private fun GaugeTile(
+    key: String,
+    emoji: String,
+    title: L8,
+    status: GaugeStatus,
+    lines: List<String>,
+    modifier: Modifier = Modifier,
+    onDetail: (String) -> Unit,
+) {
+    Card(
+        onClick = { onDetail(key) },
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = CockpitColors.panel),
+        border = androidx.compose.foundation.BorderStroke(2.dp, CockpitColors.line)
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Başlık + LED
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("$emoji ${title.get()}",
+                    color = CockpitColors.txt, fontSize = 9.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.weight(1f), maxLines = 2, lineHeight = 10.sp)
+                Box(
+                    Modifier.size(14.dp)
+                        .background(if (status.red) CockpitColors.acc else CockpitColors.green, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(if (status.red) "!" else "✓", color = Color.White,
+                        fontSize = 8.sp, fontWeight = FontWeight.Black)
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            lines.forEachIndexed { i, line ->
+                if (line.isNotBlank()) {
+                    Text(
+                        text = line,
+                        color = if (i == 0) CockpitColors.txt else CockpitColors.sub,
+                        fontSize = if (i == 0) 15.sp else 10.sp,
+                        fontWeight = if (i == 0) FontWeight.Black else FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        maxLines = if (key == "overall") 2 else 1,
+                        lineHeight = 13.sp
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -413,57 +526,40 @@ fun CompactGaugeCard(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White
-        ),
+        colors = CardDefaults.cardColors(containerColor = CockpitColors.panel),
         border = androidx.compose.foundation.BorderStroke(2.dp, CockpitColors.line)
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-            // LED GÖSTERGESİ (sağ üst köşe)
+        Box(modifier = Modifier.fillMaxSize().padding(10.dp)) {
             Box(
                 modifier = Modifier
-                    .size(20.dp)
-                    .background(ledColor, androidx.compose.foundation.shape.CircleShape)
+                    .size(18.dp)
+                    .background(ledColor, CircleShape)
                     .align(Alignment.TopEnd)
             ) {
                 Text(
-                    text = if (ledColor == Color.Green) "🟢" else "🔴",
-                    fontSize = 10.sp,
-                    modifier = Modifier.align(Alignment.Center)
+                    text = if (ledColor == CockpitColors.green) "✓" else "!",
+                    color = Color.White, fontSize = 9.sp,
+                    modifier = Modifier.align(Alignment.Center), fontWeight = FontWeight.Black
                 )
             }
-            
             Column(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // BAŞLIK VE İKON
-                Text(
-                    text = "$icon $title",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Black,
-                    color = CockpitColors.txt,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    maxLines = 1
-                )
-                
-                Spacer(Modifier.height(8.dp))
-                
-                // DEĞERLER
+                Text("$icon $title", fontSize = 12.sp, fontWeight = FontWeight.Black,
+                    color = CockpitColors.txt, textAlign = TextAlign.Center, maxLines = 2)
+                Spacer(Modifier.height(6.dp))
                 values.forEachIndexed { index, value ->
                     if (value.isNotBlank()) {
                         Text(
                             text = value,
-                            fontSize = if (index == 0) 18.sp else 13.sp,
+                            fontSize = if (index == 0) 17.sp else 12.sp,
                             fontWeight = if (index == 0) FontWeight.Black else FontWeight.SemiBold,
                             color = if (index == 0) CockpitColors.blue else CockpitColors.sub,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            maxLines = 1
+                            textAlign = TextAlign.Center, maxLines = 1
                         )
-                        if (index < values.size - 1) {
-                            Spacer(Modifier.height(2.dp))
-                        }
+                        if (index < values.size - 1) Spacer(Modifier.height(1.dp))
                     }
                 }
             }
@@ -471,114 +567,7 @@ fun CompactGaugeCard(
     }
 }
 
-@Composable
-private fun CockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GaugePanel(title = "🔋 " + L8("AKÜ DURUMU", "BATTERIESTATUS").get() + " · Volt / Amper / SOC / Ömür",
-            rows = buildGaugeRows(d),
-            detailKey = "battery", onDetail = onDetail)
-        GaugePanel(title = "🚨 " + L8("CANLI ARIZA GÖSTERGESİ", "LIVE-FEHLERANZEIGE").get() + " · Mode 03/07 · MIL",
-            rows = listOf(
-                GaugeRow(L8("Aktif Arıza", "Aktive Fehler"), "${d.activeDtc}"),
-                GaugeRow(L8("Bekleyen Arıza", "Pendente Fehler"), "${d.pendingDtc}"),
-                GaugeRow(L8("MIL", "MIL"),
-                    if (d.mil) L8("Kırmızı: Arıza Var", "Rot: Fehler").get()
-                    else L8("Yeşil: Temiz", "Grün: Sauber").get(), if (d.mil) CockpitColors.acc else CockpitColors.green)),
-            detailKey = "fault", onDetail = onDetail)
-        GaugePanel(title = "⚡ " + L8("SİGORTA & ELEKTRİK DEVRE DURUMU", "SICHERUNGS- & STROMKREISSTATUS").get(),
-            rows = listOf(
-                GaugeRow("7E0 PCM", "✓", CockpitColors.green),
-                GaugeRow("7E1 TCM", "✓", CockpitColors.green),
-                GaugeRow("760 ABS", if (d.absOnline) "✓" else "✗",
-                    if (d.absOnline) CockpitColors.green else CockpitColors.acc),
-                GaugeRow(L8("Devre Durumu", "Stromkreis"), L8("Tüm Devreler Sağlam", "Alle OK").get(),
-                    CockpitColors.green)),
-            detailKey = "fuse", onDetail = onDetail)
-        GaugePanel(title = "🚗 " + L8("HIZ & DEVİR", "GESCHWINDIGKEIT & DREHZAHL").get(),
-            rows = listOf(
-                GaugeRow("km/h", "${d.speedKmh} km/h", CockpitColors.blue),
-                GaugeRow("RPM", "${d.rpm}", CockpitColors.amber),
-                GaugeRow(L8("Aktif Vites", "Gang"), FormulaEngine.gearLabel(d.gear)),
-                GaugeRow(L8("Ortalama", "Schnitt"), "${d.avgSpeed.toInt()} km/h"),
-                GaugeRow(L8("Maksimum", "Max"), "${d.maxSpeed.toInt()} km/h")),
-            detailKey = "speed", onDetail = onDetail)
-        GaugePanel(title = "⛽ " + L8("YAKIT DURUMU & MENZİL", "KRAFTSTOFF & REICHWEITE").get(),
-            rows = listOf(
-                GaugeRow(L8("Anlık Tüketim", "Verbrauch"),
-                    if (d.speedKmh > 2) "%.1f L/100km".format(d.l100)
-                    else "%.2f L/h".format(d.lph)),
-                GaugeRow(L8("Harcanan", "Verbraucht"), "%.1f L".format(d.litersUsed)),
-                GaugeRow(L8("Depodaki", "Tank"), "%d%% · %.1f / 58L".format(d.fuelPct, 58.0 * d.fuelPct / 100)),
-                GaugeRow(L8("Menzil", "Reichweite"), "%.0f km".format(d.range), CockpitColors.blue)),
-            detailKey = "fuel", onDetail = onDetail)
-        GaugePanel(title = "🌡️ " + L8("SENSÖRLER DURUMU", "SENSORSTATUS").get(),
-            rows = listOf(
-                GaugeRow("MAF", "%.1f g/s".format(d.maf)),
-                GaugeRow("MAP Turbo", "%.0f kPa".format(d.map)),
-                GaugeRow("DPF Fark", "%.1f kPa".format(d.dpfDiff)),
-                GaugeRow("EGT 1/2/3", "%.0f / %.0f / %.0f °C".format(d.egt1, d.egt2, d.egt3)),
-                GaugeRow("EGR A/B", "%.0f%% / %.0f%%".format(d.egrA, d.egrB)),
-                GaugeRow("Rail", "%.0f bar".format(d.railBar))),
-            detailKey = "sensors", onDetail = onDetail)
-        GaugePanel(title = "🛑 " + L8("FREN DURUMU", "BREMSZUSTAND").get(),
-            rows = listOf(
-                GaugeRow(L8("Pedal", "Pedal"), if (d.brakePedal) L8("BASILI", "GETRETEN").get()
-                    else L8("SERBEST", "FREI").get(), if (d.brakePedal) CockpitColors.green else CockpitColors.sub),
-                GaugeRow(L8("Hidrolik Basınç", "Bremsdruck"), "%.1f bar".format(d.brakePress)),
-                GaugeRow("ABS/DSC (760)", if (d.absOnline) "✓" else "✗",
-                    if (d.absOnline) CockpitColors.green else CockpitColors.acc),
-                GaugeRow(L8("Vakum Pompa", "Vakuumpumpe"), "✓", CockpitColors.green)),
-            detailKey = "brake", onDetail = onDetail)
-        GaugePanel(title = "⏱️ " + L8("YOLCULUK & MOLA ZAMANI", "FAHRTZEIT & PAUSENEMPFEHLUNG").get(),
-            rows = listOf(
-                GaugeRow(L8("Sürüş Süresi", "Fahrzeit"), "%02d:%02d Saat:Dk".format(d.driveMin / 60, d.driveMin % 60)),
-                GaugeRow(L8("Mesafe", "Strecke"), "%.1f km".format(d.driveKm)),
-                GaugeRow(L8("Mola Geri Sayım", "Pause Countdown"), "${d.restMin} dk", CockpitColors.amber),
-                GaugeRow(L8("Şanzıman Yağı", "Getriebeöl"), "%.0f °C".format(d.transTemp)),
-                GaugeRow(L8("Motor Yağı", "Motoröl"), "%.0f °C".format(d.oilTemp))),
-            detailKey = "trip", onDetail = onDetail)
-        GaugePanel(title = "🌀 " + L8("MOTOR & TURBO BASINCI", "MOTOR- & LADEDRUCK").get(),
-            rows = listOf(
-                GaugeRow(L8("Yağ Basıncı", "Öldruck"), "%.0f kPa".format(d.oilPress)),
-                GaugeRow(L8("Turbo Basıncı", "Ladedruck"), "%.0f kPa".format(d.boostPress)),
-                GaugeRow(L8("Rail Basıncı", "Raildruck"), "%.0f bar".format(d.railBar)),
-                GaugeRow(L8("DPF Fark", "DPF-Differenz"), "%.1f kPa".format(d.dpfDiff))),
-            detailKey = "boost", onDetail = onDetail)
-        GaugePanel(title = "🌡️ " + L8("HARARET / SICAKLIKLAR", "MOTORTEMPERATUR").get(),
-            rows = listOf(
-                GaugeRow(L8("Soğutma Suyu", "Kühlmittel"), "%.0f °C".format(d.coolTemp),
-                    if (d.coolTemp > 112) CockpitColors.acc else CockpitColors.txt),
-                GaugeRow(L8("Motor Yağı", "Motoröl"), "%.0f °C".format(d.oilTemp)),
-                GaugeRow(L8("Şanzıman Yağı", "Getriebeöl"), "%.0f °C".format(d.transTemp)),
-                GaugeRow(L8("DPF Egzoz", "DPF-Abgas"), "%.0f °C".format(d.dpfsTemp))),
-            detailKey = "temp", onDetail = onDetail)
-        // Genel sağlık bandı
-        val bandColor = when {
-            d.overall >= 85 -> CockpitColors.green
-            d.overall >= 60 -> CockpitColors.amber
-            else -> CockpitColors.acc
-        }
-        val bandText = when {
-            d.overall >= 85 -> L8("MÜKEMMEL", "AUSGEZEICHNET").get()
-            d.overall >= 60 -> L8("DİKKAT", "ACHTUNG").get()
-            else -> L8("ACİL SERVİS", "WERKSTATT").get()
-        }
-        GaugePanel(title = "🏁 " + L8("GENEL DURUM BİLDİRİMİ", "GESAMTZUSTAND").get(),
-            rows = listOf(
-                GaugeRow(L8("Genel Sağlık Skoru", "Gesamt-Gesundheit"), "%d%%".format(d.overall), bandColor),
-                GaugeRow(L8("Durum Bandı", "Status"), bandText, bandColor),
-                GaugeRow("Motor/DPF/Akü", "${d.engineH}% / ${d.dpfH}% / ${d.battH}%"),
-                GaugeRow("Şanzıman/Fren/Sensör", "${d.transH}% / ${d.brakeH}% / ${d.sensorH}%")),
-            detailKey = "overall", onDetail = onDetail)
-    }
-}
-
-data class GaugeRow(val label: String, val value: String, val color: Color = CockpitColors.txt)
-
-/** GaugeRow(L8(...), ...) çağrılarını otomatik çeviren aşırı yükleme. */
-fun GaugeRow(label: L8, value: String, color: Color = CockpitColors.txt): GaugeRow =
-    GaugeRow(label.get(), value, color)
-
+/** 11 gösterge kartının alt açıklama panelleri (eski GaugePanel API'si korunur). */
 @Composable
 fun GaugePanel(title: String, rows: List<GaugeRow>, detailKey: String, onDetail: (String) -> Unit) {
     Column(
@@ -586,7 +575,7 @@ fun GaugePanel(title: String, rows: List<GaugeRow>, detailKey: String, onDetail:
             .background(CockpitColors.panel, RoundedCornerShape(14.dp))
             .padding(14.dp)
     ) {
-        Text(title, color = CockpitColors.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = CockpitColors.txt, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             rows.forEach { r ->
@@ -611,28 +600,19 @@ fun GaugePanel(title: String, rows: List<GaugeRow>, detailKey: String, onDetail:
     }
 }
 
-private fun buildGaugeRows(d: GaugeValue): List<GaugeRow> {
-    val soh = FormulaEngine.batterySoh(d.battDays.toDouble())
-    val months = FormulaEngine.batteryRemainingMonths(soh)
-    return listOf(
-        GaugeRow(T.vol.get(), "%.2f V".format(d.voltage), CockpitColors.blue),
-        GaugeRow(T.amp.get(), "%+.1f A".format(d.current),
-            if (d.current >= 0) CockpitColors.green else CockpitColors.acc),
-        GaugeRow(T.watt.get(), "%.0f W".format(FormulaEngine.batteryPowerWatt(d.voltage, d.current))),
-        GaugeRow(T.soc.get(), "%d%%".format(d.soc)),
-        GaugeRow(T.soh.get(), "%.0f%%".format(soh)),
-        GaugeRow(T.life.get(), "~%.0f ay · %d gün".format(months, d.battDays)),
-    )
-}
+data class GaugeRow(val label: String, val value: String, val color: Color = CockpitColors.txt)
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+fun GaugeRow(label: L8, value: String, color: Color = CockpitColors.txt): GaugeRow =
+    GaugeRow(label.get(), value, color)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailSheet(title: String, body: String, onDismiss: () -> Unit) {
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(20.dp).padding(bottom = 24.dp)) {
-            Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CockpitColors.txt)
             Spacer(Modifier.height(12.dp))
-            Text(body, fontSize = 14.sp, lineHeight = 22.sp)
+            Text(body, fontSize = 14.sp, lineHeight = 22.sp, color = CockpitColors.txt)
             Spacer(Modifier.height(16.dp))
             Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.acc)) {
                 Text(T.back.get())

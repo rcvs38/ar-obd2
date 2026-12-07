@@ -198,6 +198,13 @@ class Elm327ConnectionManager(
         }
     }
 
+    /** Ham ELM komutu gönderir ve yanıtı döndürür (VIN okuma gibi özel sorgular için). */
+    suspend fun queryRaw(cmd: String, timeoutMs: Long = 1600): String {
+        write(cmd)
+        kotlinx.coroutines.delay(120)
+        return readUntil(timeoutMs)
+    }
+
     private fun readUntil(timeoutMs: Long = 1200): String {
         val port = usbPort
         if (port != null) {

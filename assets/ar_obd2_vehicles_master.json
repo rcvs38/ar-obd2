@@ -1,0 +1,591 @@
+{
+  "schema": "ar-obd2-vehicles-master",
+  "version": "2.0.0",
+  "note": "22 dünya markası + Evrensel OBD2. HSN/TSN ve teknik veriler referans amaçlıdır; kesin kimlik için Mode 09 PID 02 (VIN) ve 22 F1 90 okunur.",
+  "brands": [
+    "Mazda", "Volkswagen", "Audi", "Skoda", "Seat", "BMW", "MINI", "Mercedes-Benz",
+    "Ford", "Opel", "Renault", "Dacia", "Peugeot", "Citroën", "Toyota", "Lexus",
+    "Hyundai", "Kia", "Fiat", "Volvo", "Nissan", "Honda", "Evrensel OBD2"
+  ],
+  "vehicles": [
+    {
+      "id": "mazda_cx5_22d", "brand": "Mazda", "model": "CX-5 (KE Facelift)",
+      "year": "11.2015", "hsn_tsn": "7118/AFE", "engine": "2.2 SKYACTIV-D 175 AWD (SH-VPTS)",
+      "fuel": "Dizel", "tank_l": 58, "power_kw": 129, "power_hp": 175,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 85-95Ah EFB (D31/T110, 800A EN)",
+      "fuse_layout": {"engine": 54, "cabin": 21, "battery": "F1-F5"},
+      "notes_tr": "Referans araç: 3 sigorta kutusu, 35 PID, UDS sıfırlama ve DPF rejenerasyonu tam destekli.",
+      "notes_de": "Referenzfahrzeug: 3 Sicherungskästen, 35 PID, UDS-Reset und DPF-Regeneration voll unterstützt."
+    },
+    {
+      "id": "mazda_cx5_kf_20", "brand": "Mazda", "model": "CX-5 (KF) 2.0 Skyactiv-G",
+      "year": "2017-2023", "hsn_tsn": "7118/AFZ", "engine": "2.0 SKYACTIV-G 165",
+      "fuel": "Benzin", "tank_l": 56, "power_kw": 121, "power_hp": 165,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 60Ah EFB", "fuse_layout": {"engine": 52, "cabin": 20, "battery": "F1-F4"},
+      "notes_tr": "Benzinli Skyactiv-G; i-stop ve Mode 06 monitörleri destekli.",
+      "notes_de": "Skyactiv-G Benziner; i-stop und Mode-06-Monitore unterstützt."
+    },
+    {
+      "id": "mazda_3_bm_15", "brand": "Mazda", "model": "Mazda3 (BM) 1.5 SKYACTIV-D",
+      "year": "2013-2018", "hsn_tsn": "7118/ADK", "engine": "1.5 SKYACTIV-D 105",
+      "fuel": "Dizel", "tank_l": 51, "power_kw": 77, "power_hp": 105,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah EFB", "fuse_layout": {"engine": 48, "cabin": 19, "battery": "F1-F4"},
+      "notes_tr": "1.5 dizel; DPF fark basıncı ve EGT PID'leri mevcut.",
+      "notes_de": "1.5 Diesel; DPF-Differenzdruck und EGT-PIDs verfügbar."
+    },
+    {
+      "id": "vw_golf_2_0tdi", "brand": "Volkswagen", "model": "Golf VII 2.0 TDI",
+      "year": "2012-2020", "hsn_tsn": "0603/BNS", "engine": "2.0 TDI CR (CRBC/CUN)",
+      "fuel": "Dizel", "tank_l": 50, "power_kw": 110, "power_hp": 150,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 68-72Ah EFB", "fuse_layout": {"engine": 60, "cabin": 30, "battery": "SA1-SA6"},
+      "notes_tr": "MQB platformu; UDS (10 03 / 31 01) servis rutinleri destekli.",
+      "notes_de": "MQB-Plattform; UDS-Serviceroutinen (10 03 / 31 01) unterstützt."
+    },
+    {
+      "id": "vw_passat_b8_20tdi", "brand": "Volkswagen", "model": "Passat B8 2.0 TDI",
+      "year": "2015-2023", "hsn_tsn": "0603/CFA", "engine": "2.0 TDI EA288 150-190",
+      "fuel": "Dizel", "tank_l": 66, "power_kw": 110, "power_hp": 150,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 68Ah EFB", "fuse_layout": {"engine": 62, "cabin": 32, "battery": "SA1-SA8"},
+      "notes_tr": "SCR/AdBlue modelleri; NOx sensör PID'leri destekli.",
+      "notes_de": "SCR/AdBlue-Modelle; NOx-Sensor-PIDs unterstützt."
+    },
+    {
+      "id": "vw_polo_10tsi", "brand": "Volkswagen", "model": "Polo VI 1.0 TSI",
+      "year": "2017-2023", "hsn_tsn": "0603/BXG", "engine": "1.0 TSI 95 (CHZ)",
+      "fuel": "Benzin", "tank_l": 40, "power_kw": 70, "power_hp": 95,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 59Ah EFB", "fuse_layout": {"engine": 44, "cabin": 24, "battery": "SA1-SA4"},
+      "notes_tr": "Küçük benzinli; OPF (benzin partikül filtresi) PID'leri.",
+      "notes_de": "Kleinbenziner; OPF-PIDs (Ottopartikelfilter)."
+    },
+    {
+      "id": "audi_a4_b8_20tdi", "brand": "Audi", "model": "A4 B8 2.0 TDI",
+      "year": "2008-2015", "hsn_tsn": "0588/ALQ", "engine": "2.0 TDI CR 143-177",
+      "fuel": "Dizel", "tank_l": 65, "power_kw": 105, "power_hp": 143,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 80Ah AGM", "fuse_layout": {"engine": 55, "cabin": 28, "battery": "SA1-SA6"},
+      "notes_tr": "MLB platformu; kodlama ve UDS uzun kodlama destekli.",
+      "notes_de": "MLB-Plattform; Codierung und UDS-Langcodierung unterstützt."
+    },
+    {
+      "id": "audi_a3_8v_16tdi", "brand": "Audi", "model": "A3 8V 1.6 TDI",
+      "year": "2012-2020", "hsn_tsn": "0588/BAX", "engine": "1.6 TDI CR 110",
+      "fuel": "Dizel", "tank_l": 50, "power_kw": 81, "power_hp": 110,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 68Ah EFB", "fuse_layout": {"engine": 58, "cabin": 30, "battery": "SA1-SA5"},
+      "notes_tr": "MQB; start-stop ve akü tanıtma (31 01 40 01) destekli.",
+      "notes_de": "MQB; Start-Stopp und Batterieregistrierung (31 01 40 01)."
+    },
+    {
+      "id": "audi_q5_8r_20tdi", "brand": "Audi", "model": "Q5 8R 2.0 TDI quattro",
+      "year": "2008-2017", "hsn_tsn": "0588/AJM", "engine": "2.0 TDI CR 170",
+      "fuel": "Dizel", "tank_l": 75, "power_kw": 125, "power_hp": 170,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 95Ah AGM", "fuse_layout": {"engine": 56, "cabin": 26, "battery": "SA1-SA7"},
+      "notes_tr": "quattro; Haldex ve şanzıman sıcaklık PID'leri.",
+      "notes_de": "quattro; Haldex- und Getriebetemperatur-PIDs."
+    },
+    {
+      "id": "skoda_octavia_20tdi", "brand": "Skoda", "model": "Octavia III 2.0 TDI",
+      "year": "2013-2020", "hsn_tsn": "8004/AGX", "engine": "2.0 TDI CR 150",
+      "fuel": "Dizel", "tank_l": 50, "power_kw": 110, "power_hp": 150,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 68Ah EFB", "fuse_layout": {"engine": 61, "cabin": 31, "battery": "SA1-SA6"},
+      "notes_tr": "MQB; Golf ile aynı ECU ailesi, UDS rutinleri ortak.",
+      "notes_de": "MQB; gleiche ECU-Familie wie Golf, gemeinsame UDS-Routinen."
+    },
+    {
+      "id": "skoda_superb_20tdi", "brand": "Skoda", "model": "Superb III 2.0 TDI",
+      "year": "2015-2023", "hsn_tsn": "8004/AHM", "engine": "2.0 TDI CR 150-190",
+      "fuel": "Dizel", "tank_l": 66, "power_kw": 110, "power_hp": 150,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 68Ah EFB", "fuse_layout": {"engine": 63, "cabin": 33, "battery": "SA1-SA8"},
+      "notes_tr": "Uzun şasi; DPF ve SCR PID'leri tam destekli.",
+      "notes_de": "Langer Radstand; DPF- und SCR-PIDs voll unterstützt."
+    },
+    {
+      "id": "seat_leon_20tdi", "brand": "Seat", "model": "Leon III 2.0 TDI",
+      "year": "2012-2020", "hsn_tsn": "7593/AAJ", "engine": "2.0 TDI CR 150",
+      "fuel": "Dizel", "tank_l": 50, "power_kw": 110, "power_hp": 150,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 68Ah EFB", "fuse_layout": {"engine": 59, "cabin": 29, "battery": "SA1-SA6"},
+      "notes_tr": "MQB; Golf/Octavia ile aynı motor kontrol ünitesi.",
+      "notes_de": "MQB; gleiches Motorsteuergerät wie Golf/Octavia."
+    },
+    {
+      "id": "seat_ibiza_16tdi", "brand": "Seat", "model": "Ibiza 6J 1.6 TDI",
+      "year": "2008-2017", "hsn_tsn": "7593/ABZ", "engine": "1.6 TDI CR 105",
+      "fuel": "Dizel", "tank_l": 45, "power_kw": 77, "power_hp": 105,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 60Ah EFB", "fuse_layout": {"engine": 50, "cabin": 25, "battery": "SA1-SA4"},
+      "notes_tr": "PQ25; DPF rejenerasyon ve EGR PID'leri.",
+      "notes_de": "PQ25; DPF-Regeneration und AGR-PIDs."
+    },
+    {
+      "id": "bmw_320d_f30", "brand": "BMW", "model": "320d (F30) 2.0d",
+      "year": "2012-2019", "hsn_tsn": "0005/BXZ", "engine": "N47D20 / B47D20 184",
+      "fuel": "Dizel", "tank_l": 57, "power_kw": 135, "power_hp": 184,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 80Ah AGM (IBS sensörlü)", "fuse_layout": {"engine": 46, "cabin": 34, "battery": "F1-F6"},
+      "notes_tr": "IBS akü sensörü; akü değişiminde BMS kaydı (31 01 40 01) zorunlu.",
+      "notes_de": "IBS-Batteriesensor; BMS-Registrierung (31 01 40 01) nach Batteriewechsel nötig."
+    },
+    {
+      "id": "bmw_520d_g30", "brand": "BMW", "model": "520d (G30) 2.0d",
+      "year": "2017-2023", "hsn_tsn": "0005/CWL", "engine": "B47D20 190",
+      "fuel": "Dizel", "tank_l": 66, "power_kw": 140, "power_hp": 190,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 90Ah AGM", "fuse_layout": {"engine": 48, "cabin": 36, "battery": "F1-F8"},
+      "notes_tr": "G30; UDS uzun kodlama ve DPF diferansiyel basınç PID'leri.",
+      "notes_de": "G30; UDS-Langcodierung und DPF-Differenzdruck-PIDs."
+    },
+    {
+      "id": "bmw_x3_g01_20d", "brand": "BMW", "model": "X3 (G01) xDrive20d",
+      "year": "2017-2023", "hsn_tsn": "0005/CXA", "engine": "B47D20 190 xDrive",
+      "fuel": "Dizel", "tank_l": 60, "power_kw": 140, "power_hp": 190,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 90Ah AGM", "fuse_layout": {"engine": 49, "cabin": 37, "battery": "F1-F8"},
+      "notes_tr": "xDrive; transfer kutusu ve diferansiyel sıcaklıkları.",
+      "notes_de": "xDrive; Verteilergetriebe- und Differenzialtemperaturen."
+    },
+    {
+      "id": "mini_cooper_d_f56", "brand": "MINI", "model": "Cooper D (F56) 1.5d",
+      "year": "2014-2023", "hsn_tsn": "0005/BYW", "engine": "B37C15 116",
+      "fuel": "Dizel", "tank_l": 40, "power_kw": 85, "power_hp": 116,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah AGM", "fuse_layout": {"engine": 42, "cabin": 27, "battery": "F1-F5"},
+      "notes_tr": "BMW UKL platformu; B37 dizel, DPF ve EGR PID'leri.",
+      "notes_de": "BMW UKL-Plattform; B37 Diesel, DPF- und AGR-PIDs."
+    },
+    {
+      "id": "mercedes_c220d_w205", "brand": "Mercedes-Benz", "model": "C 220 d (W205)",
+      "year": "2014-2021", "hsn_tsn": "1313/EFP", "engine": "OM651/OM654 2.1-2.0d 170-194",
+      "fuel": "Dizel", "tank_l": 66, "power_kw": 125, "power_hp": 170,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 80Ah AGM", "fuse_layout": {"engine": 64, "cabin": 40, "battery": "F1-F7"},
+      "notes_tr": "W205; AdBlue/SCR ve DPF rejenerasyon PID'leri destekli.",
+      "notes_de": "W205; AdBlue/SCR und DPF-Regenerations-PIDs unterstützt."
+    },
+    {
+      "id": "mercedes_e220d_w213", "brand": "Mercedes-Benz", "model": "E 220 d (W213)",
+      "year": "2016-2023", "hsn_tsn": "1313/HMA", "engine": "OM654 2.0d 194",
+      "fuel": "Dizel", "tank_l": 66, "power_kw": 143, "power_hp": 194,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 90Ah AGM", "fuse_layout": {"engine": 66, "cabin": 42, "battery": "F1-F8"},
+      "notes_tr": "OM654; AdBlue seviye ve NOx sensör PID'leri.",
+      "notes_de": "OM654; AdBlue-Stand und NOx-Sensor-PIDs."
+    },
+    {
+      "id": "mercedes_sprinter_om651", "brand": "Mercedes-Benz", "model": "Sprinter 316 CDI (W906)",
+      "year": "2006-2018", "hsn_tsn": "1313/AAA", "engine": "OM651 2.1 CDI 163",
+      "fuel": "Dizel", "tank_l": 71, "power_kw": 120, "power_hp": 163,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 100Ah", "fuse_layout": {"engine": 58, "cabin": 44, "battery": "F1-F8"},
+      "notes_tr": "Ticari araç; DPF ve enjektör geri dönüş PID'leri.",
+      "notes_de": "Nutzfahrzeug; DPF- und Injektor-Rücklauf-PIDs."
+    },
+    {
+      "id": "ford_focus_15tdci", "brand": "Ford", "model": "Focus III 1.5 TDCi",
+      "year": "2014-2018", "hsn_tsn": "8566/BGF", "engine": "1.5 TDCi 120",
+      "fuel": "Dizel", "tank_l": 52, "power_kw": 88, "power_hp": 120,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 75Ah EFB", "fuse_layout": {"engine": 40, "cabin": 22, "battery": "F1-F5"},
+      "notes_tr": "Ford BCM; akü izleme sistemi (BMS) sıfırlaması gerekir.",
+      "notes_de": "Ford BCM; BMS-Reset nach Batteriewechsel erforderlich."
+    },
+    {
+      "id": "ford_transit_22tdci", "brand": "Ford", "model": "Transit Custom 2.2 TDCi",
+      "year": "2012-2016", "hsn_tsn": "8566/BEN", "engine": "2.2 TDCi 125",
+      "fuel": "Dizel", "tank_l": 80, "power_kw": 92, "power_hp": 125,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 95Ah", "fuse_layout": {"engine": 42, "cabin": 24, "battery": "F1-F6"},
+      "notes_tr": "Ticari; DPF statik rejenerasyon ve EGR PID'leri.",
+      "notes_de": "Nutzfahrzeug; statische DPF-Regeneration und AGR-PIDs."
+    },
+    {
+      "id": "ford_fiesta_10ecoboost", "brand": "Ford", "model": "Fiesta VII 1.0 EcoBoost",
+      "year": "2017-2023", "hsn_tsn": "8566/BKS", "engine": "1.0 EcoBoost 100",
+      "fuel": "Benzin", "tank_l": 42, "power_kw": 74, "power_hp": 100,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 60Ah EFB", "fuse_layout": {"engine": 38, "cabin": 20, "battery": "F1-F4"},
+      "notes_tr": "3 silindirli EcoBoost; OPF ve turbo basınç PID'leri.",
+      "notes_de": "3-Zylinder EcoBoost; OPF- und Ladedruck-PIDs."
+    },
+    {
+      "id": "opel_astra_j_17cdti", "brand": "Opel", "model": "Astra J 1.7 CDTI",
+      "year": "2009-2015", "hsn_tsn": "0035/AJX", "engine": "1.7 CDTI A17DTR 125",
+      "fuel": "Dizel", "tank_l": 56, "power_kw": 92, "power_hp": 125,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah EFB", "fuse_layout": {"engine": 45, "cabin": 23, "battery": "F1-F5"},
+      "notes_tr": "GM Delta; DPF ve EGR PID'leri, UDS kısmi destek.",
+      "notes_de": "GM Delta; DPF- und AGR-PIDs, UDS teilweise unterstützt."
+    },
+    {
+      "id": "opel_insignia_b_20d", "brand": "Opel", "model": "Insignia B 2.0 Diesel",
+      "year": "2017-2023", "hsn_tsn": "0035/BPZ", "engine": "2.0 CDTI 170",
+      "fuel": "Dizel", "tank_l": 62, "power_kw": 125, "power_hp": 170,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 80Ah AGM", "fuse_layout": {"engine": 47, "cabin": 25, "battery": "F1-F6"},
+      "notes_tr": "PSA/GM ortak platform; AdBlue ve SCR PID'leri.",
+      "notes_de": "PSA/GM-Plattform; AdBlue- und SCR-PIDs."
+    },
+    {
+      "id": "opel_corsa_e_14", "brand": "Opel", "model": "Corsa E 1.4",
+      "year": "2014-2019", "hsn_tsn": "0035/BGG", "engine": "1.4 ECOTEC 90",
+      "fuel": "Benzin", "tank_l": 45, "power_kw": 66, "power_hp": 90,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 60Ah", "fuse_layout": {"engine": 41, "cabin": 21, "battery": "F1-F4"},
+      "notes_tr": "Küçük benzinli; O2 ve misfire monitörleri.",
+      "notes_de": "Kleinbenziner; O2- und Misfire-Monitore."
+    },
+    {
+      "id": "renault_megane_15dci", "brand": "Renault", "model": "Mégane IV 1.5 dCi",
+      "year": "2016-2023", "hsn_tsn": "3333/BDG", "engine": "K9K 1.5 dCi 110",
+      "fuel": "Dizel", "tank_l": 50, "power_kw": 81, "power_hp": 110,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah EFB", "fuse_layout": {"engine": 43, "cabin": 26, "battery": "F1-F5"},
+      "notes_tr": "K9K; DPF fark basıncı ve EGR PID'leri yaygın.",
+      "notes_de": "K9K; DPF-Differenzdruck und AGR-PIDs verbreitet."
+    },
+    {
+      "id": "renault_clio_15dci", "brand": "Renault", "model": "Clio IV 1.5 dCi",
+      "year": "2012-2019", "hsn_tsn": "3333/ATN", "engine": "K9K 1.5 dCi 90",
+      "fuel": "Dizel", "tank_l": 45, "power_kw": 66, "power_hp": 90,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 60Ah EFB", "fuse_layout": {"engine": 39, "cabin": 22, "battery": "F1-F4"},
+      "notes_tr": "K9K; start-stop ve akü yönetim sistemi.",
+      "notes_de": "K9K; Start-Stopp und Batteriemanagement."
+    },
+    {
+      "id": "renault_trafic_16dci", "brand": "Renault", "model": "Trafic III 1.6 dCi",
+      "year": "2014-2019", "hsn_tsn": "3333/BRK", "engine": "R9M 1.6 dCi 125",
+      "fuel": "Dizel", "tank_l": 80, "power_kw": 92, "power_hp": 125,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 95Ah", "fuse_layout": {"engine": 44, "cabin": 28, "battery": "F1-F6"},
+      "notes_tr": "Ticari; yüksek tork, DPF sık rejenerasyon.",
+      "notes_de": "Nutzfahrzeug; hohes Drehmoment, häufige DPF-Regeneration."
+    },
+    {
+      "id": "dacia_duster_15dci", "brand": "Dacia", "model": "Duster 1.5 dCi 4x4",
+      "year": "2010-2017", "hsn_tsn": "8212/AAC", "engine": "K9K 1.5 dCi 110",
+      "fuel": "Dizel", "tank_l": 50, "power_kw": 81, "power_hp": 110,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah", "fuse_layout": {"engine": 40, "cabin": 24, "battery": "F1-F4"},
+      "notes_tr": "Uygun maliyetli; OBD2 Mode 01/03/04 tam destek.",
+      "notes_de": "Kostengünstig; OBD2 Mode 01/03/04 voll unterstützt."
+    },
+    {
+      "id": "dacia_sandero_10sce", "brand": "Dacia", "model": "Sandero 1.0 SCe",
+      "year": "2017-2023", "hsn_tsn": "8212/ABT", "engine": "B4D 1.0 SCe 73",
+      "fuel": "Benzin", "tank_l": 50, "power_kw": 54, "power_hp": 73,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 50Ah", "fuse_layout": {"engine": 36, "cabin": 20, "battery": "F1-F4"},
+      "notes_tr": "Benzinli; basit OBD2, UDS yok.",
+      "notes_de": "Benziner; einfaches OBD2, kein UDS."
+    },
+    {
+      "id": "peugeot_308_16hdi", "brand": "Peugeot", "model": "308 II 1.6 BlueHDi",
+      "year": "2014-2020", "hsn_tsn": "3003/BDX", "engine": "DV6 1.6 BlueHDi 120",
+      "fuel": "Dizel", "tank_l": 53, "power_kw": 88, "power_hp": 120,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah EFB", "fuse_layout": {"engine": 46, "cabin": 27, "battery": "F1-F5"},
+      "notes_tr": "EMP2; AdBlue ve DPF PID'leri, UDS destekli.",
+      "notes_de": "EMP2; AdBlue- und DPF-PIDs, UDS unterstützt."
+    },
+    {
+      "id": "peugeot_3008_20hdi", "brand": "Peugeot", "model": "3008 II 2.0 BlueHDi",
+      "year": "2016-2023", "hsn_tsn": "3003/BJR", "engine": "DW10 2.0 BlueHDi 150-180",
+      "fuel": "Dizel", "tank_l": 53, "power_kw": 110, "power_hp": 150,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 80Ah AGM", "fuse_layout": {"engine": 48, "cabin": 29, "battery": "F1-F6"},
+      "notes_tr": "SUV; AdBlue seviye ve NOx sensör izleme.",
+      "notes_de": "SUV; AdBlue-Stand und NOx-Sensorüberwachung."
+    },
+    {
+      "id": "peugeot_boxer_22hdi", "brand": "Peugeot", "model": "Boxer 2.2 BlueHDi",
+      "year": "2016-2023", "hsn_tsn": "3003/BLT", "engine": "DW12 2.2 BlueHDi 140",
+      "fuel": "Dizel", "tank_l": 90, "power_kw": 103, "power_hp": 140,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 95Ah", "fuse_layout": {"engine": 50, "cabin": 31, "battery": "F1-F7"},
+      "notes_tr": "Ticari; DPF rejenerasyon süresi uzun.",
+      "notes_de": "Nutzfahrzeug; lange DPF-Regenerationsdauer."
+    },
+    {
+      "id": "citroen_c4_16hdi", "brand": "Citroën", "model": "C4 II 1.6 e-HDi",
+      "year": "2010-2018", "hsn_tsn": "3001/AFH", "engine": "DV6 1.6 e-HDi 115",
+      "fuel": "Dizel", "tank_l": 60, "power_kw": 85, "power_hp": 115,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah EFB", "fuse_layout": {"engine": 45, "cabin": 26, "battery": "F1-F5"},
+      "notes_tr": "PSA; mikro-hibrit e-HDi, akü durumu kritik.",
+      "notes_de": "PSA; Mikro-Hybrid e-HDi, Batteriezustand kritisch."
+    },
+    {
+      "id": "citroen_berlingo_16hdi", "brand": "Citroën", "model": "Berlingo III 1.6 BlueHDi",
+      "year": "2018-2023", "hsn_tsn": "3001/BKL", "engine": "DV6 1.6 BlueHDi 100",
+      "fuel": "Dizel", "tank_l": 60, "power_kw": 74, "power_hp": 100,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah EFB", "fuse_layout": {"engine": 44, "cabin": 25, "battery": "F1-F5"},
+      "notes_tr": "Hafif ticari; AdBlue tankı ve DPF.",
+      "notes_de": "Leichtnutzfahrzeug; AdBlue-Tank und DPF."
+    },
+    {
+      "id": "toyota_corolla_hybrid", "brand": "Toyota", "model": "Corolla 1.8 Hybrid (E210)",
+      "year": "2019-2023", "hsn_tsn": "5013/AKZ", "engine": "2ZR-FXE 1.8 HSD 122",
+      "fuel": "Hibrit Benzin", "tank_l": 43, "power_kw": 90, "power_hp": 122,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 45Ah AGM + HV NiMH/Li-ion",
+      "fuse_layout": {"engine": 38, "cabin": 22, "battery": "F1-F5"},
+      "notes_tr": "Hibrit; HV akü sıcaklığı ve inverter PID'leri, motor RPM 0 olabilir.",
+      "notes_de": "Hybrid; HV-Batterietemperatur und Inverter-PIDs, Motor-RPM kann 0 sein."
+    },
+    {
+      "id": "toyota_hilux_24d", "brand": "Toyota", "model": "Hilux VIII 2.4 D-4D",
+      "year": "2015-2023", "hsn_tsn": "5013/AHB", "engine": "2GD-FTV 2.4 D-4D 150",
+      "fuel": "Dizel", "tank_l": 80, "power_kw": 110, "power_hp": 150,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 90Ah", "fuse_layout": {"engine": 47, "cabin": 28, "battery": "F1-F7"},
+      "notes_tr": "Pickup; DPF ve turbo basınç PID'leri.",
+      "notes_de": "Pickup; DPF- und Ladedruck-PIDs."
+    },
+    {
+      "id": "toyota_yaris_hybrid", "brand": "Toyota", "model": "Yaris 1.5 Hybrid (XP210)",
+      "year": "2020-2023", "hsn_tsn": "5013/ALN", "engine": "M15A-FXE 1.5 HSD 116",
+      "fuel": "Hibrit Benzin", "tank_l": 36, "power_kw": 85, "power_hp": 116,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 35Ah AGM + Li-ion HV",
+      "fuse_layout": {"engine": 34, "cabin": 20, "battery": "F1-F4"},
+      "notes_tr": "Hibrit; elektrik modunda DTC okuma destekli.",
+      "notes_de": "Hybrid; DTC-Auslesen im EV-Modus unterstützt."
+    },
+    {
+      "id": "lexus_is300h", "brand": "Lexus", "model": "IS 300h (XE30)",
+      "year": "2013-2023", "hsn_tsn": "5012/AAK", "engine": "2AR-FSE 2.5 HSD 223",
+      "fuel": "Hibrit Benzin", "tank_l": 66, "power_kw": 164, "power_hp": 223,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 55Ah AGM + NiMH HV",
+      "fuse_layout": {"engine": 40, "cabin": 24, "battery": "F1-F5"},
+      "notes_tr": "Hibrit; HV akü ve inverter soğutma PID'leri.",
+      "notes_de": "Hybrid; HV-Batterie- und Inverterkühlungs-PIDs."
+    },
+    {
+      "id": "lexus_rx450h", "brand": "Lexus", "model": "RX 450h (AL20)",
+      "year": "2015-2023", "hsn_tsn": "5012/ABN", "engine": "2GR-FXS 3.5 HSD 313",
+      "fuel": "Hibrit Benzin", "tank_l": 65, "power_kw": 230, "power_hp": 313,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 60Ah AGM + NiMH HV",
+      "fuse_layout": {"engine": 42, "cabin": 26, "battery": "F1-F6"},
+      "notes_tr": "SUV hibrit; arka elektrik motoru PID'leri.",
+      "notes_de": "SUV-Hybrid; hinterer E-Motor-PIDs."
+    },
+    {
+      "id": "hyundai_i30_16crdi", "brand": "Hyundai", "model": "i30 III 1.6 CRDi",
+      "year": "2016-2023", "hsn_tsn": "8252/AGZ", "engine": "D4FE 1.6 CRDi 136",
+      "fuel": "Dizel", "tank_l": 50, "power_kw": 100, "power_hp": 136,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah EFB", "fuse_layout": {"engine": 45, "cabin": 25, "battery": "F1-F5"},
+      "notes_tr": "D4FE; DPF ve SCR PID'leri, UDS destekli.",
+      "notes_de": "D4FE; DPF- und SCR-PIDs, UDS unterstützt."
+    },
+    {
+      "id": "hyundai_tucson_16crdi", "brand": "Hyundai", "model": "Tucson III 1.6 CRDi",
+      "year": "2015-2020", "hsn_tsn": "8252/AFS", "engine": "D4FD 1.6 CRDi 136",
+      "fuel": "Dizel", "tank_l": 62, "power_kw": 100, "power_hp": 136,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 80Ah AGM", "fuse_layout": {"engine": 46, "cabin": 27, "battery": "F1-F5"},
+      "notes_tr": "SUV; AWD transfer kutusu PID'leri.",
+      "notes_de": "SUV; AWD-Verteilergetriebe-PIDs."
+    },
+    {
+      "id": "hyundai_kona_electric", "brand": "Hyundai", "model": "Kona Electric 64 kWh",
+      "year": "2018-2023", "hsn_tsn": "8252/AKP", "engine": "EV 150 kW (204 PS)",
+      "fuel": "Elektrik", "tank_l": 0, "power_kw": 150, "power_hp": 204,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "HV 64 kWh Li-ion + 12V 45Ah",
+      "fuse_layout": {"engine": 36, "cabin": 22, "battery": "F1-F4"},
+      "notes_tr": "EV; motor RPM yok, HV SOC ve BMS hücre PID'leri.",
+      "notes_de": "EV; kein Motor-RPM, HV-SOC und BMS-Zellen-PIDs."
+    },
+    {
+      "id": "kia_ceed_16crdi", "brand": "Kia", "model": "Ceed III 1.6 CRDi",
+      "year": "2018-2023", "hsn_tsn": "8253/ABG", "engine": "D4FE 1.6 CRDi 136",
+      "fuel": "Dizel", "tank_l": 50, "power_kw": 100, "power_hp": 136,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah EFB", "fuse_layout": {"engine": 44, "cabin": 24, "battery": "F1-F5"},
+      "notes_tr": "Hyundai/Kia ortak platform; UDS rutinleri benzer.",
+      "notes_de": "Hyundai/Kia-Plattform; ähnliche UDS-Routinen."
+    },
+    {
+      "id": "kia_sportage_16crdi", "brand": "Kia", "model": "Sportage IV 1.6 CRDi",
+      "year": "2016-2021", "hsn_tsn": "8253/AAZ", "engine": "D4FD 1.6 CRDi 136",
+      "fuel": "Dizel", "tank_l": 62, "power_kw": 100, "power_hp": 136,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 80Ah AGM", "fuse_layout": {"engine": 45, "cabin": 26, "battery": "F1-F5"},
+      "notes_tr": "SUV; AWD ve DPF PID'leri.",
+      "notes_de": "SUV; AWD- und DPF-PIDs."
+    },
+    {
+      "id": "kia_ev6", "brand": "Kia", "model": "EV6 77.4 kWh",
+      "year": "2021-2023", "hsn_tsn": "8253/ACN", "engine": "EV 168-239 kW",
+      "fuel": "Elektrik", "tank_l": 0, "power_kw": 168, "power_hp": 229,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "HV 77.4 kWh Li-ion + 12V 60Ah",
+      "fuse_layout": {"engine": 38, "cabin": 23, "battery": "F1-F4"},
+      "notes_tr": "EV; 800V mimari, BMS izolasyon ve hücre PID'leri.",
+      "notes_de": "EV; 800V-Architektur, BMS-Isolation und Zellen-PIDs."
+    },
+    {
+      "id": "fiat_ducato_23multijet", "brand": "Fiat", "model": "Ducato 2.3 Multijet",
+      "year": "2006-2023", "hsn_tsn": "1727/AAA", "engine": "F1AE0481 2.3 JTD 130",
+      "fuel": "Dizel", "tank_l": 90, "power_kw": 96, "power_hp": 130,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 95Ah", "fuse_layout": {"engine": 52, "cabin": 30, "battery": "F1-F7"},
+      "notes_tr": "Ticari/karavan; DPF ve EGR PID'leri.",
+      "notes_de": "Nutzfahrzeug/Wohnmobil; DPF- und AGR-PIDs."
+    },
+    {
+      "id": "fiat_panda_12", "brand": "Fiat", "model": "Panda III 1.2",
+      "year": "2012-2023", "hsn_tsn": "1727/AAJ", "engine": "169A4000 1.2 69",
+      "fuel": "Benzin", "tank_l": 37, "power_kw": 51, "power_hp": 69,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 50Ah", "fuse_layout": {"engine": 34, "cabin": 19, "battery": "F1-F4"},
+      "notes_tr": "Küçük benzinli; temel OBD2 PID'leri.",
+      "notes_de": "Kleinbenziner; grundlegende OBD2-PIDs."
+    },
+    {
+      "id": "fiat_500x_16multijet", "brand": "Fiat", "model": "500X 1.6 Multijet",
+      "year": "2014-2023", "hsn_tsn": "1727/ABN", "engine": "55260384 1.6 JTD 120",
+      "fuel": "Dizel", "tank_l": 48, "power_kw": 88, "power_hp": 120,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah EFB", "fuse_layout": {"engine": 38, "cabin": 22, "battery": "F1-F5"},
+      "notes_tr": "Crossover; DPF ve start-stop PID'leri.",
+      "notes_de": "Crossover; DPF- und Start-Stopp-PIDs."
+    },
+    {
+      "id": "volvo_v60_d4", "brand": "Volvo", "model": "V60 II D4 2.0",
+      "year": "2018-2023", "hsn_tsn": "9101/ABF", "engine": "D4204T14 2.0 D4 190",
+      "fuel": "Dizel", "tank_l": 60, "power_kw": 140, "power_hp": 190,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 80Ah AGM", "fuse_layout": {"engine": 48, "cabin": 29, "battery": "F1-F6"},
+      "notes_tr": "SPA platformu; AdBlue ve DPF PID'leri.",
+      "notes_de": "SPA-Plattform; AdBlue- und DPF-PIDs."
+    },
+    {
+      "id": "volvo_xc60_d5", "brand": "Volvo", "model": "XC60 II D5 AWD",
+      "year": "2017-2023", "hsn_tsn": "9101/AAZ", "engine": "D5244T21 2.0 D5 235",
+      "fuel": "Dizel", "tank_l": 71, "power_kw": 173, "power_hp": 235,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 90Ah AGM", "fuse_layout": {"engine": 50, "cabin": 31, "battery": "F1-F7"},
+      "notes_tr": "AWD SUV; PowerPulse ve turbo PID'leri.",
+      "notes_de": "AWD-SUV; PowerPulse- und Ladedruck-PIDs."
+    },
+    {
+      "id": "nissan_qashqai_15dci", "brand": "Nissan", "model": "Qashqai II 1.5 dCi",
+      "year": "2014-2021", "hsn_tsn": "1329/AGX", "engine": "K9K 1.5 dCi 110",
+      "fuel": "Dizel", "tank_l": 55, "power_kw": 81, "power_hp": 110,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah EFB", "fuse_layout": {"engine": 42, "cabin": 24, "battery": "F1-F5"},
+      "notes_tr": "Renault K9K motor; ortak PID seti.",
+      "notes_de": "Renault K9K-Motor; gemeinsamer PID-Satz."
+    },
+    {
+      "id": "nissan_leaf_ze1", "brand": "Nissan", "model": "Leaf (ZE1) 40 kWh",
+      "year": "2018-2023", "hsn_tsn": "1329/AAK", "engine": "EV 110 kW (150 PS)",
+      "fuel": "Elektrik", "tank_l": 0, "power_kw": 110, "power_hp": 150,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "HV 40 kWh Li-ion + 12V 45Ah",
+      "fuse_layout": {"engine": 34, "cabin": 20, "battery": "F1-F4"},
+      "notes_tr": "EV; batarya sıcaklık ve SOH PID'leri.",
+      "notes_de": "EV; Batterietemperatur- und SOH-PIDs."
+    },
+    {
+      "id": "nissan_navara_25dci", "brand": "Nissan", "model": "Navara D23 2.5 dCi",
+      "year": "2015-2023", "hsn_tsn": "1329/ABT", "engine": "YD25DDTi 2.5 dCi 190",
+      "fuel": "Dizel", "tank_l": 80, "power_kw": 140, "power_hp": 190,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 90Ah", "fuse_layout": {"engine": 46, "cabin": 27, "battery": "F1-F6"},
+      "notes_tr": "Pickup; DPF ve turbo PID'leri.",
+      "notes_de": "Pickup; DPF- und Ladedruck-PIDs."
+    },
+    {
+      "id": "honda_civic_16idtec", "brand": "Honda", "model": "Civic X 1.6 i-DTEC",
+      "year": "2018-2023", "hsn_tsn": "2131/AAC", "engine": "N16A1 1.6 i-DTEC 120",
+      "fuel": "Dizel", "tank_l": 46, "power_kw": 88, "power_hp": 120,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 65Ah EFB", "fuse_layout": {"engine": 40, "cabin": 23, "battery": "F1-F5"},
+      "notes_tr": "i-DTEC; DPF ve EGR PID'leri, UDS kısmi.",
+      "notes_de": "i-DTEC; DPF- und AGR-PIDs, UDS teilweise."
+    },
+    {
+      "id": "honda_cr_v_16dtec", "brand": "Honda", "model": "CR-V V 1.6 i-DTEC",
+      "year": "2018-2023", "hsn_tsn": "2131/ABF", "engine": "N16A2 1.6 i-DTEC 120",
+      "fuel": "Dizel", "tank_l": 57, "power_kw": 88, "power_hp": 120,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 70Ah EFB", "fuse_layout": {"engine": 42, "cabin": 25, "battery": "F1-F5"},
+      "notes_tr": "SUV; AWD ve DPF PID'leri.",
+      "notes_de": "SUV; AWD- und DPF-PIDs."
+    },
+    {
+      "id": "honda_jazz_hybrid", "brand": "Honda", "model": "Jazz IV 1.5 Hybrid",
+      "year": "2020-2023", "hsn_tsn": "2131/ABN", "engine": "LEB 1.5 i-MMD 109",
+      "fuel": "Hibrit Benzin", "tank_l": 40, "power_kw": 80, "power_hp": 109,
+      "protocol": "ISO 15765-4 CAN (11 bit, 500 kbaud)",
+      "battery": "12V 40Ah + Li-ion HV",
+      "fuse_layout": {"engine": 36, "cabin": 21, "battery": "F1-F4"},
+      "notes_tr": "Hibrit; EV modunda motor devri 0.",
+      "notes_de": "Hybrid; im EV-Modus Motor-Drehzahl 0."
+    },
+    {
+      "id": "universal_obd2", "brand": "Evrensel OBD2", "model": "EOBD / OBD-II (Tüm Araçlar)",
+      "year": "2001+", "hsn_tsn": "—", "engine": "Bilinmiyor / Unbekannt",
+      "fuel": "Bilinmiyor", "tank_l": 0, "power_kw": 0, "power_hp": 0,
+      "protocol": "AUTO (ISO 15765-4 / ISO 14230-4 / ISO 9141-2 / SAE J1850)",
+      "battery": "12V standart",
+      "fuse_layout": {"engine": 0, "cabin": 0, "battery": "—"},
+      "notes_tr": "VIN okunamadığında güvenli mod: yalnız standart Mode 01/03/04/09 PID'leri kullanılır.",
+      "notes_de": "Sicherer Modus ohne VIN: nur Standard-Mode 01/03/04/09 PIDs."
+    }
+  ],
+  "dtc_extended": {
+    "P2463": {
+      "tr": "DPF kurum yükü eşiği aşıldı. Sürüş sırasında statik rejenerasyon mümkün değilse servis rejenerasyonu veya DPF temizliği gerekir.",
+      "de": "DPF-Rußbeladung über Grenzwert. Wenn keine statische Regeneration möglich ist, Werkstattregeneration oder DPF-Reinigung nötig.",
+      "causes_tr": ["Şehir içi kısa mesafe sürüş", "DPF fark basınç sensörü arızası", "EGR aşırı kurum", "Yanlış motor yağı (düşük kül)"],
+      "causes_de": ["Kurzstreckenbetrieb", "DPF-Differenzdrucksensor defekt", "Übermäßige AGR-Verschmutzung", "Falsches Motoröl (niedrige Asche)"]
+    },
+    "P0299": {
+      "tr": "Turbo/kompresör düşük basınç. Turbo basıncı hedefin altında; kaçak, VNT kilitlenmesi veya basınç sensörü arızası olabilir.",
+      "de": "Turbolader/ Kompressor zu niedriger Ladedruck. Leckage, VNT-Klemmen oder Drucksensorfehler möglich.",
+      "causes_tr": ["Turbo hortumu kaçağı/intercooler çatlağı", "VNT mekanizması kilitlenmesi", "MAP sensörü arızası", "Wastegate/motor arızası"],
+      "causes_de": ["Ladedruckschlauch-Leckage/LLK-Riss", "VNT-Mechanik klemmt", "MAP-Sensor defekt", "Wastegate/Motorfehler"]
+    },
+    "P0401": {
+      "tr": "EGR akışı yetersiz. EGR kanalı veya valfi tıkalı, diferansiyel basınç sensörü hatalı olabilir.",
+      "de": "AGR-Durchfluss unzureichend. AGR-Kanal/Ventil verstopft oder Differenzdrucksensor fehlerhaft.",
+      "causes_tr": ["EGR valfi kurum bağlaması", "EGR soğutucu tıkanıklığı", "DPFE sensörü arızası", "Vakum hattı kaçağı"],
+      "causes_de": ["AGR-Ventil verrußt", "AGR-Kühler verstopft", "DPFE-Sensor defekt", "Unterdruckleitung undicht"]
+    },
+    "P242F": {
+      "tr": "DPF kül birikimi sınırı aşıldı. Kül kalıcıdır; rejenerasyonla temizlenmez, DPF sökülüp yıkanmalı veya değiştirilmelidir.",
+      "de": "DPF-Aschebeladung über Grenze. Asche ist dauerhaft; nicht durch Regeneration entfernbar, DPF muss gereinigt/ersetzt werden.",
+      "causes_tr": ["Yüksek km / uzun ömür", "Yanlış yağ kullanımı", "Sık kısa mesafe", "Enjektör aşırı yakıt"],
+      "causes_de": ["Hohe Laufleistung", "Falsches Öl", "Viele Kurzstrecken", "Injektor-Überkraftstoffung"]
+    },
+    "P0087": {
+      "tr": "Yakıt rayı basıncı çok düşük. Yakıt filtresi tıkalı, düşük basınç pompası zayıf veya basınç regülatörü arızalı.",
+      "de": "Kraftstoff-Raildruck zu niedrig. Filter verstopft, Niederdruckpumpe schwach oder Druckregler defekt.",
+      "causes_tr": ["Yakıt filtresi tıkanıklığı", "Depo içi pompa arızası", "Basınç kontrol valfi", "Hava emişi"],
+      "causes_de": ["Kraftstofffilter verstopft", "Intankpumpe defekt", "Druckregelventil", "Lufteintritt"]
+    },
+    "P0627": {
+      "tr": "Yakıt pompası rölesi/devresi arızası. Sigorta ve röle kontrol edilmeli.",
+      "de": "Kraftstoffpumpenrelais/-stromkreis defekt. Sicherung und Relais prüfen.",
+      "causes_tr": ["Sigorta atması", "Röle arızası", "Kablo demeti", "Pompa motoru kısa devre"],
+      "causes_de": ["Sicherung durchgebrannt", "Relais defekt", "Kabelbaum", "Pumpenmotor Kurzschluss"]
+    }
+  }
+}

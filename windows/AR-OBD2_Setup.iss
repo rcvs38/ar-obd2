@@ -1,16 +1,16 @@
-; ============================================================================
+﻿; ============================================================================
 ; AR-OBD2 — Inno Setup Kurulum Sihirbazi
 ; ----------------------------------------------------------------------------
 ; Kurulum:  Output\AR-OBD2_Setup-<version>.exe
 ; Cikis yolu Inno Setup 6 dilinde: OutputBaseFilename
 ; ============================================================================
 #define MyAppName "AR-OBD2"
-#define MyAppVersion "1.0.9"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "AR-OBD2"
 #define MyAppExeName "AR-OBD2.exe"
 
 [Setup]
-AppId={{6E6D2F5E-8A2B-4C44-A1B9-AROBD2V100}
+AppId={{6E6D2F5E-8A2B-4C44-A1B9-0A0BD2000001}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}

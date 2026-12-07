@@ -24,6 +24,17 @@ data class PidDef(
 
 data class DtcDef(val code: String, val tr: String, val de: String, val fuseHint: String)
 
+/** Genişletilmiş DTC bilgisi (olası sebepler dahil) — ar_obd2_vehicles_master.json */
+data class ExtendedDtc(
+    val tr: String,
+    val de: String,
+    val causesTr: List<String>,
+    val causesDe: List<String>,
+) {
+    val causes: List<String> get() = if (Lang.isDE) causesDe else causesTr
+    val desc: String get() = if (Lang.isDE) de else tr
+}
+
 data class FuseDef(val no: String, val name: String, val amp: String, val tr: String, val de: String)
 
 data class UdsRoutine(val id: String, val tr: String, val de: String, val header: String,
@@ -33,6 +44,7 @@ object AppDatabase {
     lateinit var vehicle: JSONObject
     lateinit var pids: List<PidDef>
     val dtcMap = LinkedHashMap<String, DtcDef>()
+    val dtcExtended = HashMap<String, ExtendedDtc>()
     var batteryFuses: List<FuseDef> = emptyList()
     var engineFuses: List<FuseDef> = emptyList()
     var cabinFuses: List<FuseDef> = emptyList()
@@ -116,6 +128,22 @@ object AppDatabase {
                 val o = arr.getJSONObject(i)
                 UdsRoutine(o.getString("id"), o.getString("tr"), o.getString("de"),
                     o.getString("header"), o.getString("session"), o.getString("command"), o.optInt("danger") == 1)
+            }
+        }
+        // Genişletilmiş DTC kütüphanesi (olası sebepler)
+        runCatching {
+            val vt = context.assets.open("ar_obd2_vehicles_master.json")
+                .bufferedReader().use { it.readText() }
+            val ext = JSONObject(vt).optJSONObject("dtc_extended") ?: return@runCatching
+            ext.keys().forEach { code ->
+                val o = ext.getJSONObject(code)
+                fun arr(name: String): List<String> {
+                    val a = o.optJSONArray(name) ?: return emptyList()
+                    return List(a.length()) { a.getString(it) }
+                }
+                dtcExtended[code] = ExtendedDtc(
+                    tr = o.optString("tr"), de = o.optString("de"),
+                    causesTr = arr("causes_tr"), causesDe = arr("causes_de"))
             }
         }
     }

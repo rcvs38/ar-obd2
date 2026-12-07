@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF/HTML teşhis raporu paylaşımı için FileProvider yolları -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="ar_reports" path="." />
+    <files-path name="ar_files" path="." />
+</paths>
