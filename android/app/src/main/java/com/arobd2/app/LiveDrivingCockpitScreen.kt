@@ -345,7 +345,7 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
                 status = statusOf("battery", d),
                 lines = listOf(
                     "%.1f V".format(d.voltage),
-                    "SOC %${d.soc} · %+.0f A".format(d.current),
+                    "SOC %${d.soc} · " + "%+.0f".format(d.current) + " A",
                     l("SOH %${d.soh.toInt()} · ${d.battDays} gün", "SOH %${d.soh.toInt()} · ${d.battDays} Tage")
                 ),
                 modifier = Modifier.weight(1f), onDetail = onDetail)
