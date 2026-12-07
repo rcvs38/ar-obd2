@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AR-OBD2 v2.1.0 — Turkuaz Kokpit & DTC Teşhis (Önizleme)</title>
+<title>AR-OBD2 v2.2.0 — Canlı Araç->PC Köprüsü + Evrensel Raporlama (Önizleme)</title>
 <style>
   :root{
     --bg:#BEEBF2; --bg2:#CCF2F7;
@@ -189,7 +189,8 @@
       <div class="mcard" onclick="alert(i18n('hudAlert'))"><span class="ic">🌙</span><span data-i18n="mHud">Gece HUD Modu</span></div>
       <div class="mcard" onclick="alert(i18n('bookAlert'))"><span class="ic">📒</span><span data-i18n="mBook">Servis Defteri</span></div>
       <div class="mcard" onclick="alert(i18n('adapterAlert'))"><span class="ic">📶</span><span data-i18n="mAdapter">Adaptör Kalite Testi</span></div>
-      <div class="mcard" onclick="alert(i18n('reportAlert'))"><span class="ic">📄</span><span data-i18n="mReport">PDF/HTML Rapor</span></div>
+      <div class="mcard" onclick="openReportCenter()"><span class="ic">📊</span><span data-i18n="mReport">Evrensel Rapor Merkezi</span></div>
+      <div class="mcard" onclick="openPcBridge()"><span class="ic">🤖</span><span data-i18n="mPcBridge">Canlı PC Veri Köprüsü</span></div>
       <div class="mcard" onclick="openSmartDiagnosis()"><span class="ic">🔍</span><span data-i18n="mSmart">Akıllı Kök Neden Motoru</span></div>
       <div class="mcard" onclick="openDeepScan()"><span class="ic">🧠</span><span data-i18n="mDeep">Tüm Araç Beyinleri Tarama</span></div>
       <div class="mcard" onclick="openComponentTest()"><span class="ic">⚙️</span><span data-i18n="mComponent">Aktif Bileşen Testi</span></div>
@@ -409,7 +410,7 @@
 
 <script>
 /* =====================================================================
-   AR-OBD2 v2.1.0 — Önizleme mantığı (TR/DE, kokpit, DTC, admin)
+   AR-OBD2 v2.2.0 — Önizleme mantığı (TR/DE, kokpit, DTC, admin + Yeni Özellikler)
    ===================================================================== */
 const VEHICLES = [
   {brand:"Mazda",model:"CX-5 (KE Facelift)",year:"11.2015",hsn:"7118/AFE",engine:"2.2 SKYACTIV-D 175 AWD",hp:175,tank:58,fuel:"Dizel"},
@@ -1018,6 +1019,47 @@ function searchYouTubeRepair(){
 function searchPartPrices(){
   const query = `${window.currentRepairPart} ${selected.brand} ${selected.model} OEM ${(lang==="tr"?"yedek parça fiyat":"Ersatzteilpreis")}`;
   window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, "_blank");
+}
+
+/* ---------- v2.2.0 YENİ ÖZELLİKLER ---------- */
+function openReportCenter() {
+  alert((lang === "tr" ? 
+    "📊 EVRENSEL RAPOR MERKEZİ (v2.2.0)\n\n" +
+    "• PDF: Profesyonel belge formatı\n" +
+    "• HTML: Web tarayıcıda görüntülenebilir\n" +
+    "• CSV: Excel/LibreOffice uyumlu tablo\n" +
+    "• TXT: Düz metin özeti\n" +
+    "• Doğrudan yazdırma ve paylaşım\n\n" +
+    "Her teşhis bölümü için '🖨️ Çıktı' butonu eklenmiştir." :
+    
+    "📊 UNIVERSALER BERICHTSCENTER (v2.2.0)\n\n" +
+    "• PDF: Professionelles Dokumentenformat\n" +
+    "• HTML: Im Webbrowser anzeigbar\n" +
+    "• CSV: Excel/LibreOffice-kompatible Tabelle\n" +
+    "• TXT: Klartext-Zusammenfassung\n" +
+    "• Direktes Drucken und Teilen\n\n" +
+    "Für jeden Diagnosebereich wurde ein '🖨️ Ausgabe'-Button hinzugefügt."));
+}
+
+function openPcBridge() {
+  alert((lang === "tr" ? 
+    "🤖 CANLI PC VERİ KÖPRÜSÜ (v2.2.0)\n\n" +
+    "1. Araç -> Telefon -> PC otomatik veri öğrenme\n" +
+    "2. Android'de Yönetici Paneli (1001) -> '🤖 Canlı PC / OpenCode Veri Köprüsü'\n" +
+    "3. Telefon araç OBD2 portuna bağlanır\n" +
+    "4. Otomatik PID tarama ve JSON kaydetme\n" +
+    "5. PC'de: python tools/opencode_vehicle_sync.py --adb any\n" +
+    "6. Araç profili otomatik veritabanına eklenir\n\n" +
+    "📍 Öğrenen Sistem: Her yeni araç daha akıllı hale gelir!" :
+    
+    "🤖 LIVE-PC-DATENBRÜCKE (v2.2.0)\n\n" +
+    "1. Fahrzeug -> Telefon -> PC automatische Datenerfassung\n" +
+    "2. Android Admin-Panel (1001) -> '🤖 Live-PC / OpenCode-Datenbrücke'\n" +
+    "3. Telefon mit Fahrzeug-OBD2-Port verbinden\n" +
+    "4. Automatische PID-Scan und JSON-Speicherung\n" +
+    "5. PC: python tools/opencode_vehicle_sync.py --adb any\n" +
+    "6. Fahrzeugprofil automatisch zur Datenbank hinzugefügt\n\n" +
+    "📍 Lernendes System: Jedes neue Fahrzeug macht die App schlauer!"));
 }
 
 /* ---------- BAŞLAT ---------- */
