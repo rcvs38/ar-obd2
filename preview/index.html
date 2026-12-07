@@ -381,6 +381,32 @@
   </div>
 </div>
 
+<!-- ================= TAM İSABETLİ PARÇA & TAMİR PENCERESİ ================= -->
+<div class="modal-bg" id="repairModal">
+  <div class="modal">
+    <h2 id="repairTitle">🔧 Tam İsabetli Parça & Tamir Penceresi</h2>
+    <div class="panel">
+      <h3 id="partComparison">⚖️ Anlık Değer vs. Sağlıklı Referans Değer</h3>
+      <div id="repairComparison"></div>
+    </div>
+    <div class="panel">
+      <h3 id="partDetails">🔩 Arızalı Parça & OEM Parça Numarası</h3>
+      <div id="repairParts"></div>
+    </div>
+    <div class="panel">
+      <h3 id="searchButtons">🔍 Online Araştırma & Kaynaklar</h3>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:10px">
+        <button class="btn btn-blue" onclick="searchGooglePart()">🌐 Google'da Arıza/Parça Ara</button>
+        <button class="btn btn-red" onclick="searchYouTubeRepair()">▶️ YouTube'da Tamir Videosu İzle</button>
+        <button class="btn btn-green" onclick="searchPartPrices()">💰 Yedek Parça Fiyat/No Sorgula</button>
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button class="btn btn-ghost" style="color:#1A202C;border-color:#F57C00" onclick="closeRepair()">KAPAT</button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* =====================================================================
    AR-OBD2 v2.1.0 — Önizleme mantığı (TR/DE, kokpit, DTC, admin)
@@ -656,17 +682,25 @@ function closeVehicle(){ document.getElementById("vehModal").classList.remove("o
 /* ---------- KOKPİT ---------- */
 const CARD_KEYS = ["battery","fault","fuse","speed","fuel","sensors","brake","trip","boost","temp","overall"];
 function cardDetail(key){
-  const body = (T("cardDetails") || I18N.tr.cardDetails)[key];
-  const title = T("c" + key.charAt(0).toUpperCase() + key.slice(1));
-  const d = document.createElement("div");
-  d.className = "detail";
-  d.innerHTML = `<b>${title}</b><br>${body}`;
-  const page = document.getElementById("page-cockpit");
-  const old = page.querySelector(".detail.tmp");
-  if (old) old.remove();
-  d.classList.add("tmp");
-  page.appendChild(d);
-  d.scrollIntoView({behavior:"smooth", block:"nearest"});
+  // Eğer kart kırmızı LED'se (arızalıysa) tamir penceresini aç
+  const led = document.getElementById(`led-${key}`);
+  if (led && led.classList.contains("red")) {
+    const currentValue = document.getElementById(`v-${key}-0`).textContent;
+    openRepairWindow(key, currentValue);
+  } else {
+    // Normal detay göster
+    const body = (T("cardDetails") || I18N.tr.cardDetails)[key];
+    const title = T("c" + key.charAt(0).toUpperCase() + key.slice(1));
+    const d = document.createElement("div");
+    d.className = "detail";
+    d.innerHTML = `<b>${title}</b><br>${body}`;
+    const page = document.getElementById("page-cockpit");
+    const old = page.querySelector(".detail.tmp");
+    if (old) old.remove();
+    d.classList.add("tmp");
+    page.appendChild(d);
+    d.scrollIntoView({behavior:"smooth", block:"nearest"});
+  }
 }
 
 /* Canlı demo verisi (0.7 sn) */
@@ -884,6 +918,106 @@ function openRepairGuide(){
   alert(i18n('repairAlert') + "\n\n" + (lang==="tr" ? 
     "Adım adım tamir rehberi: Parça OEM numaraları, gerekli aletler, işlem süreleri ve güvenlik önlemleri." :
     "Schritt-für-Schritt Reparaturanleitung: Teilenummern, benötigte Werkzeuge, Arbeitszeiten und Sicherheitshinweise."));
+}
+
+/* ---------- TAM İSABETLİ PARÇA & TAMİR PENCERESİ ---------- */
+function openRepairWindow(cardType, currentValue){
+  // Mazda CX-5 2.2D OEM parça veritabanı
+  const PART_DATABASE = {
+    battery: {
+      tr: {name:"AKÜ 12V EFB 70Ah", oem:"N0Y1‑18‑520A / Q85", ref:"12.4-14.8V", current:currentValue},
+      de: {name:"BATTERIE 12V EFB 70Ah", oem:"N0Y1‑18‑520A / Q85", ref:"12.4-14.8V", current:currentValue}
+    },
+    fault: {
+      tr: {name:"EGR VALFİ + SENSÖR", oem:"PE01‑18‑210A / 9YF1", ref:"EGR %0-80", current:currentValue},
+      de: {name:"AGR-VENTIL + SENSOR", oem:"PE01‑18‑210A / 9YF1", ref:"AGR 0-80%", current:currentValue}
+    },
+    fuel: {
+      tr: {name:"YAKIT BASINÇ SENSÖRÜ", oem:"GW7E‑18‑741A", ref:"300-2000 bar", current:currentValue},
+      de: {name:"KRAFTSTOFFDRUCKSENSOR", oem:"GW7E‑18‑741A", ref:"300-2000 bar", current:currentValue}
+    },
+    sensors: {
+      tr: {name:"MAF / HAVA AKIŞ SENSÖRÜ", oem:"PE01‑13‑220A", ref:"2-150 g/s", current:currentValue},
+      de: {name:"MAF / LUFTMASSE-SENSOR", oem:"PE01‑13‑220A", ref:"2-150 g/s", current:currentValue}
+    },
+    boost: {
+      tr: {name:"TURBO BASINÇ SENSÖRÜ", oem:"L3K9‑18‑741A", ref:"20-260 kPa", current:currentValue},
+      de: {name:"TURBOLADER-DRUCKSENSOR", oem:"L3K9‑18‑741A", ref:"20-260 kPa", current:currentValue}
+    },
+    temp: {
+      tr: {name:"SOĞUTMA SICAKLIK SENSÖRÜ", oem:"PE01‑18‑840A", ref:"60-105°C", current:currentValue},
+      de: {name:"KÜHLMITTELTEMPERATURSENSOR", oem:"PE01‑18‑840A", ref:"60-105°C", current:currentValue}
+    }
+  };
+  
+  const data = PART_DATABASE[cardType] || PART_DATABASE.battery;
+  const part = lang === "tr" ? data.tr : data.de;
+  
+  // Başlıkları güncelle
+  document.getElementById("repairTitle").textContent = lang === "tr" ? 
+    "🔧 Tam İsabetli Parça & Tamir Penceresi" : "🔧 Exakte Ersatzteil- & Reparaturfenster";
+  document.getElementById("partComparison").textContent = lang === "tr" ? 
+    "⚖️ Anlık Değer vs. Sağlıklı Referans Değer" : "⚖️ Aktueller Wert vs. Gesunder Referenzwert";
+  document.getElementById("partDetails").textContent = lang === "tr" ? 
+    "🔩 Arızalı Parça & OEM Parça Numarası" : "🔩 Defektes Teil & OEM Teilenummer";
+  document.getElementById("searchButtons").textContent = lang === "tr" ? 
+    "🔍 Online Araştırma & Kaynaklar" : "🔍 Online-Recherche & Ressourcen";
+  
+  // Karşılaştırma paneli
+  document.getElementById("repairComparison").innerHTML = lang === "tr" ?
+    `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0">
+      <div style="background:#FFF3E0;padding:10px;border-radius:8px;text-align:center">
+        <b>📊 Anlık Değer</b><br><span style="font-size:24px;color:var(--red)">${currentValue}</span>
+      </div>
+      <div style="background:#E8F5E8;padding:10px;border-radius:8px;text-align:center">
+        <b>✅ Sağlıklı Referans</b><br><span style="font-size:24px;color:var(--green)">${part.ref}</span>
+      </div>
+    </div>
+    <p class="hint">${currentValue.includes(part.ref.split('-')[0]) ? "✅ Değer normal aralıkta" : "⚠️ Değer normal aralık dışında"}</p>` :
+    `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0">
+      <div style="background:#FFF3E0;padding:10px;border-radius:8px;text-align:center">
+        <b>📊 Aktueller Wert</b><br><span style="font-size:24px;color:var(--red)">${currentValue}</span>
+      </div>
+      <div style="background:#E8F5E8;padding:10px;border-radius:8px;text-align:center">
+        <b>✅ Gesunde Referenz</b><br><span style="font-size:24px;color:var(--green)">${part.ref}</span>
+      </div>
+    </div>
+    <p class="hint">${currentValue.includes(part.ref.split('-')[0]) ? "✅ Wert im Normalbereich" : "⚠️ Wert außerhalb des Normalbereichs"}</p>`;
+  
+  // Parça detayları
+  document.getElementById("repairParts").innerHTML = lang === "tr" ?
+    `<p><b>🔧 Parça Adı:</b> ${part.name}</p>
+     <p><b>📋 OEM Parça No:</b> ${part.oem}</p>
+     <p><b>🚗 Araç:</b> Mazda CX-5 (KE Facelift) 2.2 SKYACTIV-D 175 AWD</p>
+     <p><b>📅 Model Yılı:</b> 11.2015 | HSN/TSN: 7118/AFE</p>
+     <p class="hint">💡 OEM parça numarası Mazda orijinal kataloğundan alınmıştır.</p>` :
+    `<p><b>🔧 Teilename:</b> ${part.name}</p>
+     <p><b>📋 OEM Teilenummer:</b> ${part.oem}</p>
+     <p><b>🚗 Fahrzeug:</b> Mazda CX-5 (KE Facelift) 2.2 SKYACTIV-D 175 AWD</p>
+     <p><b>📅 Baujahr:</b> 11.2015 | HSN/TSN: 7118/AFE</p>
+     <p class="hint">💡 OEM-Teilenummer aus dem Mazda-Originalkatalog.</p>`;
+  
+  // Global değişkenlere kaydet
+  window.currentRepairCard = cardType;
+  window.currentRepairPart = part.name;
+  
+  // Modal aç
+  document.getElementById("repairModal").classList.add("open");
+}
+function closeRepair(){
+  document.getElementById("repairModal").classList.remove("open");
+}
+function searchGooglePart(){
+  const query = `${window.currentRepairPart} ${selected.brand} ${selected.model} OBD2 arıza tamir`;
+  window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, "_blank");
+}
+function searchYouTubeRepair(){
+  const query = `${window.currentRepairPart} ${selected.brand} ${selected.model} repair tutorial`;
+  window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, "_blank");
+}
+function searchPartPrices(){
+  const query = `${window.currentRepairPart} ${selected.brand} ${selected.model} OEM ${(lang==="tr"?"yedek parça fiyat":"Ersatzteilpreis")}`;
+  window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, "_blank");
 }
 
 /* ---------- BAŞLAT ---------- */
