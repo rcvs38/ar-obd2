@@ -291,7 +291,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize()) {
             // v2.7.0 Ultimate Cockpit - Üst Bar (Tema Seçici + Sesli Asistan)
-            Surface(color = themeColors.surface, tonalElevation = 0.dp) {
+            Surface(color = themeColors.let { androidx.compose.ui.graphics.Color(0xFF141B29) }, tonalElevation = 0.dp) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -317,7 +317,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
-                            Icons.Filled.Mic,
+                            Icons.Default.PlayArrow,
                             contentDescription = "Voice Assistant",
                             tint = if (isVoiceListening) themeColors.let { androidx.compose.ui.graphics.Color(0xFFFF9F1C) } else themeColors.let { androidx.compose.ui.graphics.Color(0xFF94A3B8) }
                         )
