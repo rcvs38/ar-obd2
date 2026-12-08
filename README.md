@@ -17,10 +17,16 @@
 ## Klasör Yapısı
 ```
 AR-OBD2/
-├── assets/mazda_cx5_22d_master_database.json   ← gömülü tam veritabanı
+├── assets/ar_obd2_vehicles_master.json          ← 2000–2026 araç kataloğu (55 marka · 880 model · 3407 motor)
+├── assets/purchase_check_checks.json            ← ortak ekspertiz kontrol listesi (Windows + Android)
+├── assets/mazda_cx5_22d_master_database.json    ← gömülü tam CX-5 veritabanı
+├── tools/vehicle_data_*.py                      ← modüler araç kataloğu kaynakları
+├── tools/generate_vehicle_database.py           ← JSON üretici (assets'e yazar)
 ├── preview/index.html                           ← VORSCHAU: tarayıcıda çalışan canlı önizleme
 ├── android/                                     ← Kotlin / Jetpack Compose (APK)
 ├── windows/                                     ← Python / PySide6 (Setup EXE)
+├── release/android/                              ← yerel imzalı APK çıktısı
+├── release/windows/                              ← yerel Setup EXE çıktısı
 ├── .github/workflows/build-and-release.yml      ← GitHub Actions CI/CD
 ├── BUILD_ALL.bat                                ← tek tık yerel derleme
 ├── scripts/gh-upload.mjs                        ← elle GitHub Release varlık yükleme
@@ -35,9 +41,10 @@ AR-OBD2/
 5. **Otomatik release:** GitHub'a push + `v<version>` tag → Actions `build-and-release` hem APK hem EXE'yi GitHub Releases'e yükler.
 
 ## Bağlantı Motoru
+- **Bağlantı Merkezi (Android + Windows):** Bluetooth SPP + BLE tarama (eşleşmiş & yakın cihazlar), Wi-Fi IP/port tarama, USB/COM port listesi, baud seçimi (**Otomatik / 38400 / 115200**) ve canlı `ATZ → ATI → ATE0 → ATSP0 → ATDP → ATRV` testi
 - **USB OTG:** FTDI (0x0403), CP210x (0x10C4), CH340 (0x1A86), PL2303 (0x067B) — `device_filter.xml`
-- **Bluetooth SPP:** `00001101-0000-1000-8000-00805F9B34FB` (Android 12+ izinleri)
-- **Wi-Fi / WLAN:** TCP `192.168.0.10:35000`
+- **Bluetooth SPP:** `00001101-0000-1000-8000-00805F9B34FB` (Android 12+ izinleri) · **BLE:** FFE0/FFE1 (Android) / `bleak` (Windows)
+- **Wi-Fi / WLAN:** TCP `192.168.0.10:35000` (özel IP/port girilebilir)
 - **Demo Modu:** araç olmadan tüm ekranlar
 - ELM327: `ATZ → ATE0 → ATL0 → ATS0 → ATH1 → ATSP6 → ATCAF1 → ATAT1`, 40ms tampon koruması, `7F 22 31` → otomatik `alt_pid` geçişi, ECU adresi otomatik `ATSH 7E0/7E1/760`
 
