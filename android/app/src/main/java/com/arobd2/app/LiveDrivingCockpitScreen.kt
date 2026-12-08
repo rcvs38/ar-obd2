@@ -318,9 +318,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                     ) {
                         Icon(
                         Text("🎤", fontSize = 18.sp)
-                            contentDescription = "Voice Assistant",
                             tint = if (isVoiceListening) themeColors.let { androidx.compose.ui.graphics.Color(0xFFFF9F1C) } else themeColors.let { androidx.compose.ui.graphics.Color(0xFF94A3B8) }
-                        )
                     }
                     
                     Spacer(Modifier.width(4.dp))
