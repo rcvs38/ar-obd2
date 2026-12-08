@@ -30,10 +30,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.*
 
-private val primary = androidx.compose.ui.graphics.Color(0xFFFF9F1C)
-private val surface = androidx.compose.ui.graphics.Color(0xFF141B29)
-private val textPrimary = androidx.compose.ui.graphics.Color(0xFFF8FAFC)
-private val textSecondary = androidx.compose.ui.graphics.Color(0xFF94A3B8)
+private val androidx.compose.ui.graphics.Color(0xFFFF9F1C) = androidx.compose.ui.graphics.Color(0xFFFF9F1C)
+private val androidx.compose.ui.graphics.Color(0xFF141B29) = androidx.compose.ui.graphics.Color(0xFF141B29)
+private val androidx.compose.ui.graphics.Color(0xFFF8FAFC) = androidx.compose.ui.graphics.Color(0xFFF8FAFC)
+private val androidx.compose.ui.graphics.Color(0xFF94A3B8) = androidx.compose.ui.graphics.Color(0xFF94A3B8)
 
 
 /**
@@ -372,7 +372,7 @@ fun VoiceAssistantPanel(
             },
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
-            color = themeColors.textSecondary
+            color = themeColors.androidx.compose.ui.graphics.Color(0xFF94A3B8)
         )
         
         // Son komut
@@ -380,7 +380,7 @@ fun VoiceAssistantPanel(
             Text(
                 text = "\"$lastCommand\"",
                 fontSize = 12.sp,
-                color = themeColors.textSecondary,
+                color = themeColors.androidx.compose.ui.graphics.Color(0xFF94A3B8),
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
@@ -392,7 +392,7 @@ fun VoiceAssistantPanel(
                 "Beispiel: \"Motortemperatur?\" / \"Gibt es Fehlercodes?\""
             ).get(),
             fontSize = 11.sp,
-            color = themeColors.textSecondary.copy(alpha = 0.6f),
+            color = themeColors.androidx.compose.ui.graphics.Color(0xFF94A3B8).copy(alpha = 0.6f),
             modifier = Modifier.padding(top = 8.dp)
         )
     }
