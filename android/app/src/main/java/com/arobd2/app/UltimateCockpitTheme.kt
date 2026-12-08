@@ -153,7 +153,7 @@ fun ThemeSelector(
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .clickable { expanded = !expanded },
-            color = colors.surface,
+            color = Color(0xFF141B29),
             border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)
         ) {
             Row(
@@ -166,7 +166,7 @@ fun ThemeSelector(
                     modifier = Modifier
                         .size(16.dp)
                         .clip(CircleShape)
-                        .background(colors.primary)
+                        .background(Color(0xFFFF9F1C))
                 )
                 Text(
                     when (currentTheme) {
@@ -184,7 +184,7 @@ fun ThemeSelector(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(colors.androidx.compose.ui.graphics.Color(0xFF141B29))
+            modifier = Modifier.background(Color(0xFF141B29))
         ) {
             CockpitTheme.values().forEach { theme ->
                 DropdownMenuItem(
@@ -196,7 +196,7 @@ fun ThemeSelector(
                                 CockpitTheme.DAYLIGHT_BRIGHT -> "☀️ Gündüz Modu"
                                 CockpitTheme.HUD_MIRROR -> "🎯 HUD Ayna"
                             },
-                            color = colors.androidx.compose.ui.graphics.Color(0xFFF8FAFC)
+                            color = Color(0xFFF8FAFC)
                         )
                     },
                     onClick = {
