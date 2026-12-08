@@ -378,14 +378,14 @@ fun VoiceAssistantPanel(
             },
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
-            color = themeColors.Color(0xFF94A3B8))
+            color = Color(0xFF94A3B8)
         
         // Son komut
         if (lastCommand.isNotEmpty()) {
             Text(
                 text = "\"$lastCommand\"",
                 fontSize = 12.sp,
-                color = themeColors.Color(0xFF94A3B8),
+                color = Color(0xFF94A3B8),
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
@@ -397,7 +397,7 @@ fun VoiceAssistantPanel(
                 "Beispiel: \"Motortemperatur?\" / \"Gibt es Fehlercodes?\""
             ).get(),
             fontSize = 11.sp,
-            color = themeColors.Color(0xFF94A3B8)),
+            color = Color(0xFF94A3B8),
             modifier = Modifier.padding(top = 8.dp)
         )
     }
