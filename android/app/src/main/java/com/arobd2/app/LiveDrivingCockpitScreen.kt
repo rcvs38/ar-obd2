@@ -319,7 +319,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                         Icon(
                             Icons.Filled.Mic,
                             contentDescription = "Voice Assistant",
-                            tint = if (isVoiceListening) themeColors.primary else themeColors.textSecondary
+                            tint = if (isVoiceListening) themeColors.let { androidx.compose.ui.graphics.Color(0xFFFF9F1C) } else themeColors.let { androidx.compose.ui.graphics.Color(0xFF94A3B8) }
                         )
                     }
                     
@@ -341,7 +341,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (Prefs.soundAlerts) themeColors.primary else Color(0xFFB0BEC5),
+                            containerColor = if (Prefs.soundAlerts) themeColors.let { androidx.compose.ui.graphics.Color(0xFFFF9F1C) } else Color(0xFFB0BEC5),
                             contentColor = Color.White)
                     ) {
                         Text(if (Prefs.soundAlerts) "🔊" else "🔇", fontSize = 13.sp)
