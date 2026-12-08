@@ -308,10 +308,13 @@ fun VoiceAssistantButton(
 
 @Composable
 fun VoiceAssistantPanel(
-    isListening: Boolean,
-    lastCommand: String,
+    isListening: Boolean = false,
+    lastCommand: String = "",
     lastResponse: String = "",
     onToggleListen: () -> Unit = {},
+    colors: Any? = null,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier
+) -> Unit = {},
     modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier
 ) {
     androidx.compose.material3.Card(
