@@ -395,7 +395,7 @@ fun VoiceAssistantPanel(
             text = L8(
                 "Örnek: \"Motor sıcaklığı kaç?\" / \"Arıza kodu var mı?\"",
                 "Beispiel: \"Motortemperatur?\" / \"Gibt es Fehlercodes?\""
-            ).get(),
+            ).get()),
             fontSize = 11.sp,
             color = Color(0xFF94A3B8),
             modifier = Modifier.padding(top = 8.dp)
