@@ -314,8 +314,6 @@ fun VoiceAssistantPanel(
     onToggleListen: () -> Unit = {},
     colors: Any? = null,
     modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier
-) -> Unit = {},
-    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier
 ) {
     androidx.compose.material3.Card(
         modifier = modifier.fillMaxWidth(),
