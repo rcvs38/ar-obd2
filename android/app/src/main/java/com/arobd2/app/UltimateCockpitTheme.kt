@@ -27,6 +27,12 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
+private val primary = androidx.compose.ui.graphics.Color(0xFFFF9F1C)
+private val surface = androidx.compose.ui.graphics.Color(0xFF141B29)
+private val textPrimary = androidx.compose.ui.graphics.Color(0xFFF8FAFC)
+private val textSecondary = androidx.compose.ui.graphics.Color(0xFF94A3B8)
+
+
 /**
  * UltimateCockpitTheme.kt — AR-OBD2 v2.7.0 "Ultimate Cockpit Edition"
  * 
