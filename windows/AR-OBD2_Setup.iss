@@ -5,7 +5,7 @@
 ; Cikis yolu Inno Setup 6 dilinde: OutputBaseFilename
 ; ============================================================================
 #define MyAppName "AR-OBD2"
-#define MyAppVersion "2.4.0"
+#define MyAppVersion "2.5.0"
 #define MyAppPublisher "AR-OBD2"
 #define MyAppExeName "AR-OBD2.exe"
 

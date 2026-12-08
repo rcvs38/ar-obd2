@@ -12,8 +12,8 @@ android {
     defaultConfig {
         applicationId = "com.arobd2.app"
         // AGENTS.md kuralı: her yayında versionCode +1
-        versionCode = 33
-        versionName = "2.4.0"
+        versionCode = 34
+        versionName = "2.5.0"
         minSdk = 26
         targetSdk = 35
         vectorDrawables { useSupportLibrary = true }
