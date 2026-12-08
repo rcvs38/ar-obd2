@@ -30,8 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.*
 
-private val primary = androidx.compose.ui.graphics.Color(0xFFFF9F1C)
-private val surface = androidx.compose.ui.graphics.Color(0xFF141B29)
+private val Color(0xFFFF9F1C) = androidx.compose.ui.graphics.Color(0xFFFF9F1C)
+private val Color(0xFF141B29) = androidx.compose.ui.graphics.Color(0xFF141B29)
 private val textPrimary = androidx.compose.ui.graphics.Color(0xFFF8FAFC)
 private val textSecondary = androidx.compose.ui.graphics.Color(0xFF94A3B8)
 
@@ -313,8 +313,6 @@ fun VoiceAssistantButton(
 }
 
 @Composable
-
-@androidx.compose.runtime.Composable
 fun VoiceAssistantPanel(
     isListening: Boolean,
     lastCommand: String,
