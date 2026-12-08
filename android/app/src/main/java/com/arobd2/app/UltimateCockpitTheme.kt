@@ -282,7 +282,7 @@ fun RadialGauge(
         targetValue = when {
             dangerThreshold != null && value >= dangerThreshold -> themeColors.warning
             warningThreshold != null && value >= warningThreshold -> themeColors.accent
-            else -> themeColors.primary
+            else -> Color(0xFFFF9F1C)
         },
         animationSpec = tween(500),
         label = "gauge_color"
@@ -340,7 +340,7 @@ fun RadialGauge(
                 
                 drawLine(
                     brush = Brush.linearGradient(
-                        colors = listOf(themeColors.primary, gaugeColor),
+                        colors = listOf(Color(0xFFFF9F1C), gaugeColor),
                         start = center,
                         end = needleEnd
                     ),
@@ -367,12 +367,12 @@ fun RadialGauge(
                     text = "%.1f".format(animatedValue),
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
-                    color = themeColors.textPrimary
+                    color = Color(0xFFF8FAFC)
                 )
                 Text(
                     text = unit,
                     fontSize = 12.sp,
-                    color = themeColors.textSecondary
+                    color = Color(0xFF94A3B8)
                 )
             }
         }
@@ -383,7 +383,7 @@ fun RadialGauge(
                 text = label,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                color = themeColors.textSecondary
+                color = Color(0xFF94A3B8)
             )
         }
     }
