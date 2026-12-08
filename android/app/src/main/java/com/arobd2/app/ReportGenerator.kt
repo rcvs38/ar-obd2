@@ -274,7 +274,7 @@ object ReportGenerator {
                 <div class="footer">
                     <p>🚘 AR-OBD2 v2.2.0 • ${if (lang == "tr") "Profesyonel Araç Teşhis Sistemi" else "Professionelles Fahrzeugdiagnosesystem"}</p>
                     <p>${if (lang == "tr") "Bu rapor sadece referans amaçlıdır. Kesin teşhis için yetkili servise başvurunuz." else "Dieser Bericht dient nur zu Referenzzwecken. Für eine genaue Diagnose wenden Sie sich bitte an eine autorisierte Werkstatt."}</p>
-                    <p>© ${Calendar.getInstance().get(Calendar.YEAR)} rcvs38/ar-obd2</p>
+                    <p>© 2026 rcvs38/ar-obd2</p>
                 </div>
             </body>
             </html>

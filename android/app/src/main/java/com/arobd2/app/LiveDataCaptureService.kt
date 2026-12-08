@@ -346,10 +346,13 @@ class LiveDataCaptureService(
             }
             
             // Ayrıca Download klasörüne de kopyala (PC erişimi için)
-            val downloadFile = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), CAPTURE_FILE)
-            if (!downloadFile.exists() || downloadFile.canWrite()) {
-                file.copyTo(downloadFile, overwrite = true)
+            // Environment.DIRECTORY_DOWNLOADS API 29+ gerektirir, daha uyumlu yöntem:
+            val downloadDir = File(context.getExternalFilesDir(null), "Download")
+            if (!downloadDir.exists()) {
+                downloadDir.mkdirs()
             }
+            val downloadFile = File(downloadDir, CAPTURE_FILE)
+            file.copyTo(downloadFile, overwrite = true)
             
             println("✅ Canlı veri yakalama dosyası kaydedildi: ${file.absolutePath}")
             
