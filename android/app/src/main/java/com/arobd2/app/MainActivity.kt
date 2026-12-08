@@ -11,13 +11,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocalGasStation
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -98,6 +98,17 @@ sealed class Screen {
     data object AdapterTest : Screen()
     data object ConnectionCenter : Screen()
     data object Report : Screen()
+    // v2.6.0 Pro Edition yeni ekranlar
+    data object TuvInspection : Screen()
+    data object MileageCheck : Screen()
+    data object InjectorTurboMonitor : Screen()
+    data object ServiceMaintenanceMenu : Screen()
+    data object Tpms : Screen()
+    data object EpbMaintenance : Screen()
+    data object OilReset : Screen()
+    data object DpfService : Screen()
+    data object BatteryRegistration : Screen()
+    data object SasCalibration : Screen()
 }
 
 /** Ana menü tanımı (emoji, anahtar, TR, DE, hedef ekran). */
@@ -195,6 +206,30 @@ fun AROBD2App() {
                     Screen.AdapterTest -> AdapterTestScreen(onBack = { screen = Screen.Menu })
                     Screen.ConnectionCenter -> ConnectionCenterScreen(onBack = { screen = Screen.Menu })
                     Screen.Report -> ReportExportScreen(onBack = { screen = Screen.Menu })
+                    // v2.6.0 Pro Edition ekranlar
+                    Screen.TuvInspection -> TuvInspectionScreen(onBack = { screen = Screen.Menu })
+                    Screen.MileageCheck -> MileageCheckScreen(onBack = { screen = Screen.Menu })
+                    Screen.InjectorTurboMonitor -> InjectorTurboMonitorScreen(onBack = { screen = Screen.Menu })
+                    Screen.ServiceMaintenanceMenu -> ServiceMaintenanceMenuScreen(
+                        onBack = { screen = Screen.Menu },
+                        onNavigate = { route ->
+                            screen = when(route) {
+                                "tpms" -> Screen.Tpms
+                                "epb" -> Screen.EpbMaintenance
+                                "oil_reset" -> Screen.OilReset
+                                "dpf_service" -> Screen.DpfService
+                                "battery_registration" -> Screen.BatteryRegistration
+                                "sas_calibration" -> Screen.SasCalibration
+                                else -> Screen.Menu
+                            }
+                        }
+                    )
+                    Screen.Tpms -> TpmsScreen(onBack = { screen = Screen.ServiceMaintenanceMenu })
+                    Screen.EpbMaintenance -> EpbMaintenanceScreen(onBack = { screen = Screen.ServiceMaintenanceMenu })
+                    Screen.OilReset -> OilResetScreen(onBack = { screen = Screen.ServiceMaintenanceMenu })
+                    Screen.DpfService -> DpfServiceAdvancedScreen(onBack = { screen = Screen.ServiceMaintenanceMenu })
+                    Screen.BatteryRegistration -> BatteryRegistrationScreen(onBack = { screen = Screen.ServiceMaintenanceMenu })
+                    Screen.SasCalibration -> SasCalibrationScreen(onBack = { screen = Screen.ServiceMaintenanceMenu })
                 }
             }
         }
@@ -293,6 +328,16 @@ fun MenuScreen(
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // v2.6.0 Pro: Ana ekran bağlantı durumu kartı
+                ConnectionStatusMainCard(
+                    elmConnected = elmConnected,
+                    ecuConnected = ecuConnected,
+                    onClick = { onNavigate(Screen.ConnectionCenter) }
+                )
+                
+                // v2.6.0 Pro: Ağ durumu rozeti
+                NetworkStatusBadge(modifier = Modifier.align(Alignment.End))
+                
                 BigMenuButton(
                     text = T.liveCockpit.get(),
                     color = CockpitColors.header,
@@ -301,6 +346,12 @@ fun MenuScreen(
 
                 val items = buildList {
                     add(MenuItem("🔴", "dtc", T.dtcMenu.tr, T.dtcMenu.de, Screen.Dtc))
+                    // v2.6.0 Pro Edition - Profesyonel Teşhis Modülleri
+                    add(MenuItem("🏆", "tuv", "TÜV / AU Muayene Kontrolü", "TÜV / AU Prüfung", Screen.TuvInspection))
+                    add(MenuItem("🔢", "mileage", "Kilometre Çapraz Kontrolü", "Kilometerzähler-Prüfung", Screen.MileageCheck))
+                    add(MenuItem("💉", "injector", "Enjektör & Turbo Monitör", "Einspritz- & Turbo Monitor", Screen.InjectorTurboMonitor))
+                    add(MenuItem("🔧", "service", "Servis & Bakım Fonksiyonları", "Service & Wartungsfunktionen", Screen.ServiceMaintenanceMenu))
+                    // Standart özellikler
                     add(MenuItem("⚙️", "admin", T.settings.tr, T.settings.de, Screen.Admin))
                     add(MenuItem("🚘", "car", T.vehicleSelect.tr, T.vehicleSelect.de, Screen.VehicleSelect))
                     add(MenuItem("🔍", "buy", T.purchaseCheck.tr, T.purchaseCheck.de, Screen.PurchaseCheck))
@@ -427,6 +478,96 @@ private fun androidx.compose.foundation.layout.RowScope.GridMenuButton(item: Men
                 softWrap = true,
                 overflow = TextOverflow.Visible,
                 textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+/**
+ * v2.6.0 Pro: Ana Ekran Bağlantı Durumu Kartı
+ * Büyük, canlı durum göstergeli bağlantı kartı
+ */
+@Composable
+private fun ConnectionStatusMainCard(elmConnected: Boolean, ecuConnected: Boolean, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = if (elmConnected && ecuConnected) 
+                Color(0xFFE8F5E9) 
+            else if (elmConnected) 
+                Color(0xFFFFF3E0) 
+            else 
+                Color(0xFFFFEBEE)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Durum ikonu
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(
+                            if (elmConnected && ecuConnected) CockpitColors.green
+                            else if (elmConnected) Color(0xFFFF9800)
+                            else Color(0xFFFF5252)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        if (elmConnected && ecuConnected) Icons.Default.CheckCircle
+                        else if (elmConnected) Icons.Default.Warning
+                        else Icons.Default.Cancel,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(
+                        L8("🔌 BAĞLANTI / VERBINDUNG", "🔌 VERBINDUNG / CONNECTION").get(),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Gray
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (elmConnected && ecuConnected)
+                            L8("✓ Bağlı", "✓ Verbunden").get()
+                        else if (elmConnected)
+                            L8("⚠ Sadece ELM", "⚠ Nur ELM").get()
+                        else
+                            L8("✗ Bağlı Değil", "✗ Nicht verbunden").get(),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (elmConnected && ecuConnected) CockpitColors.green
+                        else if (elmConnected) Color(0xFFFF9800)
+                        else Color(0xFFFF5252)
+                    )
+                    if (elmConnected) {
+                        Text(
+                            "ELM327 · ${Prefs.connType} · 12.8V",
+                            fontSize = 11.sp,
+                            color = Color.Gray
+                        )
+                    }
+                }
+            }
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = Color.Gray,
+                modifier = Modifier.size(32.dp)
             )
         }
     }

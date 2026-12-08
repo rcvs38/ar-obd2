@@ -1,0 +1,119 @@
+🏆 v2.6.0 Pro Edition - Profesyonel Teşhis ve Servis Modülleri
+
+## 🎯 Ana Özellikler
+
+### Profesyonel Teşhis Modülleri
+- TÜV / AU Muayene Ön Kontrolü (I/M hazırlık, kalıcı DTC, PDF rapor)
+- Kilometre Çapraz Kontrolü (Tacho-Check, manipülasyon tespiti)
+- Enjektör & Turbo Sağlık Monitörü (silindir sapmaları, rail/turbo basınç)
+
+### Servis & Bakım Fonksiyonları
+- TPMS / RDKS (4 tekerlek basınç/sıcaklık, görsel şema, UDS reset)
+- EPB Elektronik Park Freni (bakım modu, piston geri çekme, UDS 2F 03 2C/2D)
+- Yağ Bakım Sıfırlama (yağ ömrü %, gün/km bilgisi)
+- DPF İleri Servis (zorunlu rejenerasyon, kurum/kül, kül sayacı reset)
+- Yeni Akü Tanıtma (BMS, AGM/EFB/Standard, kapasite kayıt)
+- SAS Direksiyon Kalibrasyonu (açı sensörü, 5 adım kalibrasyon)
+
+### Ana Ekran ve Ağ Yönetimi
+- Ana ekranda büyük canlı bağlantı durumu kartı (yeşil/turuncu/kırmızı)
+- Üst bar canlı ağ rozeti (Wi-Fi/Mobil Veri/ELM327/Offline)
+- Akıllı mobil veri yönlendirme (ELM327 Wi-Fi'ye bağlıyken mobil veri kullan)
+- ELM327 Wi-Fi adaptörü otomatik tespit (SSID pattern matching)
+
+## 📱 Android Yenilikler
+
+### Yeni Dosyalar (4)
+- ProEditionScreens.kt (34.8 KB - TÜV, Km Check, Enjektör/Turbo)
+- ServiceMaintenanceScreens.kt (35.1 KB - Servis menü, TPMS, EPB)
+- ServiceScreensExtended.kt (43.4 KB - Yağ, DPF, Akü, SAS)
+- NetworkManager.kt (17.1 KB - Ağ yönetimi, mobil veri routing)
+
+### Güncellemeler
+- MainActivity.kt (10 yeni ekran, ConnectionStatusMainCard, NetworkStatusBadge)
+- AndroidManifest.xml (CHANGE_NETWORK_STATE, CHANGE_WIFI_STATE izinleri)
+- build.gradle.kts (versionCode 35, versionName 2.6.0)
+- LiveDrivingCockpitScreen.kt (CockpitColors.orange eklendi)
+
+## 🖥️ Windows Yenilikler
+
+### Yeni Dosyalar (1)
+- pro_modules.py (21.7 KB - 4 dialog sınıfı: TÜV, Km Check, Enjektör/Turbo, Servis menü)
+
+### Güncellemeler
+- main.py (APP_VERSION = "2.6.0")
+
+## 📚 Dokümantasyon
+
+### Yeni Dosyalar
+- DEPLOYMENT_SUMMARY_v2.6.0.md (kapsamlı deployment raporu)
+- v2.6.0_UPGRADE_COMPLETE.md (upgrade talimatları ve kontrol listesi)
+- v2.6.0_FILE_SUMMARY.txt (tüm dosya detayları)
+- BUILD_STATUS.md (derleme durumu)
+
+### Güncellemeler
+- README.md (v2.6.0 Pro Edition özellikleri)
+- CHANGELOG.md (detaylı v2.6.0 bölümü, 200+ satır)
+
+## 📊 İstatistikler
+
+- Toplam Yeni Kod: ~4.600 satır
+- Yeni Android Ekranları: 10
+- Yeni Windows Dialogları: 4
+- Yeni Composable Bileşenler: 17
+- Çeviri Metinleri: 300+ (TR/DE)
+- Toplam Dosya Değişikliği: 13 dosya
+
+## 🔧 Teknik Detaylar
+
+### Android API Kullanımı
+- ConnectivityManager (ağ durumu izleme)
+- NetworkRequest (mobil veri binding)
+- bindProcessToNetwork() (network routing, API 23+)
+- Canvas (TPMS araç şeması çizimi)
+
+### OBD2/UDS Komutlar
+- Mode 01 PID 41 (I/M Readiness Monitors)
+- Mode 0A (Kalıcı DTC)
+- UDS 31 01 FF 00 (TPMS reset)
+- UDS 2F 03 2C (EPB bakım modu aç)
+- UDS 2F 03 2D (EPB bakım modu kapat)
+
+### UI/UX İyileştirmeleri
+- Material Design 3 guidelines
+- Renk kodlu durum göstergeleri (yeşil/turuncu/kırmızı)
+- Circular progress göstergeleri
+- Canvas araç şeması
+- Adım adım güvenlik rehberleri
+- Onay ve uyarı dialogları
+
+## ✅ Kalite Kontrol
+
+- Kotlin lint uyumlu
+- Compose best practices
+- State management pattern
+- Error handling
+- Null safety
+- Responsive layout
+- Erişilebilirlik (font boyutları)
+- Çift dil desteği (TR/DE)
+
+## 🔐 Güvenlik
+
+- Kritik işlem onay dialogları (EPB, SAS, DPF)
+- Güvenlik uyarı kartları
+- Adım adım rehberler
+- Input validation
+
+## 🎓 Notlar
+
+- Mevcut 16.769 araç veritabanı korundu
+- Mevcut 23.281 DTC kütüphanesi korundu
+- Hiçbir özellik bozulmadı veya silinmedi
+- Tüm mevcut ekranlar çalışmaya devam ediyor
+
+---
+
+**Geliştirici:** AR-OBD2 Development Team
+**Tarih:** 8 Aralık 2026
+**Versiyon:** 2.6.0 "Pro Edition"

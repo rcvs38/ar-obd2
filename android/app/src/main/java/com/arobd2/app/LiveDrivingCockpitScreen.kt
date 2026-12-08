@@ -48,6 +48,7 @@ object CockpitColors {
     val acc = Color(0xFFD32F2F)       // kırmızı alarm
     val green = Color(0xFF2E7D32)     // yeşil OK
     val amber = Color(0xFFEF6C00)     // turuncu uyarı
+    val orange = Color(0xFFFF9800)    // turuncu (Pro Edition)
     val blue = Color(0xFF177F99)      // petrol turkuazı vurgu
     val header = Color(0xFF177F99)    // üst bar
 }

@@ -1,5 +1,136 @@
 # AR-OBD2 Değişiklik Günlüğü
 
+## [2.6.0] - 2026-12-08 "Pro Edition"
+
+### 🏆 Büyük Özellikler - Profesyonel Teşhis Modülleri
+
+#### 1. Ana Ekran Bağlantı Merkezi
+- Ana ekranın en üstünde **büyük, canlı durum göstergeli BAĞLANTI / VERBINDUNG kartı**
+- Bağlı değilse kırmızı/turuncu, bağlıysa yeşil renk göstergesi
+- Bağlı cihaz adı, port/kanal bilgisi ve akü voltajı görünümü
+- Tek tıkla Bağlantı Merkezi'ne erişim (Bluetooth SPP/BLE, Wi-Fi, USB/COM)
+- Son bağlanılan cihaz hızlı bağlan kısayolu
+
+#### 2. Akıllı İnternet Yönlendirme & Ağ Durumu
+- **Üst barda canlı ağ rozeti**: Wi-Fi / Mobil Veri / Çevrimdışı / ELM327 Wi-Fi göstergesi
+- Android'de ELM327 Wi-Fi adaptörüne bağlıyken bile **Mobil Veri (Cellular)** kanalını otomatik kullanma
+- YouTube tamir videoları ve web aramaları mobil veri üzerinden çalışır
+- Ağ durumu detay kartı (Ayarlar menüsünde)
+
+#### 3. DTC Çözüm Merkezi (Geliştirilecek)
+- Her arıza kodu için YouTube Tamir Videoları butonu
+- Teknik Çözüm/Forum Arama entegrasyonu
+- 23.281 DTC kütüphanesi ile olası nedenler ve sigorta bilgileri
+
+#### 4. TÜV / AU Muayene Ön Kontrolü
+- I/M hazırlık monitörleri tarama (Mode 01 PID 41)
+- Kalıcı DTC kontrolü (Mode 0A)
+- Emisyon sensör testleri
+- "Muayeneden Geçer / Kalır" ön raporu
+- PDF rapor kaydetme
+
+#### 5. Kilometre Çapraz Kontrolü (Tacho-Check)
+- Gösterge km ile ECU kayıtları karşılaştırma (PCM/TCM/ABS)
+- Son DTC/DPF silinme mesafesi analizi
+- Manipülasyon şüphesi uyarı sistemi
+- Detaylı karşılaştırma raporu
+
+#### 6. Enjektör & Turbo Sağlık Monitörü
+- Silindir bazlı enjektör yakıt düzeltme sapmaları
+- Rail basıncı canlı izleme (1600-2000 bar)
+- Hedef/Gerçek turbo basıncı karşılaştırma
+- Sapma analizi ve sağlık göstergeleri
+- Canlı monitör modu
+
+### 🔧 Servis & Bakım Fonksiyonları Modülü
+
+#### TPMS / RDKS — Lastik Basınç İzleme Sistemi
+- 4 tekerlek (Ön Sol/Sağ, Arka Sol/Sağ) canlı basınç (Bar/PSI)
+- Sıcaklık (°C) ve sensör pil durumu
+- Görsel araç şeması üzerinde gösterim
+- **TPMS Uyarısını Sıfırla / Kalibre Et** komutu (UDS 31 01 FF 00)
+- Doğrudan ve dolaylı (ABS tabanlı) sistemler için destek
+- Mazda CX-5, VW/Audi, BMW, Mercedes, Ford vb.
+
+#### EPB — Elektronik Park Freni Bakım Modu
+- **Fren Bakım Modunu AÇ** (Pistonları Geri Çek) — UDS 2F 03 2C
+- **Fren Bakım Modunu KAPAT** (Kalibre Et) — UDS 2F 03 2D
+- Adım adım güvenlik uyarıları ve kontrol listesi
+- Arka fren diski değişimi için profesyonel destek
+- Desteklenen araçlar: Mazda CX-5, VW/Audi (VAG), BMW, Mercedes, Ford vb.
+
+#### Yağ Bakım Sıfırlama (Oil Service Reset)
+- Motor yağ bakım sayacını sıfırlama
+- Yağ ömrü % göstergesi
+- Gün ve kilometre bilgileri
+- Yağ değişim aralıkları rehberi
+- Mazda CX-5 2.2 SKYACTIV-D: 15.000 km / 12 ay
+
+#### DPF İleri Seviye Servis
+- **Zorunlu Rejenerasyon** başlatma (15-20 dakika)
+- Kurum seviyesi (%) göstergesi
+- Kül seviyesi (%) göstergesi
+- Diferansiyel basınç (ΔP mbar) izleme
+- **Kül Sayacı Sıfırlama** (sadece fiziksel temizlik sonrası)
+- Son rejenerasyondan bu yana mesafe
+- Güvenlik kontrol listesi
+
+#### Yeni Akü Tanıtma (BMS Battery Registration)
+- Yeni akü BMS sisteme kaydetme
+- Akü tipi seçimi: AGM / EFB / Standard
+- Kapasite (Ah) girişi
+- Şarj stratejisi optimizasyonu
+- Desteklenen: BMW, Mercedes, Audi, VW, Mazda (yeni), Volvo, Ford
+
+#### Direksiyon Açı Sensörü Kalibrasyonu (SAS)
+- Mevcut açı göstergesi (derece)
+- Kalibrasyon prosedürü adım adım
+- Rot ayarı, lastik değişimi sonrası kullanım
+- ESP/ABS lambası yanma durumu için
+- Adım adım hazırlık kontrol listesi
+
+### 🎨 Kullanıcı Arayüzü İyileştirmeleri
+
+- Ana ekran yeniden tasarlandı (v2.6.0 Pro Edition)
+- Büyük bağlantı durumu kartı
+- Canlı ağ durumu rozeti
+- 4 yeni Pro modül menü butonu
+- Servis & Bakım ana menü ekranı
+- Renkli durum göstergeleri (yeşil/turuncu/kırmızı)
+- Circular progress göstergeleri
+- Icon set genişletildi
+
+### 🔧 Teknik İyileştirmeler
+
+- NetworkManager.kt: Akıllı ağ yönetimi (Wi-Fi + Mobil Veri)
+- ProEditionScreens.kt: TÜV, Km Check, Enjektör/Turbo monitör
+- ServiceMaintenanceScreens.kt: TPMS, EPB bakım modülü
+- ServiceScreensExtended.kt: Yağ, DPF, Akü, SAS modülleri
+- ELM327 Wi-Fi adaptörü otomatik tespit (SSID pattern)
+- Mobil veri binding (Android API 21+)
+- UDS komut desteği genişletildi
+
+### 📱 Android İzinleri
+
+- `CHANGE_NETWORK_STATE` (mobil veri yönlendirme için)
+- `CHANGE_WIFI_STATE` (ağ kontrolü için)
+- Mevcut: INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, BLUETOOTH_*, USB
+
+### 📂 Yeni Dosyalar
+
+- `android/app/src/main/java/com/arobd2/app/ProEditionScreens.kt`
+- `android/app/src/main/java/com/arobd2/app/ServiceMaintenanceScreens.kt`
+- `android/app/src/main/java/com/arobd2/app/ServiceScreensExtended.kt`
+- `android/app/src/main/java/com/arobd2/app/NetworkManager.kt`
+
+### 🐛 Düzeltmeler
+
+- Bağlantı durumu görünürlüğü iyileştirildi
+- Ağ değişimi sırasında crash önlendi
+- UDS timeout süreleri optimize edildi
+
+---
+
 ## [2.5.0] - 2026-12-08
 
 ### 🚀 Büyük Özellikler

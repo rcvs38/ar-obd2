@@ -1,7 +1,33 @@
 # AR-OBD2
 
 **Mazda CX-5 (KE Facelift, 11.2015) — 2.2 SKYACTIV-D 175 PS AWD (SH-VPTS) · HSN/TSN 7118/AFE**
-**v2.4.0**: Çift platformlu (Android APK + Windows Setup EXE) ve çift dilli (🇹🇷 TR / 🇩🇪 DE) otomotiv teşhis ve canlı sürüş kokpiti uygulaması.
+**v2.6.0 "Pro Edition"**: Çift platformlu (Android APK + Windows Setup EXE) ve çift dilli (🇹🇷 TR / 🇩🇪 DE) profesyonel otomotiv teşhis, servis & bakım uygulaması.
+
+## 🏆 v2.6.0 "Pro Edition" Yenilikler (8 Aralık 2026)
+
+### Profesyonel Teşhis Modülleri
+- **TÜV / AU Muayene Ön Kontrolü** — I/M hazırlık, kalıcı DTC, emisyon testleri, "Geçer/Kalır" raporu
+- **Kilometre Çapraz Kontrolü (Tacho-Check)** — Gösterge vs ECU (PCM/TCM/ABS) karşılaştırma, manipülasyon tespiti
+- **Enjektör & Turbo Sağlık Monitörü** — Silindir bazlı sapma, rail basıncı (1600-2000 bar), turbo hedef/gerçek karşılaştırma
+
+### Servis & Bakım Fonksiyonları
+- **TPMS / RDKS** — 4 tekerlek basınç/sıcaklık/pil, görsel araç şeması, uyarı sıfırlama (UDS 31 01 FF 00)
+- **EPB Elektronik Park Freni** — Bakım modu aç/kapat (UDS 2F 03 2C/2D), piston geri çekme, kalibre etme
+- **Yağ Bakım Sıfırlama** — Motor yağ sayacı, ömür %, gün/km bilgisi
+- **DPF İleri Servis** — Zorunlu rejenerasyon, kurum/kül seviyesi, ΔP basınç, kül sayacı sıfırlama
+- **Yeni Akü Tanıtma (BMS)** — AGM/EFB/Standard seçimi, kapasite (Ah), şarj stratejisi güncelleme
+- **Direksiyon Açı Sensörü (SAS)** — Kalibrasyon, rot ayarı/lastik değişimi sonrası
+
+### Ana Ekran Bağlantı Merkezi
+- Ana ekranın en üstünde **büyük, canlı durum göstergeli bağlantı kartı**
+- Bağlı/Bağlı Değil/Uyarı durumları (yeşil/kırmızı/turuncu)
+- Cihaz adı, port/kanal ve akü voltajı görünümü
+- Tek tıkla Bluetooth (SPP/BLE), Wi-Fi, USB/COM erişim
+
+### Akıllı İnternet Yönlendirme
+- **Üst barda canlı ağ rozeti**: Wi-Fi / Mobil Veri / Çevrimdışı / ELM327 Wi-Fi
+- Android: ELM327 Wi-Fi adaptörüne bağlıyken **Mobil Veri** otomatik kullanımı
+- YouTube tamir videoları ve web aramaları kesintisiz çalışır
 
 ## 🆕 v2.5.0 Yenilikler (8 Aralık 2026)
 
@@ -44,15 +70,30 @@
 4. **obd-trouble-codes** (mytrile) — Standart OBD2 kodları
 
 ## Özellikler
-- 🚗 **Canlı Sürüş Kokpiti** — 11 gösterge kartı + her kartın altında "ℹ️ DETAY / AÇIKLAMA" butonu (BottomSheet/Modal)
-- ⚡ **Sigorta (Sicherung) Kontrol & Tespit** — 3 katmanlı akıllı tespit: OBD2/ECU eşleştirme + belirti bulucu + 3 sigorta kutusu haritası (Motor Bölmesi 54, İç Kabin 21, Akü Bloğu F1–F5)
-- 🔌 **Bağlantı Merkezi (BT SPP + BLE / Wi-Fi / USB)** — tarama, eşleşmiş & yakın cihaz listesi, IP/port otomatik algılama, COM + baud (38400/115200/Otomatik) ve canlı ATZ/ATI/ATSP0 testi
-- 🧾 **Ekspertiz / Satın Alma Öncesi Kontrol** — Mode 0A kalıcı DTC, 01 31 silinme mesafesi, I/M hazırlık, VIN ve akü kontrolü (Windows + Android aynı JSON)
-- 🗂️ **2000–2026 araç kataloğu** — 54 marka · 880 model/nesil · 3400+ motor; marka → model → yıl → motor seçimi yerel JSON'dan
-- 🌡️ **35+ PID canlı sensör tablosu** (Mode 01 + Mode 22 UDS)
-- 🔴 **Arıza Kodları Oku & Sil** (Mode 03/07/04) + DTC kütüphanesi + otomatik sigorta eşleştirme
-- 🧊 Freeze Frame (Mode 02) · 🔋 Akü & i-stop detaylı testi · 🧹 DPF & UDS servis sıfırlama · 🖥️ I/M TÜV · 💨 O2 testi · 🏎️ Hızlanma testleri · 💾 CSV logger · 🪪 VIN/CVN · ⚙️ Ayarlar + ham hex konsolu
-- 📲 **Dahili GitHub Auto-Updater** — her açılışta yeni sürümü kontrol eder
+
+### 🏆 Pro Edition (v2.6.0)
+- **TÜV / AU Muayene Ön Kontrolü** — I/M monitörler, kalıcı DTC, emisyon, PDF rapor
+- **Kilometre Çapraz Kontrolü** — Tacho vs ECU karşılaştırma, manipülasyon tespiti
+- **Enjektör & Turbo Monitör** — Silindir sapmaları, rail basıncı, turbo analizi
+- **TPMS / RDKS** — 4 tekerlek basınç/sıcaklık, uyarı sıfırlama, görsel şema
+- **EPB Elektronik Park Freni** — Bakım modu, piston geri çekme, kalibre etme
+- **Yağ Bakım Sıfırlama** — Motor yağ sayacı, ömür %, aralık rehberi
+- **DPF İleri Servis** — Zorunlu rejenerasyon, kurum/kül, ΔP basınç
+- **Yeni Akü Tanıtma (BMS)** — AGM/EFB/Standard, kapasite kayıt
+- **SAS Direksiyon Kalibrasyonu** — Açı sensörü, rot ayarı sonrası
+
+### 🚗 Temel Özellikler
+- 🚗 **Canlı Sürüş Kokpiti** — 11 gösterge kartı + "ℹ️ DETAY / AÇIKLAMA" butonu
+- ⚡ **Sigorta Kontrol & Tespit** — 3 katmanlı akıllı tespit (Motor 54, Kabin 21, Akü F1-F5)
+- 🔌 **Ana Ekran Bağlantı Kartı** — Büyük durum göstergeli (yeşil/kırmızı/turuncu)
+- 🌐 **Akıllı Ağ Yönetimi** — Wi-Fi + Mobil Veri rozeti, ELM327 Wi-Fi tespit
+- 🧾 **Ekspertiz / Satın Alma Kontrolü** — Mode 0A kalıcı DTC, I/M hazırlık, VIN
+- 🗂️ **16.769 araç kaydı** — 54 marka, 2.384 model, 2000-2026 yıl aralığı
+- 🔴 **23.281 DTC kütüphanesi** — Standart + üretici özel kodlar, olası sebepler
+- 🌡️ **35+ PID canlı sensör** (Mode 01 + Mode 22 UDS)
+- 🧊 Freeze Frame · 🔋 Akü & i-stop testi · 🧹 DPF servis · 🖥️ I/M TÜV · 💨 O2 testi
+- 🏎️ Hızlanma testleri · 💾 CSV logger · 🪪 VIN/CVN · 🖥️ Ham hex konsolu
+- 📲 **GitHub Auto-Updater** — otomatik sürüm kontrolü
 
 ## Klasör Yapısı
 ```

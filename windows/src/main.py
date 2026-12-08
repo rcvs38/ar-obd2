@@ -1074,7 +1074,7 @@ def vehicle_display(v: dict) -> str:
 # GitHub OTOMATİK GÜNCELLEME (Windows) — Releases API kontrolü
 # ---------------------------------------------------------------------------
 GITHUB_REPO = "rcvs38/ar-obd2"
-APP_VERSION = "2.5.0"
+APP_VERSION = "2.6.0"
 
 
 def check_github_update(callback) -> None:
