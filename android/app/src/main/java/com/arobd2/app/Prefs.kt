@@ -32,7 +32,7 @@ object Prefs {
     var allowDpfRegen by mutableStateOf(false)
     var soundAlerts by mutableStateOf(true)
     var selectedVehicleId by mutableStateOf("mazda_cx5_22d")
-    // var autoCaptureEnabled by mutableStateOf(true) // v2.2.5'te aktif olacak
+    var autoCaptureEnabled by mutableStateOf(true)
 
     fun load(context: Context) {
         if (sp != null) return

@@ -1,7 +1,6 @@
 ﻿package com.arobd2.app
 
 import android.content.Context
-import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
