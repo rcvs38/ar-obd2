@@ -950,27 +950,28 @@ class GaugeCard(QFrame):
     def __init__(self, title: str, parent, lang_signal):
         super().__init__(parent)
         self.setFrameShape(QFrame.StyledPanel)
-        self._bg = "#FFFFFF"
+        self._bg = "#FFE0B2"  # Açık Turuncu
         self.setStyleSheet(
-            f"QFrame{{background:{self._bg};border:1px solid #B2EBF2;border-radius:14px}}"
-            f"QLabel{{color:#006064;background:transparent}}")
+            f"QFrame{{background:{self._bg};border:2px solid #F57C00;border-radius:14px}}"
+            f"QLabel{{color:#1A202C;background:transparent}}")
         self.lay = QVBoxLayout(self)
         self.title = QLabel(title)
         f = QFont(); f.setPointSize(11); f.setBold(True)
         self.title.setFont(f)
+        self.title.setStyleSheet("color:#1A202C;font-weight:800;background:transparent")
         self.lay.addWidget(self.title)
         self.rows = QGridLayout()
         self.lay.addLayout(self.rows)
         self.dtl_btn = QPushButton("ℹ️ DETAY / AÇIKLAMA")
         self.dtl_btn.setStyleSheet(
-            "QPushButton{background:#E0F7FA;color:#00838F;border:1px solid #00ACC1;"
-            "border-radius:10px;padding:8px;font-weight:700}")
+            "QPushButton{background:#177F99;color:white;border:1px solid #0F5F73;"
+            "border-radius:10px;padding:8px;font-weight:800}")
         self.lay.addWidget(self.dtl_btn)
         self.dtl_key = "overall"
 
-    def add_row(self, label: str, value: str, color: str = "#004D40"):
+    def add_row(self, label: str, value: str, color: str = "#1A202C"):
         r = self.rows.rowCount()
-        l = QLabel(label); l.setStyleSheet("color:#00838F;background:transparent;font-size:12px")
+        l = QLabel(label); l.setStyleSheet("color:#5D4037;background:transparent;font-size:12px;font-weight:700")
         v = QLabel(value); v.setStyleSheet(
             f"color:{color};background:transparent;font-weight:800;font-size:14px")
         self.rows.addWidget(l, r, 0); self.rows.addWidget(v, r, 1)
@@ -1399,12 +1400,13 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(2500, self._startup_update_check)
 
     def _startup_update_check(self) -> None:
+        """Arka planda güncelleme kontrolü - popup açmaz, sadece durum çubuğuna yazar."""
         def done(version, url, err):
             if version and url:
-                if QMessageBox.question(
-                        self, "🚀 Güncelleme",
-                        f"AR-OBD2 v{version} yayınlandı.\nŞimdi indirilsin mi?") == QMessageBox.Yes:
-                    webbrowser.open(url)
+                # Alt durum çubuğuna mesaj ekle (popup yerine)
+                if hasattr(self, 'info_calid'):
+                    self.info_calid.setText(f"🚀 Güncelleme mevcut: v{version} (Yönetici Paneli'nden indir)")
+                    self.info_calid.setStyleSheet("color:#D32F2F;font-weight:800;")
         check_github_update(done)
 
     def current_vehicle(self) -> dict:
@@ -1598,9 +1600,9 @@ class MainWindow(QMainWindow):
         for i, (icon, key, tr, de, action) in enumerate(self.menu_buttons):
             b = QPushButton(f"{icon}  {tr}\n{de}")
             b.setStyleSheet(
-                "QPushButton{background:#FFFFFF;color:#006064;border:1px solid #B2EBF2;"
-                "border-radius:12px;padding:10px;font-weight:700;font-size:12px;text-align:left;}"
-                "QPushButton:hover{background:#E0F7FA;border-color:#00ACC1;}")
+                "QPushButton{background:#FFE0B2;color:#1A202C;border:1px solid #F57C00;"
+                "border-radius:12px;padding:10px;font-weight:800;font-size:12px;text-align:left;}"
+                "QPushButton:hover{background:#FFD180;border-color:#EF6C00;}")
             b.clicked.connect(lambda _, k=(key, action): self._menu_action(k))
             r, c = divmod(i, 3)
             grid.addWidget(b, r, c)
