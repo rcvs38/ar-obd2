@@ -149,7 +149,7 @@ fun DrivingSummaryScreen(
             // Öneriler
             DrivingRecommendationsCard(
                 summaryData = summaryData,
-                colors = themeColors
+                UltimateColors.CarbonAmber = themeColors
             )
         }
     }
