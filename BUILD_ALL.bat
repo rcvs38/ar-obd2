@@ -19,7 +19,7 @@ echo ============================================================
 echo   AR-OBD2 — BUILD ALL  (Windows EXE + Android APK + GitHub)
 echo ============================================================
 
-set VERSION=2.2.4
+set VERSION=2.2.5
 
 echo.
 echo [1/4] Windows EXE derleniyor...

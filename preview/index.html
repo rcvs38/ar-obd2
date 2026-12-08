@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AR-OBD2 v2.2.0 — Canlı Araç->PC Köprüsü + Evrensel Raporlama (Önizleme)</title>
+<title>AR-OBD2 v2.3.0 — Canlı Araç->PC Köprüsü + Evrensel Raporlama (Önizleme)</title>
 <style>
   :root{
     --bg:#BEEBF2; --bg2:#CCF2F7;
@@ -410,7 +410,7 @@
 
 <script>
 /* =====================================================================
-   AR-OBD2 v2.2.0 — Önizleme mantığı (TR/DE, kokpit, DTC, admin + Yeni Özellikler)
+   AR-OBD2 v2.3.0 — Önizleme mantığı (TR/DE, kokpit, DTC, admin + Yeni Özellikler)
    ===================================================================== */
 const VEHICLES = [
   {brand:"Mazda",model:"CX-5 (KE Facelift)",year:"11.2015",hsn:"7118/AFE",engine:"2.2 SKYACTIV-D 175 AWD",hp:175,tank:58,fuel:"Dizel"},
@@ -1021,10 +1021,10 @@ function searchPartPrices(){
   window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, "_blank");
 }
 
-/* ---------- v2.2.0 YENİ ÖZELLİKLER ---------- */
+/* ---------- v2.3.0 YENİ ÖZELLİKLER ---------- */
 function openReportCenter() {
   alert((lang === "tr" ? 
-    "📊 EVRENSEL RAPOR MERKEZİ (v2.2.0)\n\n" +
+    "📊 EVRENSEL RAPOR MERKEZİ (v2.3.0)\n\n" +
     "• PDF: Profesyonel belge formatı\n" +
     "• HTML: Web tarayıcıda görüntülenebilir\n" +
     "• CSV: Excel/LibreOffice uyumlu tablo\n" +
@@ -1032,7 +1032,7 @@ function openReportCenter() {
     "• Doğrudan yazdırma ve paylaşım\n\n" +
     "Her teşhis bölümü için '🖨️ Çıktı' butonu eklenmiştir." :
     
-    "📊 UNIVERSALER BERICHTSCENTER (v2.2.0)\n\n" +
+    "📊 UNIVERSALER BERICHTSCENTER (v2.3.0)\n\n" +
     "• PDF: Professionelles Dokumentenformat\n" +
     "• HTML: Im Webbrowser anzeigbar\n" +
     "• CSV: Excel/LibreOffice-kompatible Tabelle\n" +
@@ -1043,7 +1043,7 @@ function openReportCenter() {
 
 function openPcBridge() {
   alert((lang === "tr" ? 
-    "🤖 CANLI PC VERİ KÖPRÜSÜ (v2.2.0)\n\n" +
+    "🤖 CANLI PC VERİ KÖPRÜSÜ (v2.3.0)\n\n" +
     "1. Araç -> Telefon -> PC otomatik veri öğrenme\n" +
     "2. Android'de Yönetici Paneli (1001) -> '🤖 Canlı PC / OpenCode Veri Köprüsü'\n" +
     "3. Telefon araç OBD2 portuna bağlanır\n" +
@@ -1052,7 +1052,7 @@ function openPcBridge() {
     "6. Araç profili otomatik veritabanına eklenir\n\n" +
     "📍 Öğrenen Sistem: Her yeni araç daha akıllı hale gelir!" :
     
-    "🤖 LIVE-PC-DATENBRÜCKE (v2.2.0)\n\n" +
+    "🤖 LIVE-PC-DATENBRÜCKE (v2.3.0)\n\n" +
     "1. Fahrzeug -> Telefon -> PC automatische Datenerfassung\n" +
     "2. Android Admin-Panel (1001) -> '🤖 Live-PC / OpenCode-Datenbrücke'\n" +
     "3. Telefon mit Fahrzeug-OBD2-Port verbinden\n" +

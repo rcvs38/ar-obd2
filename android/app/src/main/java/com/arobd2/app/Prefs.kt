@@ -32,7 +32,7 @@ object Prefs {
     var allowDpfRegen by mutableStateOf(false)
     var soundAlerts by mutableStateOf(true)
     var selectedVehicleId by mutableStateOf("mazda_cx5_22d")
-    var autoCaptureEnabled by mutableStateOf(true)
+    // var autoCaptureEnabled by mutableStateOf(true) // v2.2.5'te aktif olacak
 
     fun load(context: Context) {
         if (sp != null) return
@@ -77,7 +77,7 @@ object Prefs {
     fun setBatt(v: Boolean) { allowBatteryReg = v; sp?.edit()?.putBoolean("uds_batt", v)?.apply() }
     fun setDpf(v: Boolean) { allowDpfRegen = v; sp?.edit()?.putBoolean("uds_dpf", v)?.apply() }
     fun setSound(v: Boolean) { soundAlerts = v; sp?.edit()?.putBoolean("sound_alerts", v)?.apply() }
-    fun setAutoCapture(v: Boolean) { autoCaptureEnabled = v; sp?.edit()?.putBoolean("auto_capture_enabled", v)?.apply() }
+    // fun setAutoCapture(v: Boolean) { autoCaptureEnabled = v; sp?.edit()?.putBoolean("auto_capture_enabled", v)?.apply() } // v2.2.5
 
     val selectedVehicle: VehicleDef
         get() = Vehicles.byId(selectedVehicleId) ?: Vehicles.all.firstOrNull() ?: VehicleDef.fallback()

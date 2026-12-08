@@ -1,7 +1,7 @@
 # AR-OBD2
 
 **Mazda CX-5 (KE Facelift, 11.2015) — 2.2 SKYACTIV-D 175 PS AWD (SH-VPTS) · HSN/TSN 7118/AFE**
-**v2.1.0**: Çift platformlu (Android APK + Windows Setup EXE) ve çift dilli (🇹🇷 TR / 🇩🇪 DE) otomotiv teşhis ve canlı sürüş kokpiti uygulaması.
+**v2.3.0**: Çift platformlu (Android APK + Windows Setup EXE) ve çift dilli (🇹🇷 TR / 🇩🇪 DE) otomotiv teşhis ve canlı sürüş kokpiti uygulaması.
 
 ## Özellikler
 - 🚗 **Canlı Sürüş Kokpiti** — 11 gösterge kartı + her kartın altında "ℹ️ DETAY / AÇIKLAMA" butonu (BottomSheet/Modal)
