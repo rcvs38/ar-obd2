@@ -313,92 +313,51 @@ fun VoiceAssistantButton(
 }
 
 @Composable
+
+@androidx.compose.runtime.Composable
 fun VoiceAssistantPanel(
-    colors: Any = UltimateColors.CarbonAmber,
-    modifier: Modifier = Modifier
+    isListening: Boolean,
+    lastCommand: String,
+    lastResponse: String,
+    onToggleListen: () -> Unit,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier
 ) {
-    val context = LocalContext.current
-    val themeColors = when (colors) {
-        is CockpitTheme -> getThemeColors(colors)
-        else -> UltimateColors.CarbonAmber
-    }
-    
-    var isListening by remember { mutableStateOf(false) }
-    var lastCommand by remember { mutableStateOf("") }
-    
-    val voiceAssistant = remember {
-        VoiceAssistantManager(
-            context = context,
-            language = if (Lang.current == "de") "de" else "tr"
-        ).apply {
-            onListeningStateChanged = { listening ->
-                isListening = listening
-            }
-            onCommandRecognized = { command ->
-                lastCommand = command
-            }
-            onError = { error ->
-                Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-    
-    DisposableEffect(Unit) {
-        onDispose {
-            voiceAssistant.destroy()
-        }
-    }
-    
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Sesli asistan butonu
-        VoiceAssistantButton(
-            isListening = isListening,
-            onClick = {
-                if (isListening) {
-                    voiceAssistant.stopListening()
-                } else {
-                    voiceAssistant.startListening()
-                }
-            },
-            colors = colors
+    androidx.compose.material3.Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = androidx.compose.ui.graphics.Color(0xFF141B29)
         )
-        
-        // Durum metni
-        Text(
-            text = if (isListening) {
-                L8("🎤 Dinliyorum...", "🎤 Ich höre zu...").get()
-            } else {
-                L8("Sesli asistanı başlatmak için dokun", "Tippen Sie, um Sprachassistent zu starten").get()
-            },
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = Color(0xFF94A3B8)
-        
-        // Son komut
-        if (lastCommand.isNotEmpty()) {
-            Text(
-                text = "\"$lastCommand\"",
-                fontSize = 12.sp,
-                color = Color(0xFF94A3B8),
-                modifier = Modifier.padding(top = 4.dp)
+    ) {
+        androidx.compose.foundation.layout.Column(
+            modifier = androidx.compose.ui.Modifier.padding(16.dp)
+        ) {
+            androidx.compose.material3.Text(
+                text = if (isListening) "Dinleniyor... / Höre zu..." else "Sesli Sürüş Asistanı / Sprachassistent",
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                color = androidx.compose.ui.graphics.Color(0xFFF8FAFC)
+            )
+            if (lastCommand.isNotBlank()) {
+                androidx.compose.material3.Text(
+                    text = "\"$lastCommand\"",
+                    fontSize = 12.sp,
+                    color = androidx.compose.ui.graphics.Color(0xFF94A3B8),
+                    modifier = androidx.compose.ui.Modifier.padding(top = 4.dp)
+                )
+            }
+            if (lastResponse.isNotBlank()) {
+                androidx.compose.material3.Text(
+                    text = lastResponse,
+                    fontSize = 13.sp,
+                    color = androidx.compose.ui.graphics.Color(0xFF00E5FF),
+                    modifier = androidx.compose.ui.Modifier.padding(top = 6.dp)
+                )
+            }
+            androidx.compose.material3.Text(
+                text = "Örnek: \"Motor sıcaklığı kaç?\" / \"Arıza kodu var mı?\" — Beispiel: \"Motortemperatur?\"",
+                fontSize = 11.sp,
+                color = androidx.compose.ui.graphics.Color(0xFF94A3B8),
+                modifier = androidx.compose.ui.Modifier.padding(top = 8.dp)
             )
         }
-        
-        // Örnek komutlar
-        Text(
-            text = L8(
-                "Örnek: \"Motor sıcaklığı kaç?\" / \"Arıza kodu var mı?\"",
-                "Beispiel: \"Motortemperatur?\" / \"Gibt es Fehlercodes?\""
-            ).get()),
-            fontSize = 11.sp,
-            color = Color(0xFF94A3B8),
-            modifier = Modifier.padding(top = 8.dp)
-        )
     }
 }
