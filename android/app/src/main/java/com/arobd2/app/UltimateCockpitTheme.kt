@@ -154,7 +154,7 @@ fun ThemeSelector(
                 .clip(RoundedCornerShape(12.dp))
                 .clickable { expanded = !expanded },
             color = Color(0xFF141B29),
-            border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A3548))
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
