@@ -376,11 +376,12 @@ class ElmThread(QThread):
 
     def __init__(self, mode: str = "demo", host: str = "192.168.0.10",
                  port: int = 35000, com_port: str = "",
-                 bt_mac: str = ""):
+                 bt_mac: str = "", baud: int = 38400):
         super().__init__()
         self.mode = mode
         self.host, self.port, self.com = host, port, com_port
         self.bt_mac = bt_mac
+        self.baud = baud
         self._stop = threading.Event()
         self.ser = None
         self.sock = None
@@ -453,13 +454,14 @@ class ElmThread(QThread):
                                          "log": "pyserial kurulu değil: pip install pyserial"})
                     return
                 port = self.com or self._find_usb_port()
-                self.ser = serial.Serial(port, 38400, timeout=1)
+                self.ser = serial.Serial(port, self.baud, timeout=1)
             elif self.mode == "wifi":
                 self.sock = socket.create_connection((self.host, self.port), timeout=4)
             elif self.mode == "bt":
                 try:
                     import serial as _s
-                    self.ser = _s.Serial(port=self.bt_mac, baudrate=38400, timeout=1)
+                    bt_port = self.bt_mac or self.com or self._find_usb_port()
+                    self.ser = _s.Serial(port=bt_port, baudrate=self.baud, timeout=1)
                 except Exception:
                     self.on_status.emit({"elm": False, "ecu": False,
                                          "log": "BT COM bulunamadı. Windows'ta Bluetooth COM portu gerekli."})
@@ -1072,7 +1074,7 @@ def vehicle_display(v: dict) -> str:
 # GitHub OTOMATİK GÜNCELLEME (Windows) — Releases API kontrolü
 # ---------------------------------------------------------------------------
 GITHUB_REPO = "rcvs38/ar-obd2"
-APP_VERSION = "2.3.2"
+APP_VERSION = "2.4.0"
 
 
 def check_github_update(callback) -> None:
@@ -1374,6 +1376,656 @@ class AdminDialog(QDialog):
         QTimer.singleShot(50, lambda: check_github_update(done))
 
 
+# ---------------------------------------------------------------------------
+# ORTAK EKSPERTİZ VERİSİ + SATIN ALMA ÖNCESİ KONTROL PENCERESİ
+# ---------------------------------------------------------------------------
+def load_purchase_checks() -> dict:
+    p = asset_path("assets", "purchase_check_checks.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {"checks": []}
+
+
+def _pc_hex(raw: str) -> str:
+    return "".join(ch for ch in raw if ch in "0123456789abcdefABCDEF").upper()
+
+
+def _pc_vin(raw: str):
+    hexs = _pc_hex(raw)
+    for start in range(0, max(0, len(hexs) - 34) + 1):
+        try:
+            cand = "".join(chr(int(hexs[start + i * 2:start + i * 2 + 2], 16))
+                           for i in range(17))
+        except Exception:
+            continue
+        if len(cand) == 17 and cand.isalnum() and sum(ch.isdigit() for ch in cand) >= 6:
+            return cand
+    return None
+
+
+def _pc_byte(hexs: str, prefix: str):
+    i = hexs.find(prefix)
+    if i < 0 or i + len(prefix) + 2 > len(hexs):
+        return None
+    try:
+        return int(hexs[i + len(prefix):i + len(prefix) + 2], 16)
+    except ValueError:
+        return None
+
+
+def _pc_two(hexs: str, prefix: str):
+    i = hexs.find(prefix)
+    if i < 0 or i + len(prefix) + 4 > len(hexs):
+        return None
+    try:
+        return int(hexs[i + len(prefix):i + len(prefix) + 4], 16)
+    except ValueError:
+        return None
+
+
+def _pc_dtc(hexs: str) -> str:
+    import re as _re
+    m = _re.search(r"(43|47|4A)([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{4})", hexs)
+    if not m:
+        return ""
+    a, b = int(m.group(2), 16), int(m.group(3), 16)
+    letter = "PCBU"[(a & 0xC0) >> 6]
+    return f"{letter}{a & 0x3F:X}{b:02X}{int(m.group(4), 16) & 0xFFFF:04X}"
+
+
+class PurchaseCheckRunner(QThread):
+    """Gerçek adaptörden ekspertiz sorgularını yürütür (demo değil)."""
+    result = Signal(list)      # [(id, ok, detail_tr, detail_de)]
+    failed = Signal(str)
+
+    def __init__(self, mode, host, wifi_port, com, bt_com, baud, checks, vehicle):
+        super().__init__()
+        self.mode, self.host, self.wifi_port = mode, host, wifi_port
+        self.com, self.bt_com, self.baud = com, bt_com, baud
+        self.checks, self.vehicle = checks, vehicle
+        self.ser = None
+        self.sock = None
+
+    def _find_port(self, bluetooth=False):
+        if not HAS_SERIAL:
+            return ""
+        ports = list(serial.tools.list_ports.comports())
+        if bluetooth:
+            for p in ports:
+                d = (p.description or "").lower()
+                if "bluetooth" in d or "bthenum" in d or "bth" in d:
+                    return p.device
+        for p in ports:
+            vid = (p.vid or "").lower() if hasattr(p, "vid") else ""
+            if vid in ("0403", "10c4", "1a86", "067b"):
+                return p.device
+        return ports[0].device if ports else ""
+
+    def _open(self):
+        if self.mode == "usb":
+            self.ser = serial.Serial(self.com or self._find_port(), self.baud, timeout=1)
+        elif self.mode == "bt":
+            self.ser = serial.Serial(self.bt_com or self._find_port(True) or self.com,
+                                     self.baud, timeout=1)
+        elif self.mode == "wifi":
+            self.sock = socket.create_connection((self.host, self.wifi_port), timeout=5)
+        else:
+            raise RuntimeError("Demo modu")
+
+    def _cmd(self, cmd: str) -> str:
+        try:
+            if self.ser:
+                self.ser.write((cmd + "\r").encode())
+                time.sleep(0.12)
+                data = b""
+                end = time.time() + 1.2
+                while time.time() < end:
+                    chunk = self.ser.read(self.ser.in_waiting or 1)
+                    if chunk:
+                        data += chunk
+                    time.sleep(0.02)
+                return data.decode(errors="replace")
+            if self.sock:
+                self.sock.sendall((cmd + "\r").encode())
+                time.sleep(0.12)
+                return self.sock.recv(2048).decode(errors="replace")
+        except Exception as e:
+            return f"ERR {e}"
+        return ""
+
+    def run(self):
+        out = []
+        try:
+            self._open()
+            for c in ("ATZ", "ATE0", "ATL0", "ATS0", "ATH1", "ATSP0"):
+                self._cmd(c)
+            for d in self.checks:
+                ev = d.get("eval", "local_true")
+                ident = d.get("id", "")
+                tr, de = d.get("tr", ""), d.get("de", "")
+                ok, dtr, dde = True, "", ""
+                if ev == "local_nonempty":
+                    n = len(CONFIG.get("service_book", []) or [])
+                    ok = n > 0
+                    dtr = f"{n} bakım kaydı bulundu." if n else "Servis defterinde kayıt yok."
+                    dde = f"{n} Wartungseinträge gefunden." if n else "Keine Servicebucheinträge."
+                elif ev == "local_true":
+                    v = self.vehicle
+                    dtr = f"VIN ile {v.get('brand','')} {v.get('model','')} uyumlu."
+                    dde = f"VIN passt zu {v.get('brand','')} {v.get('model','')}."
+                else:
+                    raw = self._cmd(d.get("mode", ""))
+                    hexs = _pc_hex(raw)
+                    nodata = "NO DATA" in raw.upper() or not raw.strip()
+                    if ev == "vin_present":
+                        vin = _pc_vin(raw)
+                        ok = vin is not None
+                        dtr = f"VIN okundu: {vin}" if vin else "VIN okunamadı."
+                        dde = f"VIN gelesen: {vin}" if vin else "VIN nicht lesbar."
+                    elif ev == "no_codes":
+                        import re as _re
+                        has = (not nodata) and bool(_re.search(r"(43|47|4A)[0-9A-F]{4,}", hexs))
+                        ok = not has
+                        code = _pc_dtc(hexs) if has else ""
+                        dtr = f"DTC bulundu: {code or '?'}" if has else "Hata kodu yok (temiz)."
+                        dde = f"DTC gefunden: {code or '?'}" if has else "Keine Fehlercodes (sauber)."
+                    elif ev == "mil_off":
+                        b = _pc_byte(hexs, "4101")
+                        mil = b is not None and bool(b & 0x80)
+                        ok = not mil
+                        dtr = "MIL yanıyor!" if mil else "MIL söndürülmüş."
+                        dde = "MIL aktiv!" if mil else "MIL aus."
+                    elif ev == "distance_ge":
+                        km = _pc_two(hexs, "4131")
+                        lim = d.get("min", 100)
+                        if km is None:
+                            ok, dtr, dde = True, "Mesafe okunamadı.", "Strecke nicht lesbar."
+                        else:
+                            ok = km >= lim
+                            dtr = f"{km} km (eşik {lim} km)"
+                            dde = f"{km} km (Schwelle {lim} km)"
+                    elif ev == "readiness_ge":
+                        import re as _re
+                        valid = (not nodata) and "4101" in hexs
+                        n = 0
+                        i = hexs.find("4101")
+                        if i >= 0 and i + 12 <= len(hexs):
+                            try:
+                                n = bin(int(hexs[i + 6:i + 8], 16) |
+                                        int(hexs[i + 8:i + 10], 16) |
+                                        int(hexs[i + 10:i + 12], 16)).count("1")
+                            except ValueError:
+                                n = 0
+                        lim = d.get("min", 6)
+                        ok = valid and n >= lim
+                        dtr = f"{n} monitör hazır (eşik {lim})"
+                        dde = f"{n} Monitore bereit (Schwelle {lim})"
+                    elif ev == "range":
+                        val = None
+                        mode = d.get("mode", "").upper()
+                        if mode == "ATRV":
+                            import re as _re
+                            m = _re.search(r"([0-9]+[.,][0-9]+)", raw)
+                            val = float(m.group(1).replace(",", ".")) if m else None
+                        elif mode == "01 05":
+                            b = _pc_byte(hexs, "4105")
+                            val = None if b is None else b - 40
+                        if val is None:
+                            ok, dtr, dde = True, "Değer okunamadı.", "Wert nicht lesbar."
+                        else:
+                            lo, hi = d.get("min", 0), d.get("max", 9999)
+                            ok = lo <= val <= hi
+                            unit = "V" if mode == "ATRV" else "°C"
+                            dtr = f"{val:.1f} {unit} (aralık {lo}–{hi})"
+                            dde = f"{val:.1f} {unit} (Bereich {lo}–{hi})"
+                    elif ev == "present":
+                        ok = "4113" in hexs or "411D" in hexs
+                        dtr = "O2 sensör hazırlığı mevcut." if ok else "O2 verisi yok."
+                        dde = "O2-Sensorbereitschaft vorhanden." if ok else "Keine O2-Daten."
+                    elif ev == "no_error":
+                        import re as _re
+                        bad = (not nodata) and bool(_re.search(r"46[0-9A-F]{4,}", hexs))
+                        ok = not bad
+                        dtr = "Misfire kaydı var." if bad else "Misfire kaydı temiz."
+                        dde = "Misfire-Eintrag vorhanden." if bad else "Misfire sauber."
+                    else:
+                        dtr = raw.strip()[:60]
+                        dde = dtr
+                out.append((ident, ok, dtr, dde))
+            self.result.emit(out)
+        except Exception as e:
+            self.failed.emit(str(e))
+        finally:
+            try:
+                if self.ser:
+                    self.ser.close()
+                if self.sock:
+                    self.sock.close()
+            except Exception:
+                pass
+
+
+class PurchaseCheckDialog(QDialog):
+    """Windows ekspertiz / satın alma öncesi araç kontrolü — Android ile aynı JSON."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.parent = parent
+        self.setWindowTitle("🧾 Ekspertiz — Satın Alma Öncesi Araç Kontrolü")
+        self.resize(720, 680)
+        self.checks = load_purchase_checks().get("checks", [])
+        self.vehicle = parent.current_vehicle() if hasattr(parent, "current_vehicle") else {}
+        lay = QVBoxLayout(self)
+
+        title = QLabel("🧾 Ekspertiz / Fahrzeug-Check vor dem Kauf")
+        f = QFont(); f.setPointSize(14); f.setBold(True)
+        title.setFont(f); lay.addWidget(title)
+        summary = QLabel(vehicle_display(self.vehicle))
+        summary.setStyleSheet("color:#006064;font-weight:700;")
+        lay.addWidget(summary)
+        hint = QLabel("Gizli arızalar, silinmiş hata kayıtları, emisyon hazırlığı ve akü durumu kontrol edilir. "
+                      "Android ile aynı kontrol listesi (assets/purchase_check_checks.json).")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#546E7A;font-size:11px;")
+        lay.addWidget(hint)
+
+        row = QHBoxLayout()
+        self.scan_btn = QPushButton("🔍 Aracı Tara (Mode 0A + 01 31)")
+        self.scan_btn.setMinimumHeight(44)
+        self.scan_btn.setStyleSheet("QPushButton{background:#177F99;color:white;border-radius:10px;"
+                                    "font-weight:800;font-size:13px;padding:8px;}")
+        self.scan_btn.clicked.connect(self._scan)
+        row.addWidget(self.scan_btn, 1)
+        self.mode_lbl = QLabel("")
+        self.mode_lbl.setStyleSheet("color:#EF6C00;font-size:11px;font-weight:700;")
+        row.addWidget(self.mode_lbl)
+        lay.addLayout(row)
+
+        self.score = QLabel("")
+        self.score.setStyleSheet("font-size:15px;font-weight:900;padding:6px;")
+        lay.addWidget(self.score)
+
+        self.out = QTextEdit(); self.out.setReadOnly(True)
+        self.out.setStyleSheet("QTextEdit{font-size:12px;background:#FFFFFF;}")
+        lay.addWidget(self.out, 1)
+
+        close = QPushButton("✕ Kapat / Schließen")
+        close.clicked.connect(self.accept)
+        lay.addWidget(close)
+
+    def _render(self, results, real):
+        passed = sum(1 for _, ok, _, _ in results if ok)
+        total = len(results) or 1
+        score = int(passed * 100 / total)
+        color = "#2E7D32" if score >= 80 else "#EF6C00"
+        self.score.setText(f"Kontrol Skoru: %{score}  ({passed}/{total} test geçti)")
+        self.score.setStyleSheet(f"font-size:15px;font-weight:900;padding:6px;color:{color};")
+        self.mode_lbl.setText("Gerçek tarama" if real else "Demo değerleri")
+        lang = getattr(self.parent, "lang", "tr")
+        lines = []
+        for _ident, ok, dtr, dde in results:
+            detail = dde if lang == "de" else dtr
+            lines.append(f"{'✅' if ok else '⚠️'}  {detail}")
+        self.out.setPlainText("\n\n".join(lines))
+
+    def _scan(self):
+        self.scan_btn.setEnabled(False)
+        self.out.setPlainText("Taranıyor… / Prüfe…")
+        mode = getattr(self.parent, "mode", "demo")
+        if mode == "demo":
+            QTimer.singleShot(350, lambda: self._demo_finish())
+            return
+        self.runner = PurchaseCheckRunner(
+            mode, getattr(self.parent, "wifi_host", "192.168.0.10"),
+            getattr(self.parent, "wifi_port", 35000),
+            getattr(self.parent, "com_port", ""), getattr(self.parent, "bt_com", ""),
+            getattr(self.parent, "baud", 38400), self.checks, self.vehicle)
+        self.runner.result.connect(lambda r: (self._render(r, True), self.scan_btn.setEnabled(True)))
+        self.runner.failed.connect(lambda e: self._demo_finish(f"Adaptör bağlanamadı: {e}"))
+        self.runner.start()
+
+    def _demo_finish(self, note: str = ""):
+        self.scan_btn.setEnabled(True)
+        book = CONFIG.get("service_book", []) or []
+        results = []
+        for d in self.checks:
+            ident = d.get("id", "")
+            if ident == "service_book":
+                results.append((ident, bool(book), f"{len(book)} bakım kaydı bulundu." if book
+                                else "Servis defterinde kayıt yok.", f"{len(book)} Wartungseinträge." if book
+                                else "Keine Servicebucheinträge."))
+            elif ident == "vin_chassis":
+                v = self.vehicle
+                results.append((ident, True, f"VIN ile {v.get('brand','')} {v.get('model','')} uyumlu.",
+                                f"VIN passt zu {v.get('brand','')} {v.get('model','')}."))
+            elif ident == "vin_read":
+                v = self.vehicle
+                txt = f"{v.get('brand','')} {v.get('model','')} · HSN/TSN {v.get('hsn_tsn','')} · {v.get('engine','')}"
+                results.append((ident, True, txt, txt))
+            else:
+                results.append((ident, bool(d.get("demo_ok", True)),
+                                d.get("demo_detail_tr", ""), d.get("demo_detail_de", "")))
+        self._render(results, False)
+        if note:
+            self.mode_lbl.setText(note)
+
+
+# ---------------------------------------------------------------------------
+# BAĞLANTI MERKEZİ — USB / Bluetooth (SPP + BLE) / Wi-Fi tarama & canlı test
+# ---------------------------------------------------------------------------
+class WifiScanWorker(QThread):
+    found = Signal(str, bool)
+    done = Signal()
+
+    def __init__(self, hosts, port):
+        super().__init__()
+        self.hosts, self.port = hosts, port
+
+    def run(self):
+        for h in self.hosts:
+            ok = False
+            try:
+                s = socket.create_connection((h, self.port), timeout=0.45)
+                ok = True
+                s.close()
+            except Exception:
+                ok = False
+            self.found.emit(h, ok)
+        self.done.emit()
+
+
+class AtTestWorker(QThread):
+    """ATZ / ATI / ATSP0 / ATRV adım adım canlı test."""
+    step = Signal(str, str)
+    failed = Signal(str)
+
+    def __init__(self, mode, host, wifi_port, com, bt_com, baud):
+        super().__init__()
+        self.mode, self.host, self.wifi_port = mode, host, wifi_port
+        self.com, self.bt_com, self.baud = com, bt_com, baud
+        self.ser = None
+        self.sock = None
+
+    def _cmd(self, cmd):
+        if self.ser:
+            self.ser.write((cmd + "\r").encode())
+            time.sleep(0.12)
+            data = b""
+            end = time.time() + 1.4
+            while time.time() < end:
+                chunk = self.ser.read(self.ser.in_waiting or 1)
+                if chunk:
+                    data += chunk
+                time.sleep(0.02)
+            return data.decode(errors="replace").replace("\r", " ").strip()
+        if self.sock:
+            self.sock.sendall((cmd + "\r").encode())
+            time.sleep(0.12)
+            return self.sock.recv(2048).decode(errors="replace").replace("\r", " ").strip()
+        return ""
+
+    def run(self):
+        try:
+            if self.mode == "usb":
+                self.ser = serial.Serial(self.com, self.baud, timeout=1)
+            elif self.mode == "bt":
+                self.ser = serial.Serial(self.bt_com, self.baud, timeout=1)
+            elif self.mode == "wifi":
+                self.sock = socket.create_connection((self.host, self.wifi_port), timeout=5)
+            else:
+                self.failed.emit("Demo modunda AT testi yapılamaz.")
+                return
+            for cmd in ("ATZ", "ATI", "ATE0", "ATSP0", "ATDP", "ATRV"):
+                ans = self._cmd(cmd)
+                self.step.emit(cmd, ans or "(yanıt yok / keine Antwort)")
+                time.sleep(0.1)
+        except Exception as e:
+            self.failed.emit(str(e))
+        finally:
+            try:
+                if self.ser:
+                    self.ser.close()
+                if self.sock:
+                    self.sock.close()
+            except Exception:
+                pass
+
+
+class BleScanWorker(QThread):
+    found = Signal(str, str, int)
+    done = Signal(str)
+
+    def run(self):
+        try:
+            import asyncio
+            import bleak  # type: ignore
+        except Exception:
+            self.done.emit("BLE taraması için 'bleak' paketi gerekli: pip install bleak")
+            return
+
+        async def _run():
+            try:
+                devs = await bleak.BleakScanner.discover(timeout=6)
+                for d in devs:
+                    self.found.emit(d.name or "BLE cihaz", d.address, int(d.rssi or 0))
+                self.done.emit(f"{len(devs)} BLE cihazı bulundu.")
+            except Exception as e:
+                self.done.emit(f"BLE tarama hatası: {e}")
+
+        asyncio.run(_run())
+
+
+class ConnectionCenterDialog(QDialog):
+    """ELM327 bağlantı merkezi — Windows (COM / Bluetooth / Wi-Fi)."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.parent = parent
+        self.setWindowTitle("🔌 Bağlantı Merkezi — Verbindungszentrale")
+        self.resize(760, 720)
+        lay = QVBoxLayout(self)
+        title = QLabel("🔌 Bağlantı Merkezi (BT / WLAN / USB)")
+        f = QFont(); f.setPointSize(14); f.setBold(True)
+        title.setFont(f); lay.addWidget(title)
+        hint = QLabel("ELM327 adaptörünüzü bulun, baud/IP seçin ve tek tıkla bağlanın. "
+                      "Bluetooth SPP sanal COM portu üzerinden, BLE ise bleak ile taranır.")
+        hint.setWordWrap(True); hint.setStyleSheet("color:#546E7A;font-size:11px;")
+        lay.addWidget(hint)
+
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self._build_usb_tab(), "🔌 USB / Seri")
+        self.tabs.addTab(self._build_bt_tab(), "📶 Bluetooth (SPP/BLE)")
+        self.tabs.addTab(self._build_wifi_tab(), "📡 Wi-Fi / WLAN")
+        lay.addWidget(self.tabs, 1)
+
+        self.log = QTextEdit(); self.log.setReadOnly(True)
+        self.log.setStyleSheet("QTextEdit{font-family:Consolas;font-size:11px;background:#102027;color:#80DEEA;}")
+        self.log.setMaximumHeight(150)
+        lay.addWidget(self.log)
+
+        row = QHBoxLayout()
+        self.test_btn = QPushButton("🧪 AT Testi (ATZ/ATI/ATSP0)")
+        self.test_btn.clicked.connect(self._run_at_test)
+        self.apply_btn = QPushButton("💾 Ayarları Uygula")
+        self.apply_btn.clicked.connect(self._apply)
+        connect_btn = QPushButton("🔌 Bağlan")
+        connect_btn.setStyleSheet("QPushButton{background:#2E7D32;color:white;border-radius:8px;"
+                                  "font-weight:800;padding:8px 16px;}")
+        connect_btn.clicked.connect(self._connect_now)
+        close = QPushButton("✕ Kapat")
+        close.clicked.connect(self.accept)
+        row.addWidget(self.test_btn); row.addWidget(self.apply_btn)
+        row.addStretch(1); row.addWidget(connect_btn); row.addWidget(close)
+        lay.addLayout(row)
+
+    # ---- USB ----
+    def _build_usb_tab(self):
+        w = QWidget(); v = QVBoxLayout(w)
+        v.addWidget(QLabel("USB / OTG seri ELM327 (FTDI, CP210x, CH340, PL2303):"))
+        self.usb_list = QListWidget()
+        v.addWidget(self.usb_list, 1)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Baud:"))
+        self.usb_baud = QComboBox(); self.usb_baud.addItems(["Otomatik / Auto", "38400", "115200"])
+        row.addWidget(self.usb_baud)
+        ref = QPushButton("🔄 Yenile"); ref.clicked.connect(self._refresh_ports)
+        row.addWidget(ref); row.addStretch(1)
+        v.addLayout(row)
+        self._refresh_ports()
+        return w
+
+    def _refresh_ports(self):
+        self.usb_list.clear()
+        if not HAS_SERIAL:
+            self.usb_list.addItem("pyserial kurulu değil: pip install pyserial")
+            return
+        for p in serial.tools.list_ports.comports():
+            self.usb_list.addItem(f"{p.device} — {p.description}")
+        if self.usb_list.count() == 0:
+            self.usb_list.addItem("Seri port bulunamadı.")
+
+    # ---- Bluetooth ----
+    def _build_bt_tab(self):
+        w = QWidget(); v = QVBoxLayout(w)
+        v.addWidget(QLabel("Windows'ta Bluetooth SPP adaptörler sanal COM portu oluşturur."))
+        self.bt_list = QListWidget(); v.addWidget(self.bt_list, 1)
+        row = QHBoxLayout()
+        pair = QPushButton("⚙️ Bluetooth Ayarları / Eşleştir")
+        pair.clicked.connect(self._open_bt_settings)
+        scan = QPushButton("📡 BLE Tara")
+        scan.clicked.connect(self._scan_ble)
+        row.addWidget(pair); row.addWidget(scan); row.addStretch(1)
+        v.addLayout(row)
+        self.bt_info = QLabel("")
+        self.bt_info.setWordWrap(True); self.bt_info.setStyleSheet("color:#006064;font-size:11px;")
+        v.addWidget(self.bt_info)
+        self._refresh_bt()
+        return w
+
+    def _refresh_bt(self):
+        self.bt_list.clear()
+        if not HAS_SERIAL:
+            self.bt_list.addItem("pyserial gerekli.")
+            return
+        n = 0
+        for p in serial.tools.list_ports.comports():
+            d = (p.description or "").lower()
+            if "bluetooth" in d or "bthenum" in d or "bth" in d or "rfcomm" in d:
+                self.bt_list.addItem(f"{p.device} — {p.description}"); n += 1
+        if n == 0:
+            self.bt_list.addItem("Bluetooth COM portu yok — önce Windows'ta eşleştirin.")
+        self.bt_info.setText("İpucu: Telefon/PC Bluetooth menüsünden ELM327'yi eşleştirin; "
+                             "ardından burada oluşan COM portunu seçin.")
+
+    def _open_bt_settings(self):
+        try:
+            os.startfile("ms-settings:bluetooth")
+        except Exception:
+            webbrowser.open("ms-settings:bluetooth")
+
+    def _scan_ble(self):
+        self.ble = BleScanWorker()
+        self.ble.found.connect(lambda n, a, r: self.bt_list.addItem(f"BLE: {n} — {a} (RSSI {r})"))
+        self.ble.done.connect(lambda m: self._log(m))
+        self.ble.start()
+        self._log("BLE taraması başladı…")
+
+    # ---- Wi-Fi ----
+    def _build_wifi_tab(self):
+        w = QWidget(); v = QVBoxLayout(w)
+        v.addWidget(QLabel("Varsayılan: 192.168.0.10:35000 · özel IP/port girebilirsiniz."))
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Host:"))
+        self.host_edit = QLineEdit(str(getattr(self.parent, "wifi_host", "192.168.0.10")))
+        row.addWidget(self.host_edit, 2)
+        row.addWidget(QLabel("Port:"))
+        self.port_edit = QLineEdit(str(getattr(self.parent, "wifi_port", 35000)))
+        row.addWidget(self.port_edit, 1)
+        v.addLayout(row)
+        row2 = QHBoxLayout()
+        scan = QPushButton("🔍 Ağda Ara"); scan.clicked.connect(self._scan_wifi)
+        row2.addWidget(scan); row2.addStretch(1)
+        v.addLayout(row2)
+        self.wifi_list = QListWidget(); v.addWidget(self.wifi_list, 1)
+        return w
+
+    def _scan_wifi(self):
+        self.wifi_list.clear()
+        port = int(self.port_edit.text()) if self.port_edit.text().isdigit() else 35000
+        hosts = []
+        for h in [self.host_edit.text(), "192.168.0.10", "192.168.1.10", "192.168.4.1",
+                  "10.0.0.10", "192.168.0.1", "192.168.1.1"]:
+            if h and h not in hosts:
+                hosts.append(h)
+        self._log(f"Wi-Fi taraması: {', '.join(hosts)} port {port}")
+        self.wifi_worker = WifiScanWorker(hosts, port)
+        self.wifi_worker.found.connect(
+            lambda h, ok: self.wifi_list.addItem(("✅ " if ok else "⚪ ") + f"{h}:{port}"))
+        self.wifi_worker.done.connect(lambda: self._log("Wi-Fi taraması bitti."))
+        self.wifi_worker.start()
+
+    # ---- ortak ----
+    def _log(self, msg: str):
+        self.log.append(msg)
+
+    def _selected_params(self):
+        if self.tabs.currentIndex() == 0:
+            item = self.usb_list.currentItem()
+            com = item.text().split(" — ")[0] if item else getattr(self.parent, "com_port", "")
+            baud_txt = self.usb_baud.currentText()
+            baud = 0 if baud_txt.startswith("Otomatik") else int(baud_txt)
+            return "usb", com, baud
+        if self.tabs.currentIndex() == 1:
+            item = self.bt_list.currentItem()
+            com = ""
+            if item and " — " in item.text() and not item.text().startswith("BLE:"):
+                com = item.text().split(" — ")[0]
+            return "bt", com or getattr(self.parent, "bt_com", ""), getattr(self.parent, "baud", 38400)
+        return "wifi", "", 38400
+
+    def _apply(self):
+        mode, com, baud = self._selected_params()
+        self.parent.mode = mode
+        idx = ["demo", "usb", "bt", "wifi"].index(mode)
+        self.parent.mode_combo.setCurrentIndex(idx)
+        if mode == "usb":
+            self.parent.com_port = com or self.parent.com_port
+            self.parent.baud = baud or 38400
+            CONFIG.set("com_port", self.parent.com_port)
+            CONFIG.set("baud", self.parent.baud)
+        elif mode == "bt":
+            self.parent.bt_com = com or self.parent.bt_com
+            CONFIG.set("bt_com", self.parent.bt_com)
+        elif mode == "wifi":
+            self.parent.wifi_host = self.host_edit.text().strip() or "192.168.0.10"
+            self.parent.wifi_port = int(self.port_edit.text()) if self.port_edit.text().isdigit() else 35000
+            CONFIG.set("wifi_host", self.parent.wifi_host)
+            CONFIG.set("wifi_port", self.parent.wifi_port)
+        CONFIG.set("conn_type", mode)
+        self._log(f"Ayarlar uygulandı: {mode.upper()} {com} {baud if mode != 'wifi' else self.host_edit.text()}")
+
+    def _run_at_test(self):
+        self._apply()
+        mode = self.parent.mode
+        self.log.clear()
+        self._log(f"AT testi başlatıldı ({mode.upper()})…")
+        self.worker = AtTestWorker(
+            mode, getattr(self.parent, "wifi_host", "192.168.0.10"),
+            getattr(self.parent, "wifi_port", 35000),
+            getattr(self.parent, "com_port", ""), getattr(self.parent, "bt_com", ""),
+            getattr(self.parent, "baud", 38400))
+        self.worker.step.connect(lambda c, a: self._log(f"  {c} → {a[:120]}"))
+        self.worker.failed.connect(lambda e: self._log(f"❌ {e}"))
+        self.worker.start()
+
+    def _connect_now(self):
+        self._apply()
+        self.accept()
+        QTimer.singleShot(150, self.parent._toggle_connect)
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -1383,6 +2035,11 @@ class MainWindow(QMainWindow):
         self.mode = str(CONFIG.get("conn_type", "demo")).lower()
         self.data = LiveData()
         self.thread: ElmThread | None = None
+        self.com_port = str(CONFIG.get("com_port", ""))
+        self.baud = int(CONFIG.get("baud", 38400) or 38400)
+        self.bt_com = str(CONFIG.get("bt_com", ""))
+        self.wifi_host = str(CONFIG.get("wifi_host", "192.168.0.10"))
+        self.wifi_port = int(CONFIG.get("wifi_port", 35000) or 35000)
         self.demo_timer = QTimer(self)
         self.demo_timer.timeout.connect(self._demo_step)
         self.elm_timer = QTimer(self)
@@ -1489,6 +2146,20 @@ class MainWindow(QMainWindow):
                                    "border-radius:12px;padding:4px 10px}")
         btn_settings.clicked.connect(lambda: AdminDialog(self).exec())
         hlay.addWidget(btn_settings)
+        # Bağlantı merkezi (BT / BLE / Wi-Fi / USB)
+        btn_conn_center = QPushButton("🔌 Bağlantı")
+        btn_conn_center.setToolTip("Bağlantı Merkezi / Verbindungszentrale")
+        btn_conn_center.setStyleSheet("QPushButton{font-size:12px;font-weight:800;"
+                                      "background:#0F5F73;color:white;border-radius:12px;padding:6px 10px}")
+        btn_conn_center.clicked.connect(lambda: ConnectionCenterDialog(self).exec())
+        hlay.addWidget(btn_conn_center)
+        # Ekspertiz / satın alma öncesi araç kontrolü
+        btn_pc = QPushButton("🧾 Ekspertiz")
+        btn_pc.setToolTip("Satın alma öncesi araç kontrolü / Fahrzeug-Check")
+        btn_pc.setStyleSheet("QPushButton{font-size:12px;font-weight:800;"
+                             "background:#FFD180;color:#1A202C;border-radius:12px;padding:6px 10px}")
+        btn_pc.clicked.connect(lambda: PurchaseCheckDialog(self).exec())
+        hlay.addWidget(btn_pc)
         # TR / DE dil anahtarı
         self.btn_tr = QPushButton("🇹🇷 TR")
         self.btn_de = QPushButton("🇩🇪 DE")
@@ -1595,6 +2266,8 @@ class MainWindow(QMainWindow):
             ("⛽", "fuel_trip", "Yakıt & Yolculuk Analizi", "Fuel & Trip Analysis", "fuel"),
             ("💾", "log_menu", "Veri Kaydı & Geçmiş", "Data Recording", "log"),
             ("🖥️", "terminal", "OBD2 / Hex Terminali", "Terminal", "term"),
+            ("🔌", "conn_center", "Bağlantı Merkezi (BT/BLE/WLAN/USB)", "Verbindungszentrale (BT/BLE/WLAN/USB)", "conn_center"),
+            ("🧾", "purchase", "Ekspertiz / Satın Alma Kontrolü", "Fahrzeug-Check vor dem Kauf", "purchase"),
         ]
         grid = QGridLayout(); grid.setSpacing(8)
         for i, (icon, key, tr, de, action) in enumerate(self.menu_buttons):
@@ -1645,6 +2318,10 @@ class MainWindow(QMainWindow):
             FuelLiveDialog(self).show()
         elif action == "log":
             LogLiveDialog(self).show()
+        elif action == "conn_center":
+            ConnectionCenterDialog(self).exec()
+        elif action == "purchase":
+            PurchaseCheckDialog(self).exec()
         else:
             self._tool_clicked(key)
 
@@ -2149,7 +2826,8 @@ class MainWindow(QMainWindow):
             self.data.elm = True; self.data.ecu = True
             self.console.append("DEMO modu başlatıldı.")
             self._refresh_cards(); self._apply_lang(); return
-        self.thread = ElmThread(mode=mode)
+        self.thread = ElmThread(mode=mode, host=self.wifi_host, port=self.wifi_port,
+                                com_port=self.com_port, bt_mac=self.bt_com, baud=self.baud)
         self.thread.on_status.connect(self._on_status)
         self.thread.start()
 

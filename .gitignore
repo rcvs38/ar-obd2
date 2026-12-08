@@ -17,6 +17,7 @@ secrets/
 build/
 dist/
 release/
+windows/Output/
 *.pyc
 __pycache__/
 *.spec

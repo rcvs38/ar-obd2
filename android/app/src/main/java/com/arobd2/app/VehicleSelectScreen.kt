@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,17 +24,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * VehicleSelectScreen.kt — 22 marka + Evrensel OBD2 araç seçimi.
+ * VehicleSelectScreen.kt — 54 marka / 880 model nesli / 3400+ motor kaydı.
+ * Seçim: Marka -> Model/Nesil (kasa) -> Yıl aralığı -> Motor/Yakıt.
  * Seçim tüm ekranlara anında uygulanır (Prefs.selectedVehicleId reaktif).
  */
 @Composable
 fun VehicleSelectScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var selectedBrand by remember { mutableStateOf(Prefs.selectedVehicle.brand) }
+    var selectedGeneration by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
     var vin by remember { mutableStateOf("") }
     var vinMsg by remember { mutableStateOf("") }
     var reading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(selectedBrand) { selectedGeneration = "" }
 
     /** Gerçek bağlı adaptörden VIN okur: Mode 09 PID 02, olmazsa 22 F1 90. */
     suspend fun readVin(): String? = withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -73,6 +79,15 @@ fun VehicleSelectScreen(onBack: () -> Unit) {
         }
     }
 
+    val brandVehicles = Vehicles.byBrand(selectedBrand)
+    val generations = brandVehicles.map { it.generationLabel }.distinct()
+    val q = query.trim().lowercase()
+    val filtered = brandVehicles.filter { v ->
+        (selectedGeneration.isBlank() || v.generationLabel == selectedGeneration) &&
+            (q.isBlank() || listOf(v.brand, v.model, v.generationLabel, v.chassis,
+                v.engine, v.year, v.fuel, v.body).joinToString(" ").lowercase().contains(q))
+    }
+
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -82,7 +97,8 @@ fun VehicleSelectScreen(onBack: () -> Unit) {
                 Text(T.vehicleSelect.get(), color = CockpitColors.txt,
                     fontSize = 16.sp, fontWeight = FontWeight.Black)
             }
-            Text(T.selectVehicleHint.get(), color = CockpitColors.sub, fontSize = 11.sp,
+            Text("${T.selectVehicleHint.get()} · ${Vehicles.all.size} motor kaydı",
+                color = CockpitColors.sub, fontSize = 11.sp,
                 modifier = Modifier.padding(bottom = 6.dp))
 
             // Seçili araç özeti
@@ -94,8 +110,11 @@ fun VehicleSelectScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(10.dp)) {
                     Text("🚘 ${cur.brand} ${cur.model}", color = Color.White,
                         fontWeight = FontWeight.Black, fontSize = 15.sp)
-                    Text("${cur.year} · ${cur.hsnTsn} · ${cur.engine}",
+                    Text("${cur.yearLabel} · ${cur.hsnTsn} · ${cur.engine}",
                         color = Color(0xFFD9F5F8), fontSize = 11.sp)
+                    if (cur.protocol.isNotBlank()) {
+                        Text(cur.protocol, color = Color(0xFFD9F5F8), fontSize = 10.sp, maxLines = 1)
+                    }
                 }
             }
 
@@ -167,12 +186,45 @@ fun VehicleSelectScreen(onBack: () -> Unit) {
                     ) { Text(b, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                 }
             }
+
             Spacer(Modifier.height(6.dp))
+            // Model / nesil (kasa) filtresi
+            if (generations.size > 1) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth().height(40.dp)) {
+                    item {
+                        GenerationChip("Tümü / Alle", selectedGeneration.isBlank()) {
+                            selectedGeneration = ""
+                        }
+                    }
+                    items(generations) { g ->
+                        GenerationChip(g, selectedGeneration == g) { selectedGeneration = g }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Filled.Search, null, tint = CockpitColors.header) },
+                placeholder = { Text(l("Model, kasa, yıl veya motor ara…",
+                    "Modell, Karosserie, Jahr oder Motor suchen…"), fontSize = 11.sp) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CockpitColors.header,
+                    unfocusedBorderColor = CockpitColors.line)
+            )
+
+            Spacer(Modifier.height(6.dp))
+            Text("${selectedBrand} · ${generations.size} nesil · ${brandVehicles.size} motor · ${filtered.size} sonuç",
+                color = CockpitColors.sub, fontSize = 10.sp)
+
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                items(Vehicles.byBrand(selectedBrand)) { v ->
+                items(filtered) { v ->
                     val active = v.id == Prefs.selectedVehicleId
                     Card(
                         onClick = {
@@ -187,21 +239,39 @@ fun VehicleSelectScreen(onBack: () -> Unit) {
                         Column(Modifier.padding(10.dp)) {
                             Text("${v.brand} ${v.model}", color = if (active) Color.White else CockpitColors.txt,
                                 fontWeight = FontWeight.Black, fontSize = 13.sp)
-                            Text("${v.year} · ${v.hsnTsn} · ${v.engine}",
+                            Text("${v.yearLabel} · kasa ${v.chassis.ifBlank { "-" }} · ${v.body.ifBlank { v.fuel }}",
                                 color = if (active) Color(0xFFD9F5F8) else CockpitColors.sub,
                                 fontSize = 11.sp)
-                            Text("${v.fuel} · ${v.powerHp} HP · ${v.tankL.toInt()} L · ${v.protocol}",
+                            Text("${v.engine} · ${v.fuel} · ${v.powerHp} HP · ${v.tankL.toInt()} L",
                                 color = if (active) Color(0xFFD9F5F8) else CockpitColors.sub,
                                 fontSize = 10.sp)
-                            if (v.notesTr.isNotBlank()) {
-                                Text(v.notes.get(),
+                            Text(v.protocol,
+                                color = if (active) Color(0xFFE0F7FA) else CockpitColors.sub,
+                                fontSize = 10.sp, maxLines = 1)
+                            if (v.hsnTsn.isNotBlank() && v.hsnTsn != "—") {
+                                Text("HSN/TSN: ${v.hsnTsn}",
                                     color = if (active) Color(0xFFE0F7FA) else CockpitColors.sub,
-                                    fontSize = 10.sp, maxLines = 2)
+                                    fontSize = 10.sp)
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GenerationChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (selected) CockpitColors.amber else Color.White,
+            contentColor = if (selected) Color.White else CockpitColors.txt),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.height(34.dp)
+    ) {
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }

@@ -1,7 +1,14 @@
 package com.arobd2.app
 
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.hardware.usb.UsbManager
@@ -40,11 +47,17 @@ class Elm327ConnectionManager(
     private var usbPort: com.hoho.android.usbserial.driver.UsbSerialPort? = null
     private var bluetoothSocket: BluetoothSocket? = null
     private var tcpSocket: Socket? = null
+    private var bleLink: BleLink? = null
     private var running = false
 
     var wifiHost: String = "192.168.0.10"
     var wifiPort: Int = 35000
     var btAddress: String = "" // "00:1A:7D:DA:71:13"
+    var btIsBle: Boolean = false
+    var usbBaud: Int = 0          // 0 = otomatik (38400 -> 115200)
+    var usbDeviceId: Int = -1     // seçilen USB cihazı
+    var probeOnly: Boolean = false // true: bağlantı testi; canlı okuma döngüsü çalışmaz
+    @Volatile var lastError: String = ""
 
     fun start() {
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -58,7 +71,8 @@ class Elm327ConnectionManager(
                     ConnectMode.WIFI -> connectWifi()
                 }
             } catch (e: Exception) {
-                onStatus(false, false, "Bağlantı hatası: ${e.message}")
+                lastError = e.message ?: e.javaClass.simpleName
+                onStatus(false, false, "Bağlantı hatası: $lastError")
             }
         }
     }
@@ -77,45 +91,76 @@ class Elm327ConnectionManager(
     }
 
     // ----------------------- USB OTG -----------------------
+    @SuppressLint("MissingPermission")
     private suspend fun connectUsb() {
         val manager = context.getSystemService(Context.USB_SERVICE) as UsbManager
         val available = UsbSerialProber.getDefaultProber().findAllDrivers(manager)
         if (available.isEmpty()) throw IllegalStateException("USB ELM cihazı bulunamadı. FTDI/CP210x/CH340/PL2303 gerekli.")
-        val driver = available[0]
+        val driver = available.firstOrNull { it.device.deviceId == usbDeviceId } ?: available[0]
         val connection = manager.openDevice(driver.device) ?: throw IllegalStateException("USB izni alınamadı")
         val port = driver.ports[0]
         port.open(connection)
-        port.setParameters(38400, 8, com.hoho.android.usbserial.driver.UsbSerialPort.STOPBITS_1,
-            com.hoho.android.usbserial.driver.UsbSerialPort.PARITY_NONE)
+        val bauds = if (usbBaud > 0) listOf(usbBaud) else listOf(38400, 115200)
+        var opened = false
+        var last: Exception? = null
+        for (baud in bauds) {
+            try {
+                port.setParameters(baud, 8, com.hoho.android.usbserial.driver.UsbSerialPort.STOPBITS_1,
+                    com.hoho.android.usbserial.driver.UsbSerialPort.PARITY_NONE)
+                opened = true
+                onStatus(true, false, "USB açıldı · ${driver.device.deviceName} · $baud baud")
+                break
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        if (!opened) throw IllegalStateException("USB port açılamadı: ${last?.message}")
         usbPort = port
         initElm()
-        runReadLoop()
+        if (!probeOnly) runReadLoop()
     }
 
-    // ----------------------- Bluetooth SPP -----------------------
+    // ----------------------- Bluetooth SPP + BLE -----------------------
+    @SuppressLint("MissingPermission")
     private suspend fun connectBluetooth() {
-        val adapter = BluetoothAdapter.getDefaultAdapter() ?: throw IllegalStateException("Bluetooth yok")
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+            ?: (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+            ?: throw IllegalStateException("Bluetooth yok")
         val device: BluetoothDevice = if (btAddress.isNotBlank())
             adapter.getRemoteDevice(btAddress)
         else
             adapter.bondedDevices.firstOrNull()
-                ?: throw IllegalStateException("Eşleşmiş ELM (SPP) cihazı bulunamadı")
-        bluetoothSocket = device.createRfcommSocketToServiceRecord(SPP_UUID)
-        bluetoothSocket?.connect()
-        input = bluetoothSocket?.inputStream
-        output = bluetoothSocket?.outputStream
+                ?: throw IllegalStateException("Eşleşmiş ELM (SPP/BLE) cihazı bulunamadı")
+
+        if (btIsBle) {
+            val link = BleLink(context, device)
+            bleLink = link
+            link.connect()
+            if (!link.awaitConnected(10_000)) {
+                throw IllegalStateException("BLE bağlantısı kurulamadı (FFE0/FFE1). ${link.lastError}")
+            }
+            onStatus(true, false, "BLE bağlı · ${device.name ?: device.address}")
+        } else {
+            bluetoothSocket = device.createRfcommSocketToServiceRecord(SPP_UUID)
+            bluetoothSocket?.connect()
+            input = bluetoothSocket?.inputStream
+            output = bluetoothSocket?.outputStream
+            onStatus(true, false, "Bluetooth SPP bağlı · ${device.name ?: device.address}")
+        }
         initElm()
-        runReadLoop()
+        if (!probeOnly) runReadLoop()
     }
 
     // ----------------------- Wi-Fi / WLAN -----------------------
     private suspend fun connectWifi() {
-        tcpSocket = Socket(wifiHost, wifiPort)
+        tcpSocket = Socket()
+        tcpSocket?.connect(java.net.InetSocketAddress(wifiHost, wifiPort), 5000)
         tcpSocket?.soTimeout = 3000
         input = tcpSocket?.getInputStream()
         output = tcpSocket?.getOutputStream()
+        onStatus(true, false, "Wi-Fi bağlı · $wifiHost:$wifiPort")
         initElm()
-        runReadLoop()
+        if (!probeOnly) runReadLoop()
     }
 
     // ----------------------- ELM327 başlatma ---------------
@@ -190,6 +235,11 @@ class Elm327ConnectionManager(
             } catch (_: Exception) {}
             return
         }
+        val ble = bleLink
+        if (ble != null) {
+            ble.write((cmd + "\r").toByteArray())
+            return
+        }
         val port = usbPort
         if (port != null) {
             try {
@@ -206,6 +256,8 @@ class Elm327ConnectionManager(
     }
 
     private fun readUntil(timeoutMs: Long = 1200): String {
+        val ble = bleLink
+        if (ble != null) return ble.readBuffer(timeoutMs)
         val port = usbPort
         if (port != null) {
             return readUntilUsb(port, timeoutMs)
@@ -257,6 +309,19 @@ class Elm327ConnectionManager(
         }
     }
 
+    /** Bağlantı merkezi için canlı AT testi: her adımın sonucunu döndürür. */
+    suspend fun runAtTest(): List<Pair<String, String>> {
+        val steps = mutableListOf<Pair<String, String>>()
+        for (cmd in listOf("ATZ", "ATI", "ATE0", "ATSP0", "ATDP", "ATRV")) {
+            write(cmd)
+            delay(if (cmd == "ATZ") 1200 else 260)
+            val answer = readUntil(if (cmd == "ATZ") 2200 else 900)
+                .replace("\n", " ").replace(Regex("\\s+"), " ").trim()
+            steps.add(cmd to answer.ifBlank { "(yanıt yok / keine Antwort)" })
+        }
+        return steps
+    }
+
     fun stop() {
         running = false
         try { input?.close() } catch (_: Exception) {}
@@ -264,6 +329,8 @@ class Elm327ConnectionManager(
         try { usbPort?.close() } catch (_: Exception) {}
         try { bluetoothSocket?.close() } catch (_: Exception) {}
         try { tcpSocket?.close() } catch (_: Exception) {}
+        try { bleLink?.close() } catch (_: Exception) {}
+        bleLink = null
         scope?.cancel()
     }
 
@@ -271,5 +338,121 @@ class Elm327ConnectionManager(
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+}
+
+/**
+ * BLE ELM327 taşıyıcısı — yaygın FFE0 servisi / FFE1 karakteristiği.
+ * GATT bildirimlerini tamponlar; ELM327 komutları \r ile gönderilir.
+ */
+@SuppressLint("MissingPermission")
+class BleLink(
+    private val context: Context,
+    private val device: BluetoothDevice,
+) {
+    companion object {
+        val SERVICE_UUID: UUID = UUID.fromString("0000FFE0-0000-1000-8000-00805F9B34FB")
+        val CHAR_UUID: UUID = UUID.fromString("0000FFE1-0000-1000-8000-00805F9B34FB")
+        val CCCD_UUID: UUID = UUID.fromString("00002902-0000-1000-8000-00805F9B34FB")
+    }
+
+    private var gatt: BluetoothGatt? = null
+    private var characteristic: BluetoothGattCharacteristic? = null
+    private val inbox = StringBuilder()
+    @Volatile private var connected = false
+    @Volatile var lastError: String = ""
+
+    private val callback = object : BluetoothGattCallback() {
+        override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            if (newState == BluetoothProfile.STATE_CONNECTED) {
+                g.discoverServices()
+            } else {
+                connected = false
+                if (status != BluetoothGatt.GATT_SUCCESS) lastError = "GATT status $status"
+            }
+        }
+
+        override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+            val service = g.getService(SERVICE_UUID)
+                ?: g.services.firstOrNull { it.uuid.toString().uppercase().contains("FFE0") }
+            val ch = service?.getCharacteristic(CHAR_UUID)
+                ?: service?.characteristics?.firstOrNull()
+            if (ch == null) {
+                lastError = "FFE1 karakteristiği bulunamadı"
+                return
+            }
+            characteristic = ch
+            g.setCharacteristicNotification(ch, true)
+            val cccd = ch.getDescriptor(CCCD_UUID)
+            if (cccd != null) {
+                @Suppress("DEPRECATION")
+                run {
+                    cccd.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                    g.writeDescriptor(cccd)
+                }
+            }
+            connected = true
+        }
+
+        @Deprecated("Deprecated in API 33")
+        override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic) {
+            @Suppress("DEPRECATION")
+            val value = ch.value ?: return
+            synchronized(inbox) { inbox.append(String(value)) }
+        }
+    }
+
+    fun connect() {
+        gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+        if (gatt == null) lastError = "connectGatt başarısız"
+    }
+
+    fun awaitConnected(timeoutMs: Long): Boolean {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            if (connected) return true
+            Thread.sleep(60)
+        }
+        return connected
+    }
+
+    fun write(bytes: ByteArray) {
+        val g = gatt ?: return
+        val ch = characteristic ?: return
+        @Suppress("DEPRECATION")
+        run {
+            ch.value = bytes
+            g.writeCharacteristic(ch)
+        }
+    }
+
+    fun readBuffer(timeoutMs: Long): String {
+        val sb = StringBuilder()
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            synchronized(inbox) {
+                if (inbox.isNotEmpty()) {
+                    sb.append(inbox)
+                    inbox.setLength(0)
+                }
+            }
+            if (sb.isNotEmpty() && sb.toString().contains(">")) break
+            Thread.sleep(25)
+        }
+        synchronized(inbox) {
+            if (inbox.isNotEmpty()) {
+                sb.append(inbox)
+                inbox.setLength(0)
+            }
+        }
+        return sb.toString().replace(">", "").replace("\r", "\n").trim()
+    }
+
+    fun close() {
+        try { gatt?.disconnect() } catch (_: Exception) {}
+        try { gatt?.close() } catch (_: Exception) {}
+        gatt = null
+        characteristic = null
+        connected = false
     }
 }

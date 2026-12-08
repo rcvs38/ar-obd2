@@ -96,6 +96,7 @@ sealed class Screen {
     data object NightHud : Screen()
     data object ServiceBook : Screen()
     data object AdapterTest : Screen()
+    data object ConnectionCenter : Screen()
     data object Report : Screen()
 }
 
@@ -192,6 +193,7 @@ fun AROBD2App() {
                     Screen.NightHud -> NightHudScreen(onBack = { screen = Screen.Menu })
                     Screen.ServiceBook -> ServiceBookScreen(onBack = { screen = Screen.Menu })
                     Screen.AdapterTest -> AdapterTestScreen(onBack = { screen = Screen.Menu })
+                    Screen.ConnectionCenter -> ConnectionCenterScreen(onBack = { screen = Screen.Menu })
                     Screen.Report -> ReportExportScreen(onBack = { screen = Screen.Menu })
                 }
             }
@@ -304,6 +306,7 @@ fun MenuScreen(
                     add(MenuItem("🔍", "buy", T.purchaseCheck.tr, T.purchaseCheck.de, Screen.PurchaseCheck))
                     add(MenuItem("🌙", "hud", T.nightHud.tr, T.nightHud.de, Screen.NightHud))
                     add(MenuItem("📒", "book", T.serviceBook.tr, T.serviceBook.de, Screen.ServiceBook))
+                    add(MenuItem("🔌", "connection", "Bağlantı Merkezi (BT/WLAN/USB)", "Verbindungszentrale (BT/WLAN/USB)", Screen.ConnectionCenter))
                     add(MenuItem("📶", "adapter", T.adapterTest.tr, T.adapterTest.de, Screen.AdapterTest))
                     add(MenuItem("📄", "report", T.reportExport.tr, T.reportExport.de, Screen.Report))
                     add(MenuItem("📊", "dash", T.customizeDash.tr, T.customizeDash.de, Screen.Dashboard))

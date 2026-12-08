@@ -1,11 +1,14 @@
 # AR-OBD2
 
 **Mazda CX-5 (KE Facelift, 11.2015) — 2.2 SKYACTIV-D 175 PS AWD (SH-VPTS) · HSN/TSN 7118/AFE**
-**v2.3.0**: Çift platformlu (Android APK + Windows Setup EXE) ve çift dilli (🇹🇷 TR / 🇩🇪 DE) otomotiv teşhis ve canlı sürüş kokpiti uygulaması.
+**v2.4.0**: Çift platformlu (Android APK + Windows Setup EXE) ve çift dilli (🇹🇷 TR / 🇩🇪 DE) otomotiv teşhis ve canlı sürüş kokpiti uygulaması.
 
 ## Özellikler
 - 🚗 **Canlı Sürüş Kokpiti** — 11 gösterge kartı + her kartın altında "ℹ️ DETAY / AÇIKLAMA" butonu (BottomSheet/Modal)
 - ⚡ **Sigorta (Sicherung) Kontrol & Tespit** — 3 katmanlı akıllı tespit: OBD2/ECU eşleştirme + belirti bulucu + 3 sigorta kutusu haritası (Motor Bölmesi 54, İç Kabin 21, Akü Bloğu F1–F5)
+- 🔌 **Bağlantı Merkezi (BT SPP + BLE / Wi-Fi / USB)** — tarama, eşleşmiş & yakın cihaz listesi, IP/port otomatik algılama, COM + baud (38400/115200/Otomatik) ve canlı ATZ/ATI/ATSP0 testi
+- 🧾 **Ekspertiz / Satın Alma Öncesi Kontrol** — Mode 0A kalıcı DTC, 01 31 silinme mesafesi, I/M hazırlık, VIN ve akü kontrolü (Windows + Android aynı JSON)
+- 🗂️ **2000–2026 araç kataloğu** — 54 marka · 880 model/nesil · 3400+ motor; marka → model → yıl → motor seçimi yerel JSON'dan
 - 🌡️ **35+ PID canlı sensör tablosu** (Mode 01 + Mode 22 UDS)
 - 🔴 **Arıza Kodları Oku & Sil** (Mode 03/07/04) + DTC kütüphanesi + otomatik sigorta eşleştirme
 - 🧊 Freeze Frame (Mode 02) · 🔋 Akü & i-stop detaylı testi · 🧹 DPF & UDS servis sıfırlama · 🖥️ I/M TÜV · 💨 O2 testi · 🏎️ Hızlanma testleri · 💾 CSV logger · 🪪 VIN/CVN · ⚙️ Ayarlar + ham hex konsolu

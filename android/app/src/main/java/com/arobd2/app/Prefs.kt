@@ -132,9 +132,17 @@ data class VehicleDef(
     val batteryFuses: String,
     val notesTr: String,
     val notesDe: String,
+    val generation: String = "",
+    val chassis: String = "",
+    val body: String = "",
+    val yearStart: Int = 0,
+    val yearEnd: Int = 0,
+    val protocols: List<String> = emptyList(),
 ) {
     val display: String get() = "$brand $model ($year | $hsnTsn) $engine"
     val notes: L8 get() = L8(notesTr, notesDe)
+    val generationLabel: String get() = generation.ifBlank { model }
+    val yearLabel: String get() = year.ifBlank { if (yearStart > 0) "$yearStart-$yearEnd" else "" }
 
     companion object {
         fun fallback() = VehicleDef(
@@ -160,6 +168,10 @@ object Vehicles {
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 val fl = o.optJSONObject("fuse_layout")
+                val protoArr = o.optJSONArray("protocols")
+                val protocols = if (protoArr != null) {
+                    List(protoArr.length()) { k -> protoArr.getString(k) }
+                } else emptyList()
                 val v = VehicleDef(
                     id = o.getString("id"),
                     brand = o.getString("brand"),
@@ -178,6 +190,12 @@ object Vehicles {
                     batteryFuses = fl?.optString("battery") ?: "-",
                     notesTr = o.optString("notes_tr"),
                     notesDe = o.optString("notes_de"),
+                    generation = o.optString("generation"),
+                    chassis = o.optString("chassis"),
+                    body = o.optString("body"),
+                    yearStart = o.optInt("year_start", 0),
+                    yearEnd = o.optInt("year_end", 0),
+                    protocols = protocols,
                 )
                 list.add(v)
                 byBrandMap.getOrPut(v.brand) { mutableListOf() }.add(v)
@@ -188,7 +206,7 @@ object Vehicles {
             val ba = root.optJSONArray("brands")
             if (ba != null) for (i in 0 until ba.length()) order.add(ba.getString(i))
             order.addAll(byBrandMap.keys.filter { it !in order })
-            brands = order
+            brands = order.filter { byBrandMap.containsKey(it) }.ifEmpty { byBrandMap.keys.toList() }
         }
         if (all.isEmpty()) {
             all = listOf(VehicleDef.fallback())

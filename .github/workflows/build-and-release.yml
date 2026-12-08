@@ -97,7 +97,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install PySide6 pyserial pyinstaller
+          pip install PySide6 pyserial pyinstaller bleak
 
       - name: PyInstaller build
         shell: pwsh
@@ -107,6 +107,9 @@ jobs:
             --distpath "dist" --workpath "build" `
             --add-data "assets;assets" `
             --hidden-import "serial.tools.list_ports" `
+            --hidden-import "PySide6.QtPrintSupport" `
+            --collect-submodules "bleak" `
+            --collect-submodules "winrt" `
             --paths "windows\src" "windows\src\main.py"
           if (-not (Test-Path "dist\AR-OBD2.exe")) { throw "PyInstaller cikti uretmedi" }
           Get-ChildItem dist
@@ -175,11 +178,13 @@ jobs:
             - `AR-OBD2.apk` — Android kurulum dosyası (imzalı, apksigner v2/v3)
             - `AR-OBD2-Setup-<version>.exe` — Windows kurulum sihirbazı
 
-            ### Yenilikler (v2.0.0)
-            - 🎨 Yeni 3D turkuaz logo (AR / SUV / OBD2) tüm ikonlarda
-            - 🍊 Açık turuncu 11'li tek ekran kokpit + yeşil/kırmızı LED + sesli uyarı
+            ### Yenilikler (v2.4.0)
+            - 🔌 Bağlantı Merkezi: Bluetooth SPP + BLE tarama, Wi-Fi IP/port tarama, USB COM + baud (38400/115200/Otomatik), canlı ATZ/ATI/ATSP0 testi
+            - 🧾 Ekspertiz / satın alma öncesi kontrol: Mode 0A kalıcı DTC, 01 31 silinme mesafesi, I/M hazırlık, VIN ve akü (Windows + Android aynı JSON)
+            - 🗂️ 2000–2026 araç kataloğu: 55 marka · 880 model/nesil · 3407 motor kaydı
+            - 🚘 Marka → nesil/kasa → yıl → motor seçim ekranı (Android + Windows)
+            - 🎨 Açık turuncu 11'li kokpit + yeşil/kırmızı LED + sesli uyarı
             - 🔐 Şifreli yönetici paneli (varsayılan 1001): güncelleme, bağlantı, UDS izinleri
-            - 🚘 22 markalı araç veritabanı + VIN otomatik algılama + sabit araç şeridi
             - 🔴 DTC güvenlik uyarısı + çevrimdışı açıklama + Google/YouTube/online araştırma
             - 💡 Ekranı açık tut, 🌙 Gece HUD, 📒 Servis defteri, 📄 PDF/HTML rapor
             - 🇹🇷/🇩🇪 Anında yeniden çevrilen arayüz

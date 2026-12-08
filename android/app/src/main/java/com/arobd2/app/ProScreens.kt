@@ -51,10 +51,13 @@ fun ProHeader(title: String, onBack: () -> Unit) {
 // ===========================================================================
 @Composable
 fun PurchaseCheckScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
     var scanned by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
+    var realScan by remember { mutableStateOf(false) }
+    var scanMsg by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    var checks by remember { mutableStateOf<List<Triple<String, Boolean, String>>>(emptyList()) }
+    var results by remember { mutableStateOf<List<PurchaseCheckResult>>(emptyList()) }
 
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(10.dp)) {
@@ -69,11 +72,19 @@ fun PurchaseCheckScreen(onBack: () -> Unit) {
                 Button(
                     onClick = {
                         scanning = true
+                        scanMsg = ""
                         scope.launch {
-                            delay(1100)
-                            checks = buildPurchaseChecks()
+                            val defs = PurchaseCheckRepo.load(context)
+                            val real = if (Prefs.connType.uppercase() == "DEMO") null
+                            else PurchaseCheckRepo.runReal(context, defs)
+                            results = real ?: PurchaseCheckRepo.demo(defs)
+                            realScan = real != null
                             scanning = false
                             scanned = true
+                            if (real == null && Prefs.connType.uppercase() != "DEMO") {
+                                scanMsg = l("Adaptör bağlanamadı — demo değerleri gösteriliyor.",
+                                    "Adapter nicht verbunden — Demo-Werte werden angezeigt.")
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp),
@@ -84,32 +95,40 @@ fun PurchaseCheckScreen(onBack: () -> Unit) {
                         fontWeight = FontWeight.Black, fontSize = 12.sp)
                 }
 
+                if (scanMsg.isNotEmpty()) {
+                    Text(scanMsg, color = CockpitColors.amber, fontSize = 10.sp)
+                }
+
                 if (scanned) {
-                    val passed = checks.count { it.second }
-                    val score = if (checks.isEmpty()) 0 else passed * 100 / checks.size
+                    val passed = results.count { it.ok }
+                    val score = if (results.isEmpty()) 0 else passed * 100 / results.size
                     Card(colors = CardDefaults.cardColors(
                         containerColor = if (score >= 80) CockpitColors.green else CockpitColors.amber),
                         modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Text(l("Kontrol Skoru: %$score", "Prüfscore: %$score"),
                                 color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
-                            Text(l("$passed / ${checks.size} test geçti",
-                                "$passed / ${checks.size} Tests bestanden"),
+                            Text(l("$passed / ${results.size} test geçti",
+                                "$passed / ${results.size} Tests bestanden"),
                                 color = Color.White, fontSize = 11.sp)
+                            Text(
+                                if (realScan) l("Gerçek adaptör taraması", "Echte Adapter-Prüfung")
+                                else l("Demo değerleri (adaptör bağlı değil)", "Demo-Werte (Adapter nicht verbunden)"),
+                                color = Color(0xFFE0F7FA), fontSize = 10.sp)
                         }
                     }
-                    checks.forEach { (name, ok, detail) ->
+                    results.forEach { r ->
                         Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.card),
                             border = androidx.compose.foundation.BorderStroke(
-                                1.dp, if (ok) CockpitColors.green else CockpitColors.acc),
+                                1.dp, if (r.ok) CockpitColors.green else CockpitColors.acc),
                             modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (ok) "✅" else "⚠️", fontSize = 16.sp)
+                                Text(if (r.ok) "✅" else "⚠️", fontSize = 16.sp)
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(name, color = CockpitColors.txt,
+                                    Text(r.name, color = CockpitColors.txt,
                                         fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    Text(detail, color = CockpitColors.sub, fontSize = 10.sp)
+                                    Text(r.detail, color = CockpitColors.sub, fontSize = 10.sp)
                                 }
                             }
                         }
@@ -120,31 +139,6 @@ fun PurchaseCheckScreen(onBack: () -> Unit) {
         }
     }
 }
-
-private fun buildPurchaseChecks(): List<Triple<String, Boolean, String>> = listOf(
-    Triple(l8s("VIN okunabilirliği (Mode 09 PID 02 / 22 F1 90)", "VIN-Lesbarkeit (Mode 09 PID 02 / 22 F1 90)"),
-        true, Prefs.selectedVehicle.hsnTsn + " · " + Prefs.selectedVehicle.engine),
-    Triple(l8s("Kalıcı hata kodu (Mode 0A) — silinemez kayıtlar", "Permanente Fehler (Mode 0A) — unlöschbare Einträge"),
-        false, l8s("1 kalıcı DTC: P0401 (EGR akışı) — mekanik kontrol gerekli.",
-            "1 permanenter DTC: P0401 (AGR-Durchfluss) — mechanische Prüfung nötig.")),
-    Triple(l8s("Hata silindikten sonra katedilen mesafe (Mode 01 PID 31)", "Strecke seit Fehlerlöschung (Mode 01 PID 31)"),
-        false, l8s("Yalnızca 42 km — hata kayıtları yakın zamanda silinmiş olabilir!",
-            "Nur 42 km — Fehlerspeicher könnte kürzlich gelöscht worden sein!")),
-    Triple(l8s("I/M hazırlık monitörleri (TÜV)", "I/M-Bereitschaftsmonitore (TÜV)"),
-        true, l8s("8 monitörün 6'sı hazır — emisyon testine uygun.",
-            "6 von 8 Monitoren bereit — abgastesttauglich.")),
-    Triple(l8s("Motor soğutma sıcaklığı (Mode 01 PID 05)", "Kühlmitteltemperatur (Mode 01 PID 05)"),
-        true, l8s("88 °C — termostat ve soğutma sistemi sağlıklı.",
-            "88 °C — Thermostat und Kühlsystem gesund.")),
-    Triple(l8s("Akü voltajı / SOH", "Batteriespannung / SOH"),
-        true, l8s("12.7 V · SOH %78 — EFB akü kabul edilebilir.",
-            "12.7 V · SOH 78 % — EFB-Batterie akzeptabel.")),
-    Triple(l8s("Servis defteri kaydı", "Servicebuch-Einträge"),
-        Prefs.serviceBook().isNotEmpty(),
-        l8s("${Prefs.serviceBook().size} bakım kaydı bulundu.", "${Prefs.serviceBook().size} Wartungseinträge gefunden.")),
-    Triple(l8s("Çalınma / şasi numarası tutarlılığı", "Diebstahl- / Fahrgestellnummer-Konsistenz"),
-        true, l8s("VIN ile HSN/TSN uyumlu.", "VIN und HSN/TSN stimmen überein.")),
-)
 
 private fun l8s(tr: String, de: String) = if (Lang.isDE) de else tr
 

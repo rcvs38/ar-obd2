@@ -1,0 +1,195 @@
+# -*- coding: utf-8 -*-
+"""BMW, MINI, Mercedes-Benz, Smart, Opel, Ford araç kataloğu."""
+
+from vehicle_data_common import E, M, B_SMALL, B_COMP, B_MID, B_LUX, D_SMALL, D_COMP, D_MID, D_LUX, HYB, PHEV, EV
+
+GROUPS = []
+
+# ============================ BMW ===========================================
+BMW_B = [E("116i", "Benzin", 122, 50), E("118i", "Benzin", 136, 50), E("120i", "Benzin", 170, 52), E("M135i", "Benzin", 306, 52)]
+BMW_D = [E("116d", "Dizel", 116, 50), E("118d", "Dizel", 150, 50), E("120d", "Dizel", 190, 52)]
+GROUPS.append(("BMW", "WBA", [
+    M("1 Serisi E87", "E87", 2004, 2011, BMW_B + BMW_D, "Hatchback"),
+    M("1 Serisi F20", "F20", 2011, 2019, BMW_B + BMW_D, "Hatchback"),
+    M("1 Serisi F40", "F40", 2019, 2026, BMW_B + BMW_D, "Hatchback"),
+    M("2 Serisi F22", "F22", 2014, 2021, BMW_B + BMW_D, "Coupe"),
+    M("2 Serisi F44", "F44", 2019, 2026, BMW_B + BMW_D, "Sedan"),
+    M("3 Serisi E46", "E46", 2000, 2005, [E("316i", "Benzin", 105, 63), E("320i", "Benzin", 170, 63), E("330i", "Benzin", 231, 63), E("320d", "Dizel", 150, 63)], "Sedan"),
+    M("3 Serisi E90", "E90", 2005, 2012, [E("320i", "Benzin", 170, 63), E("325i", "Benzin", 218, 63), E("335i", "Benzin", 306, 63), E("320d", "Dizel", 177, 63)], "Sedan"),
+    M("3 Serisi F30", "F30", 2012, 2019, [E("316i", "Benzin", 136, 60), E("320i", "Benzin", 184, 60), E("328i", "Benzin", 245, 60), E("320d", "Dizel", 184, 60)], "Sedan"),
+    M("3 Serisi G20", "G20", 2019, 2026, [E("320i", "Benzin", 184, 59), E("330i", "Benzin", 258, 59), E("M340i", "Benzin", 374, 59), E("320d", "Dizel", 190, 59), E("330e", "Hibrit", 292, 59)], "Sedan"),
+    M("4 Serisi F32", "F32", 2013, 2020, [E("420i", "Benzin", 184, 60), E("430i", "Benzin", 252, 60), E("435d", "Dizel", 313, 60)], "Coupe"),
+    M("4 Serisi G22", "G22", 2020, 2026, [E("420i", "Benzin", 184, 59), E("430i", "Benzin", 258, 59), E("M440i", "Benzin", 374, 59)], "Coupe"),
+    M("5 Serisi E39", "E39", 2000, 2003, [E("520i", "Benzin", 170, 70), E("528i", "Benzin", 193, 70), E("530d", "Dizel", 193, 70)], "Sedan"),
+    M("5 Serisi E60", "E60", 2003, 2010, [E("520i", "Benzin", 170, 70), E("530i", "Benzin", 258, 70), E("530d", "Dizel", 235, 70), E("545i", "Benzin", 333, 70)], "Sedan"),
+    M("5 Serisi F10", "F10", 2010, 2017, [E("520i", "Benzin", 184, 70), E("528i", "Benzin", 245, 70), E("535d", "Dizel", 313, 70), E("530e", "Hibrit", 252, 70)], "Sedan"),
+    M("5 Serisi G30", "G30", 2017, 2024, [E("520i", "Benzin", 184, 66), E("530i", "Benzin", 252, 66), E("540i", "Benzin", 340, 66), E("530d", "Dizel", 265, 66), E("530e", "Hibrit", 292, 66)], "Sedan"),
+    M("5 Serisi G60", "G60", 2024, 2026, [E("520i", "Benzin", 208, 60), E("530e", "Hibrit", 299, 60), E("i5 eDrive40", "Elektrik", 340, 0)], "Sedan"),
+    M("6 Serisi F06", "F06", 2011, 2018, [E("640i", "Benzin", 320, 70), E("640d", "Dizel", 313, 70)], "Coupe"),
+    M("7 Serisi E65", "E65", 2001, 2008, [E("730i", "Benzin", 258, 88), E("745i", "Benzin", 333, 88), E("730d", "Dizel", 218, 88)], "Sedan"),
+    M("7 Serisi F01", "F01", 2008, 2015, [E("730d", "Dizel", 258, 80), E("740i", "Benzin", 326, 80), E("750i", "Benzin", 450, 80)], "Sedan"),
+    M("7 Serisi G11", "G11", 2015, 2022, [E("730d", "Dizel", 265, 78), E("740i", "Benzin", 326, 78), E("745e", "Hibrit", 394, 78)], "Sedan"),
+    M("7 Serisi G70", "G70", 2022, 2026, [E("740i", "Benzin", 381, 74), E("750e", "Hibrit", 490, 74), E("i7 xDrive60", "Elektrik", 544, 0)], "Sedan"),
+    M("X1 E84", "E84", 2009, 2015, BMW_B + BMW_D, "SUV"),
+    M("X1 F48", "F48", 2015, 2022, BMW_B + BMW_D, "SUV"),
+    M("X1 U11", "U11", 2022, 2026, BMW_B + BMW_D + [E("iX1 xDrive30", "Elektrik", 313, 0)], "SUV"),
+    M("X2 F39", "F39", 2017, 2023, BMW_B + BMW_D, "SUV"),
+    M("X3 E83", "E83", 2003, 2010, [E("2.0i", "Benzin", 150, 67), E("3.0i", "Benzin", 231, 67), E("2.0d", "Dizel", 150, 67)], "SUV"),
+    M("X3 F25", "F25", 2010, 2017, [E("20i", "Benzin", 184, 67), E("28i", "Benzin", 245, 67), E("20d", "Dizel", 184, 67)], "SUV"),
+    M("X3 G01", "G01", 2017, 2026, [E("20i", "Benzin", 184, 65), E("30i", "Benzin", 252, 65), E("20d", "Dizel", 190, 65), E("30e", "Hibrit", 292, 65)], "SUV"),
+    M("X4 F26", "F26", 2014, 2018, [E("20i", "Benzin", 184, 67), E("30d", "Dizel", 258, 67)], "SUV"),
+    M("X4 G02", "G02", 2018, 2026, [E("20i", "Benzin", 184, 65), E("30i", "Benzin", 245, 65), E("30d", "Dizel", 265, 65)], "SUV"),
+    M("X5 E53", "E53", 2000, 2006, [E("3.0i", "Benzin", 231, 93), E("4.4i", "Benzin", 286, 93), E("3.0d", "Dizel", 184, 93)], "SUV"),
+    M("X5 E70", "E70", 2006, 2013, [E("3.0si", "Benzin", 272, 85), E("4.8i", "Benzin", 355, 85), E("3.0sd", "Dizel", 286, 85)], "SUV"),
+    M("X5 F15", "F15", 2013, 2018, [E("35i", "Benzin", 306, 85), E("50i", "Benzin", 450, 85), E("30d", "Dizel", 258, 85), E("40e", "Hibrit", 313, 85)], "SUV"),
+    M("X5 G05", "G05", 2018, 2026, [E("40i", "Benzin", 340, 83), E("50i", "Benzin", 462, 83), E("30d", "Dizel", 286, 83), E("45e", "Hibrit", 394, 83)], "SUV"),
+    M("X6 E71", "E71", 2008, 2014, [E("35i", "Benzin", 306, 85), E("50i", "Benzin", 408, 85), E("30d", "Dizel", 235, 85)], "SUV"),
+    M("X6 G06", "G06", 2019, 2026, [E("40i", "Benzin", 340, 83), E("M50i", "Benzin", 530, 83), E("30d", "Dizel", 286, 83)], "SUV"),
+    M("X7 G07", "G07", 2018, 2026, [E("40i", "Benzin", 340, 83), E("M60i", "Benzin", 530, 83), E("40d", "Dizel", 340, 83)], "SUV"),
+    M("Z4 E85", "E85", 2002, 2008, [E("2.5i", "Benzin", 192, 55), E("3.0i", "Benzin", 231, 55)], "Roadster"),
+    M("Z4 G29", "G29", 2018, 2026, [E("20i", "Benzin", 197, 52), E("30i", "Benzin", 258, 52), E("M40i", "Benzin", 340, 52)], "Roadster"),
+    M("i3", "I01", 2013, 2022, [E("i3 120Ah", "Elektrik", 170, 0), E("i3 REx", "Hibrit", 170, 0)], "Hatchback"),
+    M("i4", "G26", 2021, 2026, [E("eDrive40", "Elektrik", 340, 0), E("M50", "Elektrik", 544, 0)], "Sedan"),
+    M("iX", "I20", 2021, 2026, [E("xDrive40", "Elektrik", 326, 0), E("xDrive50", "Elektrik", 523, 0), E("M60", "Elektrik", 619, 0)], "SUV"),
+    M("iX3", "G08", 2020, 2026, [E("iX3", "Elektrik", 286, 0)], "SUV"),
+]))
+
+# ============================ MINI ==========================================
+MINI_B = [E("One 1.6", "Benzin", 75, 40), E("Cooper 1.6", "Benzin", 122, 40), E("Cooper S 1.6", "Benzin", 175, 40), E("JCW 1.6", "Benzin", 211, 40)]
+MINI_D = [E("One D 1.6", "Dizel", 90, 40), E("Cooper D 1.6", "Dizel", 112, 40), E("Cooper SD 2.0", "Dizel", 143, 40)]
+GROUPS.append(("MINI", "WMW", [
+    M("Hatch R50/R53", "R50", 2001, 2006, MINI_B, "Hatchback"),
+    M("Hatch R56", "R56", 2006, 2014, MINI_B + MINI_D, "Hatchback"),
+    M("Hatch F56", "F56", 2014, 2024, MINI_B + MINI_D + [E("Cooper SE", "Elektrik", 184, 0)], "Hatchback"),
+    M("Hatch J01", "J01", 2024, 2026, [E("Cooper E", "Elektrik", 184, 0), E("Cooper SE", "Elektrik", 218, 0)], "Hatchback"),
+    M("Clubman R55", "R55", 2007, 2014, MINI_B + MINI_D, "Estate"),
+    M("Clubman F54", "F54", 2015, 2024, MINI_B + MINI_D, "Estate"),
+    M("Countryman R60", "R60", 2010, 2016, MINI_B + MINI_D, "SUV"),
+    M("Countryman F60", "F60", 2017, 2024, MINI_B + MINI_D + [E("Cooper SE ALL4", "Hibrit", 224, 45)], "SUV"),
+    M("Countryman U25", "U25", 2024, 2026, [E("Cooper S", "Benzin", 218, 54), E("Cooper SE", "Elektrik", 204, 0)], "SUV"),
+    M("Paceman", "R61", 2012, 2016, MINI_B + MINI_D, "SUV"),
+    M("Convertible R57", "R57", 2009, 2015, MINI_B + MINI_D, "Roadster"),
+    M("Convertible F57", "F57", 2016, 2024, MINI_B + MINI_D, "Roadster"),
+]))
+
+# ============================ MERCEDES-BENZ =================================
+MB_B = [E("A 180", "Benzin", 136, 50), E("A 200", "Benzin", 163, 50), E("A 250", "Benzin", 224, 50)]
+MB_D = [E("A 180 d", "Dizel", 116, 50), E("A 200 d", "Dizel", 150, 50), E("A 220 d", "Dizel", 190, 50)]
+GROUPS.append(("Mercedes-Benz", "WDB", [
+    M("A-Serisi W168", "W168", 2000, 2004, [E("A 140", "Benzin", 82, 54), E("A 160", "Benzin", 102, 54), E("A 170 CDI", "Dizel", 95, 54)], "Hatchback"),
+    M("A-Serisi W169", "W169", 2004, 2012, [E("A 150", "Benzin", 95, 54), E("A 180", "Benzin", 116, 54), E("A 180 CDI", "Dizel", 109, 54)], "Hatchback"),
+    M("A-Serisi W176", "W176", 2012, 2018, MB_B + MB_D, "Hatchback"),
+    M("A-Serisi W177", "W177", 2018, 2026, MB_B + MB_D + [E("A 250 e", "Hibrit", 218, 43)], "Hatchback"),
+    M("B-Serisi W245", "W245", 2005, 2011, [E("B 150", "Benzin", 95, 54), E("B 170", "Benzin", 116, 54), E("B 180 CDI", "Dizel", 109, 54)], "MPV"),
+    M("B-Serisi W246", "W246", 2011, 2018, [E("B 180", "Benzin", 122, 50), E("B 200", "Benzin", 156, 50), E("B 180 CDI", "Dizel", 109, 50)], "MPV"),
+    M("B-Serisi W247", "W247", 2018, 2026, [E("B 180", "Benzin", 136, 43), E("B 200", "Benzin", 163, 43), E("B 200 d", "Dizel", 150, 43), E("B 250 e", "Hibrit", 218, 35)], "MPV"),
+    M("C-Serisi W203", "W203", 2000, 2007, [E("C 180", "Benzin", 129, 62), E("C 200", "Benzin", 163, 62), E("C 220 CDI", "Dizel", 150, 62)], "Sedan"),
+    M("C-Serisi W204", "W204", 2007, 2014, [E("C 180", "Benzin", 156, 66), E("C 200", "Benzin", 184, 66), E("C 250", "Benzin", 204, 66), E("C 220 CDI", "Dizel", 170, 66)], "Sedan"),
+    M("C-Serisi W205", "W205", 2014, 2021, [E("C 180", "Benzin", 156, 66), E("C 200", "Benzin", 184, 66), E("C 300", "Benzin", 245, 66), E("C 220 d", "Dizel", 194, 66), E("C 350 e", "Hibrit", 279, 50)], "Sedan"),
+    M("C-Serisi W206", "W206", 2021, 2026, [E("C 180", "Benzin", 170, 66), E("C 200", "Benzin", 204, 66), E("C 300", "Benzin", 258, 66), E("C 220 d", "Dizel", 200, 66), E("C 300 e", "Hibrit", 313, 50)], "Sedan"),
+    M("E-Serisi W210", "W210", 2000, 2002, [E("E 200", "Benzin", 136, 70), E("E 240", "Benzin", 170, 70), E("E 220 CDI", "Dizel", 143, 70)], "Sedan"),
+    M("E-Serisi W211", "W211", 2002, 2009, [E("E 200", "Benzin", 163, 80), E("E 240", "Benzin", 177, 80), E("E 280", "Benzin", 231, 80), E("E 220 CDI", "Dizel", 150, 80)], "Sedan"),
+    M("E-Serisi W212", "W212", 2009, 2016, [E("E 200", "Benzin", 184, 66), E("E 250", "Benzin", 211, 66), E("E 350", "Benzin", 306, 66), E("E 220 CDI", "Dizel", 170, 66)], "Sedan"),
+    M("E-Serisi W213", "W213", 2016, 2023, [E("E 200", "Benzin", 184, 66), E("E 300", "Benzin", 258, 66), E("E 220 d", "Dizel", 194, 66), E("E 300 e", "Hibrit", 320, 50)], "Sedan"),
+    M("E-Serisi W214", "W214", 2023, 2026, [E("E 200", "Benzin", 204, 66), E("E 300 e", "Hibrit", 313, 50), E("E 220 d", "Dizel", 197, 66)], "Sedan"),
+    M("S-Serisi W220", "W220", 2000, 2005, [E("S 320", "Benzin", 224, 88), E("S 430", "Benzin", 279, 88), E("S 320 CDI", "Dizel", 204, 88)], "Sedan"),
+    M("S-Serisi W221", "W221", 2005, 2013, [E("S 350", "Benzin", 272, 90), E("S 500", "Benzin", 388, 90), E("S 320 CDI", "Dizel", 235, 90)], "Sedan"),
+    M("S-Serisi W222", "W222", 2013, 2020, [E("S 400", "Hibrit", 333, 70), E("S 500", "Benzin", 455, 80), E("S 350 d", "Dizel", 258, 80)], "Sedan"),
+    M("S-Serisi W223", "W223", 2020, 2026, [E("S 400 d", "Dizel", 330, 76), E("S 500", "Benzin", 435, 76), E("S 580 e", "Hibrit", 510, 76)], "Sedan"),
+    M("CLA C117", "C117", 2013, 2019, MB_B + MB_D, "Sedan"),
+    M("CLA C118", "C118", 2019, 2026, MB_B + MB_D + [E("CLA 250 e", "Hibrit", 218, 43)], "Sedan"),
+    M("CLS C219", "C219", 2004, 2010, [E("CLS 350", "Benzin", 272, 80), E("CLS 500", "Benzin", 306, 80), E("CLS 320 CDI", "Dizel", 224, 80)], "Coupe"),
+    M("CLS C218", "C218", 2010, 2018, [E("CLS 350", "Benzin", 306, 80), E("CLS 400", "Benzin", 333, 80), E("CLS 350 d", "Dizel", 258, 80)], "Coupe"),
+    M("CLS C257", "C257", 2018, 2026, [E("CLS 350 d", "Dizel", 286, 80), E("CLS 450", "Hibrit", 367, 80)], "Coupe"),
+    M("GLA X156", "X156", 2013, 2019, MB_B + MB_D, "SUV"),
+    M("GLA H247", "H247", 2020, 2026, MB_B + MB_D + [E("GLA 250 e", "Hibrit", 218, 43)], "SUV"),
+    M("GLB X247", "X247", 2019, 2026, MB_B + MB_D, "SUV"),
+    M("GLC X253", "X253", 2015, 2022, [E("GLC 200", "Benzin", 184, 66), E("GLC 300", "Benzin", 258, 66), E("GLC 220 d", "Dizel", 194, 66), E("GLC 300 e", "Hibrit", 320, 50)], "SUV"),
+    M("GLC X254", "X254", 2022, 2026, [E("GLC 200", "Benzin", 204, 62), E("GLC 300", "Benzin", 258, 62), E("GLC 220 d", "Dizel", 197, 62)], "SUV"),
+    M("GLE W166", "W166", 2015, 2019, [E("GLE 400", "Benzin", 333, 93), E("GLE 350 d", "Dizel", 258, 93), E("GLE 500 e", "Hibrit", 442, 93)], "SUV"),
+    M("GLE V167", "V167", 2019, 2026, [E("GLE 350", "Benzin", 272, 85), E("GLE 450", "Hibrit", 381, 85), E("GLE 350 d", "Dizel", 272, 85)], "SUV"),
+    M("GLS X166", "X166", 2012, 2019, [E("GLS 400", "Benzin", 333, 100), E("GLS 350 d", "Dizel", 258, 100)], "SUV"),
+    M("GLS X167", "X167", 2019, 2026, [E("GLS 450", "Hibrit", 381, 90), E("GLS 400 d", "Dizel", 330, 90)], "SUV"),
+    M("G-Serisi W463", "W463", 2000, 2018, [E("G 320 CDI", "Dizel", 224, 96), E("G 500", "Benzin", 388, 96), E("G 55 AMG", "Benzin", 507, 96)], "SUV"),
+    M("G-Serisi W464", "W464", 2018, 2026, [E("G 350 d", "Dizel", 286, 100), E("G 500", "Benzin", 422, 100), E("G 63 AMG", "Benzin", 585, 100)], "SUV"),
+    M("V-Serisi W447", "W447", 2014, 2026, [E("V 200 d", "Dizel", 136, 70), E("V 250 d", "Dizel", 190, 70), E("V 300 d", "Dizel", 239, 70)], "MPV"),
+    M("EQC N293", "N293", 2019, 2024, [E("EQC 400", "Elektrik", 408, 0)], "SUV"),
+    M("EQA H243", "H243", 2021, 2026, [E("EQA 250", "Elektrik", 190, 0), E("EQA 350", "Elektrik", 292, 0)], "SUV"),
+    M("EQB X243", "X243", 2021, 2026, [E("EQB 300", "Elektrik", 228, 0), E("EQB 350", "Elektrik", 292, 0)], "SUV"),
+    M("EQE V295", "V295", 2022, 2026, [E("EQE 350", "Elektrik", 292, 0), E("EQE 500", "Elektrik", 408, 0)], "Sedan"),
+    M("EQS V297", "V297", 2021, 2026, [E("EQS 450+", "Elektrik", 333, 0), E("EQS 580", "Elektrik", 523, 0)], "Sedan"),
+]))
+
+# ============================ SMART =========================================
+GROUPS.append(("Smart", "WME", [
+    M("Fortwo 450", "450", 2000, 2007, [E("0.6", "Benzin", 61, 33), E("0.7", "Benzin", 75, 33)], "Hatchback"),
+    M("Fortwo 451", "451", 2007, 2014, [E("1.0", "Benzin", 71, 35), E("0.8 CDI", "Dizel", 54, 33)], "Hatchback"),
+    M("Fortwo 453", "453", 2014, 2024, [E("1.0", "Benzin", 71, 28), E("EQ Fortwo", "Elektrik", 82, 0)], "Hatchback"),
+    M("Forfour 454", "454", 2004, 2006, [E("1.1", "Benzin", 75, 38), E("1.5 CDI", "Dizel", 95, 38)], "Hatchback"),
+    M("Forfour 453", "453", 2014, 2024, [E("1.0", "Benzin", 71, 28), E("EQ Forfour", "Elektrik", 82, 0)], "Hatchback"),
+]))
+
+# ============================ OPEL ==========================================
+GROUPS.append(("Opel", "W0L", [
+    M("Corsa C", "C", 2000, 2006, [E("1.0", "Benzin", 58, 44), E("1.2", "Benzin", 75, 44), E("1.4", "Benzin", 90, 44), E("1.3 CDTI", "Dizel", 70, 44), E("1.7 CDTI", "Dizel", 100, 44)], "Hatchback"),
+    M("Corsa D", "D", 2006, 2014, [E("1.0", "Benzin", 65, 45), E("1.2", "Benzin", 80, 45), E("1.4", "Benzin", 100, 45), E("1.3 CDTI", "Dizel", 75, 45), E("1.7 CDTI", "Dizel", 130, 45)], "Hatchback"),
+    M("Corsa E", "E", 2014, 2019, [E("1.0 ECOTEC", "Benzin", 90, 45), E("1.4", "Benzin", 90, 45), E("1.4 Turbo", "Benzin", 150, 45), E("1.3 CDTI", "Dizel", 95, 45)], "Hatchback"),
+    M("Corsa F", "F", 2019, 2026, [E("1.2", "Benzin", 75, 44), E("1.2 Turbo", "Benzin", 100, 44), E("1.5 Diesel", "Dizel", 102, 44), E("Corsa-e", "Elektrik", 136, 0)], "Hatchback"),
+    M("Astra G", "G", 2000, 2004, [E("1.4", "Benzin", 90, 52), E("1.6", "Benzin", 101, 52), E("1.8", "Benzin", 125, 52), E("1.7 DTI", "Dizel", 75, 52), E("2.0 DTI", "Dizel", 101, 52)], "Hatchback"),
+    M("Astra H", "H", 2004, 2010, [E("1.4", "Benzin", 90, 52), E("1.6", "Benzin", 105, 52), E("1.8", "Benzin", 140, 52), E("1.3 CDTI", "Dizel", 90, 52), E("1.9 CDTI", "Dizel", 120, 52)], "Hatchback"),
+    M("Astra J", "J", 2009, 2015, [E("1.4 Turbo", "Benzin", 140, 56), E("1.6", "Benzin", 115, 56), E("1.6 Turbo", "Benzin", 180, 56), E("1.7 CDTI", "Dizel", 110, 56), E("2.0 CDTI", "Dizel", 165, 56)], "Hatchback"),
+    M("Astra K", "K", 2015, 2022, [E("1.0 Turbo", "Benzin", 105, 48), E("1.4 Turbo", "Benzin", 150, 48), E("1.6 CDTI", "Dizel", 136, 48)], "Hatchback"),
+    M("Astra L", "L", 2021, 2026, [E("1.2 Turbo", "Benzin", 130, 52), E("1.5 Diesel", "Dizel", 122, 52), E("Astra-e", "Elektrik", 156, 0)], "Hatchback"),
+    M("Vectra B", "B", 2000, 2002, [E("1.6", "Benzin", 101, 60), E("1.8", "Benzin", 125, 60), E("2.0", "Benzin", 136, 60), E("2.0 DTI", "Dizel", 101, 60)], "Sedan"),
+    M("Vectra C", "C", 2002, 2009, [E("1.6", "Benzin", 100, 61), E("1.8", "Benzin", 122, 61), E("2.2", "Benzin", 155, 61), E("1.9 CDTI", "Dizel", 120, 61), E("3.0 V6 CDTI", "Dizel", 177, 61)], "Sedan"),
+    M("Insignia A", "A", 2008, 2017, [E("1.4 Turbo", "Benzin", 140, 70), E("1.6 Turbo", "Benzin", 180, 70), E("2.0 Turbo", "Benzin", 220, 70), E("2.0 CDTI", "Dizel", 160, 70)], "Sedan"),
+    M("Insignia B", "B", 2017, 2024, [E("1.5 Turbo", "Benzin", 165, 62), E("2.0 Turbo", "Benzin", 260, 62), E("1.6 CDTI", "Dizel", 136, 62), E("2.0 CDTI", "Dizel", 210, 62)], "Sedan"),
+    M("Zafira A", "A", 2000, 2005, [E("1.6", "Benzin", 101, 58), E("1.8", "Benzin", 125, 58), E("2.0 DTI", "Dizel", 101, 58)], "MPV"),
+    M("Zafira B", "B", 2005, 2011, [E("1.6", "Benzin", 105, 58), E("1.8", "Benzin", 140, 58), E("1.9 CDTI", "Dizel", 120, 58)], "MPV"),
+    M("Zafira C", "C", 2011, 2019, [E("1.4 Turbo", "Benzin", 140, 58), E("1.6 CDTI", "Dizel", 136, 58), E("2.0 CDTI", "Dizel", 170, 58)], "MPV"),
+    M("Meriva A", "A", 2003, 2010, [E("1.4", "Benzin", 90, 53), E("1.6", "Benzin", 105, 53), E("1.3 CDTI", "Dizel", 75, 53)], "MPV"),
+    M("Meriva B", "B", 2010, 2017, [E("1.4", "Benzin", 120, 53), E("1.6 CDTI", "Dizel", 110, 53)], "MPV"),
+    M("Mokka A", "A", 2012, 2019, [E("1.6", "Benzin", 115, 54), E("1.4 Turbo", "Benzin", 140, 54), E("1.7 CDTI", "Dizel", 130, 54)], "SUV"),
+    M("Mokka B", "B", 2020, 2026, [E("1.2 Turbo", "Benzin", 130, 44), E("1.5 Diesel", "Dizel", 110, 44), E("Mokka-e", "Elektrik", 136, 0)], "SUV"),
+    M("Crossland", "X", 2017, 2026, [E("1.2 Turbo", "Benzin", 130, 45), E("1.5 Diesel", "Dizel", 110, 45)], "SUV"),
+    M("Grandland", "X", 2017, 2026, [E("1.2 Turbo", "Benzin", 130, 55), E("1.5 Diesel", "Dizel", 130, 55), E("Grandland PHEV", "Hibrit", 300, 55)], "SUV"),
+    M("Adam", "A", 2013, 2019, [E("1.2", "Benzin", 70, 38), E("1.4", "Benzin", 100, 38), E("1.4 Turbo", "Benzin", 150, 38)], "Hatchback"),
+    M("Omega B", "B", 2000, 2003, [E("2.0", "Benzin", 136, 75), E("2.6 V6", "Benzin", 180, 75), E("2.5 TD", "Dizel", 130, 75)], "Sedan"),
+    M("Frontera B", "B", 2000, 2004, [E("2.2", "Benzin", 136, 70), E("2.2 DTI", "Dizel", 120, 70)], "SUV"),
+    M("Combo C", "C", 2001, 2011, [E("1.4", "Benzin", 90, 52), E("1.3 CDTI", "Dizel", 70, 52)], "Van"),
+    M("Combo D", "D", 2011, 2018, [E("1.4", "Benzin", 95, 60), E("1.6 CDTI", "Dizel", 105, 60)], "Van"),
+]))
+
+# ============================ FORD ==========================================
+FORD_B = [E("1.0 EcoBoost", "Benzin", 100, 42), E("1.5 EcoBoost", "Benzin", 150, 50), E("1.6 Ti-VCT", "Benzin", 125, 50), E("2.0 EcoBoost", "Benzin", 250, 60)]
+FORD_D = [E("1.5 TDCi", "Dizel", 120, 50), E("1.6 TDCi", "Dizel", 115, 50), E("2.0 TDCi", "Dizel", 150, 55)]
+GROUPS.append(("Ford", "WF0", [
+    M("Fiesta IV", "JAS", 2000, 2002, [E("1.25", "Benzin", 75, 40), E("1.4", "Benzin", 90, 40), E("1.8 D", "Dizel", 60, 40)], "Hatchback"),
+    M("Fiesta V", "JH", 2002, 2008, [E("1.25", "Benzin", 70, 42), E("1.4", "Benzin", 80, 42), E("1.6", "Benzin", 100, 42), E("1.4 TDCi", "Dizel", 68, 42)], "Hatchback"),
+    M("Fiesta VI", "JA8", 2008, 2017, [E("1.0", "Benzin", 80, 42), E("1.25", "Benzin", 82, 42), E("1.5 Ti-VCT", "Benzin", 112, 42), E("1.5 TDCi", "Dizel", 95, 42)], "Hatchback"),
+    M("Fiesta VII", "B479", 2017, 2023, [E("1.0 EcoBoost", "Benzin", 100, 42), E("1.5 EcoBoost ST", "Benzin", 200, 42), E("1.5 TDCi", "Dizel", 120, 42)], "Hatchback"),
+    M("Focus I", "DAW", 2000, 2004, [E("1.4", "Benzin", 75, 55), E("1.6", "Benzin", 100, 55), E("1.8", "Benzin", 115, 55), E("1.8 TDCi", "Dizel", 90, 55)], "Hatchback"),
+    M("Focus II", "DA3", 2004, 2011, [E("1.4", "Benzin", 80, 55), E("1.6", "Benzin", 100, 55), E("1.8", "Benzin", 125, 55), E("1.6 TDCi", "Dizel", 109, 55), E("2.0 TDCi", "Dizel", 136, 55)], "Hatchback"),
+    M("Focus III", "DYB", 2011, 2018, FORD_B + FORD_D, "Hatchback"),
+    M("Focus IV", "DEH", 2018, 2026, FORD_B + FORD_D + [E("1.0 EcoBoost MHEV", "Hibrit", 155, 52)], "Hatchback"),
+    M("Mondeo III", "B4Y", 2000, 2007, [E("1.8", "Benzin", 110, 58), E("2.0", "Benzin", 145, 58), E("2.5 V6", "Benzin", 170, 58), E("2.0 TDCi", "Dizel", 115, 58)], "Sedan"),
+    M("Mondeo IV", "BA7", 2007, 2014, [E("1.6", "Benzin", 110, 70), E("2.0", "Benzin", 145, 70), E("2.0 EcoBoost", "Benzin", 203, 70), E("1.8 TDCi", "Dizel", 125, 70), E("2.0 TDCi", "Dizel", 140, 70)], "Sedan"),
+    M("Mondeo V", "CNG", 2014, 2022, [E("1.5 EcoBoost", "Benzin", 160, 62), E("2.0 EcoBoost", "Benzin", 240, 62), E("2.0 TDCi", "Dizel", 150, 62), E("2.0 Hybrid", "Hibrit", 187, 62)], "Sedan"),
+    M("Kuga I", "CBV", 2008, 2012, [E("2.0", "Benzin", 145, 54), E("2.0 TDCi", "Dizel", 136, 54)], "SUV"),
+    M("Kuga II", "C520", 2013, 2019, [E("1.5 EcoBoost", "Benzin", 150, 54), E("2.0 TDCi", "Dizel", 150, 54), E("2.0 TDCi", "Dizel", 180, 54)], "SUV"),
+    M("Kuga III", "DFK", 2020, 2026, [E("1.5 EcoBoost", "Benzin", 150, 54), E("2.0 TDCi", "Dizel", 150, 54), E("2.5 PHEV", "Hibrit", 225, 45)], "SUV"),
+    M("Puma", "J2K", 2019, 2026, [E("1.0 EcoBoost", "Benzin", 125, 42), E("1.0 EcoBoost MHEV", "Hibrit", 155, 42), E("1.5 EcoBoost ST", "Benzin", 200, 42)], "SUV"),
+    M("EcoSport", "JK8", 2014, 2023, [E("1.0 EcoBoost", "Benzin", 125, 52), E("1.5 TDCi", "Dizel", 100, 52), E("2.0", "Benzin", 140, 52)], "SUV"),
+    M("C-Max", "DM2", 2003, 2010, [E("1.6", "Benzin", 100, 55), E("1.8", "Benzin", 125, 55), E("1.6 TDCi", "Dizel", 109, 55), E("2.0 TDCi", "Dizel", 136, 55)], "MPV"),
+    M("Grand C-Max", "DXA", 2010, 2019, [E("1.0 EcoBoost", "Benzin", 125, 60), E("1.6 EcoBoost", "Benzin", 150, 60), E("1.5 TDCi", "Dizel", 120, 60), E("2.0 TDCi", "Dizel", 140, 60)], "MPV"),
+    M("S-Max", "CA1", 2006, 2015, [E("1.6 EcoBoost", "Benzin", 160, 70), E("2.0 EcoBoost", "Benzin", 203, 70), E("1.8 TDCi", "Dizel", 125, 70), E("2.0 TDCi", "Dizel", 140, 70)], "MPV"),
+    M("Galaxy", "CA1", 2006, 2015, [E("1.6 EcoBoost", "Benzin", 160, 70), E("2.0 EcoBoost", "Benzin", 203, 70), E("2.0 TDCi", "Dizel", 140, 70)], "MPV"),
+    M("Transit Connect", "C7", 2002, 2013, [E("1.8 TDCi", "Dizel", 90, 60), E("1.8", "Benzin", 116, 60)], "Van"),
+    M("Transit Custom", "V362", 2012, 2026, [E("2.0 TDCi", "Dizel", 130, 70), E("2.0 EcoBlue", "Dizel", 170, 70), E("2.0 PHEV", "Hibrit", 220, 70)], "Van"),
+    M("Ranger", "T6", 2011, 2026, [E("2.2 TDCi", "Dizel", 160, 80), E("3.2 TDCi", "Dizel", 200, 80), E("2.0 EcoBlue", "Dizel", 213, 80)], "Pickup"),
+    M("Mustang VI", "S550", 2015, 2023, [E("2.3 EcoBoost", "Benzin", 317, 60), E("5.0 V8 GT", "Benzin", 466, 60)], "Coupe"),
+    M("Mustang VII", "S650", 2024, 2026, [E("2.3 EcoBoost", "Benzin", 319, 60), E("5.0 V8 GT", "Benzin", 486, 60)], "Coupe"),
+    M("Explorer", "U625", 2011, 2026, [E("2.3 EcoBoost", "Benzin", 300, 70), E("3.0 V6", "Benzin", 365, 70), E("3.0 PHEV", "Hibrit", 457, 70)], "SUV"),
+    M("Edge", "SMAX", 2015, 2023, [E("2.0 EcoBoost", "Benzin", 245, 70), E("2.0 TDCi", "Dizel", 210, 70), E("2.7 V6 EcoBoost", "Benzin", 330, 70)], "SUV"),
+    M("F-150", "P552", 2015, 2026, [E("2.7 V6 EcoBoost", "Benzin", 325, 98), E("3.5 V6 EcoBoost", "Benzin", 375, 98), E("5.0 V8", "Benzin", 400, 98), E("Lightning EV", "Elektrik", 452, 0)], "Pickup"),
+]))
