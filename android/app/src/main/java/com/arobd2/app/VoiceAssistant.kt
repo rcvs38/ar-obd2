@@ -298,7 +298,7 @@ fun VoiceAssistantButton(
             .scale(scale)
             .clip(CircleShape)
             .background(
-                if (isListening) themeColors.primary else themeColors.surface
+                if (isListening) Color(0xFFFF9F1C) else Color(0xFF141B29)
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -306,7 +306,7 @@ fun VoiceAssistantButton(
         Icon(
             imageVector = if (isListening) Icons.Default.Mic else Icons.Default.MicOff,
             contentDescription = "Voice Assistant",
-            tint = if (isListening) Color.White else themeColors.primary,
+            tint = if (isListening) Color.White else Color(0xFFFF9F1C),
             modifier = Modifier.size(36.dp)
         )
     }
