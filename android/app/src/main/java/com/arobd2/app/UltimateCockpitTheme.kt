@@ -184,7 +184,7 @@ fun ThemeSelector(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(colors.surface)
+            modifier = Modifier.background(colors.androidx.compose.ui.graphics.Color(0xFF141B29))
         ) {
             CockpitTheme.values().forEach { theme ->
                 DropdownMenuItem(
@@ -196,7 +196,7 @@ fun ThemeSelector(
                                 CockpitTheme.DAYLIGHT_BRIGHT -> "☀️ Gündüz Modu"
                                 CockpitTheme.HUD_MIRROR -> "🎯 HUD Ayna"
                             },
-                            color = colors.textPrimary
+                            color = colors.androidx.compose.ui.graphics.Color(0xFFF8FAFC)
                         )
                     },
                     onClick = {
