@@ -231,6 +231,17 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
     var selectedDetail by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    
+    // v2.7.0 Ultimate Cockpit - Tema yönetimi
+    var currentTheme by remember { mutableStateOf(CockpitTheme.CARBON_AMBER) }
+    val themeColors = getThemeColors(currentTheme)
+    
+    // Sesli asistan durumu
+    var showVoiceAssistant by remember { mutableStateOf(false) }
+    var isVoiceListening by remember { mutableStateOf(false) }
+    
+    // HUD modu
+    var hudMode by remember { mutableStateOf(false) }
 
     // ---- EKRANI AÇIK TUT (FLAG_KEEP_SCREEN_ON) ----
     DisposableEffect(Unit) {
@@ -279,32 +290,71 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize()) {
-            // Üst Bar
-            Surface(color = CockpitColors.header, tonalElevation = 0.dp) {
+            // v2.7.0 Ultimate Cockpit - Üst Bar (Tema Seçici + Sesli Asistan)
+            Surface(color = themeColors.surface, tonalElevation = 0.dp) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, null, tint = Color.White)
+                        Icon(Icons.Filled.ArrowBack, null, tint = themeColors.textPrimary)
                     }
-                    Text("🚗 " + T.liveCockpit.get(),
-                        color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black,
+                    Text("🏎️ " + T.liveCockpit.get() + " v2.7.0",
+                        color = themeColors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.weight(1f), maxLines = 2)
-                    // Ekran açık göstergesi
-                    Text("💡", fontSize = 14.sp)
+                    
+                    // Tema Seçici
+                    ThemeSelector(
+                        currentTheme = currentTheme,
+                        onThemeChange = { currentTheme = it }
+                    )
+                    
                     Spacer(Modifier.width(4.dp))
+                    
+                    // Sesli Asistan Butonu
+                    IconButton(
+                        onClick = { showVoiceAssistant = !showVoiceAssistant },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.Mic,
+                            contentDescription = "Voice Assistant",
+                            tint = if (isVoiceListening) themeColors.primary else themeColors.textSecondary
+                        )
+                    }
+                    
+                    Spacer(Modifier.width(4.dp))
+                    
+                    // HUD Modu Toggle
+                    IconButton(
+                        onClick = { hudMode = !hudMode },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Text(if (hudMode) "🎯" else "👁️", fontSize = 16.sp)
+                    }
+                    
+                    Spacer(Modifier.width(4.dp))
+                    
+                    // Sesli Uyarı Toggle
                     Button(
                         onClick = { Prefs.setSound(!Prefs.soundAlerts) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (Prefs.soundAlerts) Color.White else Color(0xFFB0BEC5),
-                            contentColor = CockpitColors.header)
+                            containerColor = if (Prefs.soundAlerts) themeColors.primary else Color(0xFFB0BEC5),
+                            contentColor = Color.White)
                     ) {
                         Text(if (Prefs.soundAlerts) "🔊" else "🔇", fontSize = 13.sp)
                     }
                 }
+            }
+            
+            // v2.7.0 - Sesli Asistan Paneli
+            if (showVoiceAssistant) {
+                VoiceAssistantPanel(
+                    colors = currentTheme,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             // Aktif alarm şeridi (varsa)

@@ -57,16 +57,22 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestPermissions() {
+        // v2.7.0 Ultimate Cockpit - Bluetooth + Ses Kayıt İzinleri
+        val perms = mutableListOf<String>()
+        
         if (Build.VERSION.SDK_INT >= 31) {
-            val perms = arrayOf(
-                Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.BLUETOOTH_CONNECT,
-            )
-            val missing = perms.filter {
-                ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-            }.toTypedArray()
-            if (missing.isNotEmpty()) bluetoothPermLauncher.launch(missing)
+            perms.add(Manifest.permission.BLUETOOTH_SCAN)
+            perms.add(Manifest.permission.BLUETOOTH_CONNECT)
         }
+        
+        // Sesli asistan için mikrofon izni
+        perms.add(Manifest.permission.RECORD_AUDIO)
+        
+        val missing = perms.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }.toTypedArray()
+        
+        if (missing.isNotEmpty()) bluetoothPermLauncher.launch(missing)
     }
 }
 
@@ -109,6 +115,8 @@ sealed class Screen {
     data object DpfService : Screen()
     data object BatteryRegistration : Screen()
     data object SasCalibration : Screen()
+    // v2.7.0 Ultimate Cockpit Edition
+    data object DrivingSummary : Screen()
 }
 
 /** Ana menü tanımı (emoji, anahtar, TR, DE, hedef ekran). */
@@ -230,6 +238,8 @@ fun AROBD2App() {
                     Screen.DpfService -> DpfServiceAdvancedScreen(onBack = { screen = Screen.ServiceMaintenanceMenu })
                     Screen.BatteryRegistration -> BatteryRegistrationScreen(onBack = { screen = Screen.ServiceMaintenanceMenu })
                     Screen.SasCalibration -> SasCalibrationScreen(onBack = { screen = Screen.ServiceMaintenanceMenu })
+                    // v2.7.0 Ultimate Cockpit
+                    Screen.DrivingSummary -> DrivingSummaryScreen(onBack = { screen = Screen.Menu })
                 }
             }
         }
@@ -346,6 +356,8 @@ fun MenuScreen(
 
                 val items = buildList {
                     add(MenuItem("🔴", "dtc", T.dtcMenu.tr, T.dtcMenu.de, Screen.Dtc))
+                    // v2.7.0 Ultimate Cockpit Edition
+                    add(MenuItem("🏁", "summary", "Sürüş Özeti & Eko-Puan", "Fahrtübersicht & Öko-Punkte", Screen.DrivingSummary))
                     // v2.6.0 Pro Edition - Profesyonel Teşhis Modülleri
                     add(MenuItem("🏆", "tuv", "TÜV / AU Muayene Kontrolü", "TÜV / AU Prüfung", Screen.TuvInspection))
                     add(MenuItem("🔢", "mileage", "Kilometre Çapraz Kontrolü", "Kilometerzähler-Prüfung", Screen.MileageCheck))

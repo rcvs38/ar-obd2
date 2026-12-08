@@ -1,0 +1,459 @@
+package com.arobd2.app
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * UltimateCockpitTheme.kt — AR-OBD2 v2.7.0 "Ultimate Cockpit Edition"
+ * 
+ * BMW iDrive / Porsche Taycan / Mercedes MBUX kalitesinde
+ * Premium Otomotiv Arayüzü ve 4 Özel Tema Sistemi
+ * 
+ * 🏎️ 4 PROFESYONEL TEMA:
+ * 1. Karbon & Neon Kehribar (Varsayılan)
+ * 2. Spor Kırmızı Gece Modu
+ * 3. Gündüz Güneş Işığı Modu
+ * 4. Ön Cam HUD (Head-Up Display)
+ */
+
+// ============================================================================
+// TEMA SİSTEMİ
+// ============================================================================
+
+enum class CockpitTheme {
+    CARBON_AMBER,      // Karbon & Neon Kehribar (Varsayılan)
+    SPORT_RED_NIGHT,   // Spor Kırmızı Gece Modu
+    DAYLIGHT_BRIGHT,   // Gündüz Güneş Işığı
+    HUD_MIRROR         // Ön Cam HUD (Ayna Görüntüsü)
+}
+
+object UltimateColors {
+    
+    // KARBON & NEON KEHRIBAR (Varsayılan)
+    object CarbonAmber {
+        val background = Color(0xFF0A0E17)          // Derin Karbon Siyahı
+        val surface = Color(0xFF141B29)             // Yarı saydam modern kart
+        val surfaceVariant = Color(0xFF1A2332)      // Hover/focus
+        val primary = Color(0xFFFF9F1C)             // Parlak Kehribar
+        val secondary = Color(0xFF00E5FF)           // Elektrik Turkuazı
+        val accent = Color(0xFF00FFA3)              // Neon Yeşil
+        val textPrimary = Color(0xFFF0F0F0)         // Beyaz metin
+        val textSecondary = Color(0xFFB0B0B0)       // Gri metin
+        val warning = Color(0xFFFF5722)             // Uyarı kırmızı
+        val success = Color(0xFF4CAF50)             // Başarı yeşil
+        val border = Color(0xFF2A3444)              // İnce kenarlık
+        val borderGlow = Color(0x40FF9F1C)          // Parlama kenarlık
+    }
+    
+    // SPOR KIRMIZI GECE MODU
+    object SportRedNight {
+        val background = Color(0xFF000000)          // Saf siyah
+        val surface = Color(0xFF0D0D0D)             // Hafif siyah kart
+        val surfaceVariant = Color(0xFF1A1A1A)
+        val primary = Color(0xFFFF2A55)             // Yakut kırmızısı
+        val secondary = Color(0xFFFF6B9D)           // Pembe vurgu
+        val accent = Color(0xFFFF1744)              // Neon kırmızı
+        val textPrimary = Color(0xFFFAFAFA)
+        val textSecondary = Color(0xFFBDBDBD)
+        val warning = Color(0xFFFF5252)
+        val success = Color(0xFF69F0AE)
+        val border = Color(0xFF2A2A2A)
+        val borderGlow = Color(0x40FF2A55)
+    }
+    
+    // GÜNDÜZ GÜNEŞ IŞIĞI MODU
+    object DaylightBright {
+        val background = Color(0xFFF5F5F5)          // Açık gri
+        val surface = Color(0xFFFFFFFF)             // Beyaz kart
+        val surfaceVariant = Color(0xFFF0F0F0)
+        val primary = Color(0xFF1976D2)             // Derin mavi
+        val secondary = Color(0xFF0288D1)           // Parlak mavi
+        val accent = Color(0xFF00BCD4)              // Cyan vurgu
+        val textPrimary = Color(0xFF212121)         // Siyah metin
+        val textSecondary = Color(0xFF757575)       // Gri metin
+        val warning = Color(0xFFE53935)
+        val success = Color(0xFF43A047)
+        val border = Color(0xFFE0E0E0)
+        val borderGlow = Color(0x401976D2)
+    }
+    
+    // ÖN CAM HUD (Ayna Görüntüsü)
+    object HudMirror {
+        val background = Color(0xFF000000)          // Tam siyah
+        val surface = Color(0x20FFFFFF)             // Hafif saydam
+        val surfaceVariant = Color(0x30FFFFFF)
+        val primary = Color(0xFF00E5FF)             // Parlak turkuaz
+        val secondary = Color(0xFF00FFA3)           // Neon yeşil
+        val accent = Color(0xFFFF9F1C)              // Kehribar vurgu
+        val textPrimary = Color(0xFFFFFFFF)         // Beyaz metin
+        val textSecondary = Color(0xCCFFFFFF)       // Hafif saydam beyaz
+        val warning = Color(0xFFFF3D00)
+        val success = Color(0xFF00E676)
+        val border = Color(0x40FFFFFF)
+        val borderGlow = Color(0x6000E5FF)
+    }
+}
+
+/**
+ * Aktif tema için renk paletini döndürür
+ */
+fun getThemeColors(theme: CockpitTheme) = when (theme) {
+    CockpitTheme.CARBON_AMBER -> UltimateColors.CarbonAmber
+    CockpitTheme.SPORT_RED_NIGHT -> UltimateColors.SportRedNight
+    CockpitTheme.DAYLIGHT_BRIGHT -> UltimateColors.DaylightBright
+    CockpitTheme.HUD_MIRROR -> UltimateColors.HudMirror
+}
+
+// ============================================================================
+// TEMA SEÇİCİ DROPDOWN
+// ============================================================================
+
+@Composable
+fun ThemeSelector(
+    currentTheme: CockpitTheme,
+    onThemeChange: (CockpitTheme) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = getThemeColors(currentTheme)
+    var expanded by remember { mutableStateOf(false) }
+    
+    Box(modifier = modifier) {
+        // Tema butonu
+        Surface(
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { expanded = !expanded },
+            color = colors.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Tema ikonu (renkli daire)
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(colors.primary)
+                )
+                Text(
+                    when (currentTheme) {
+                        CockpitTheme.CARBON_AMBER -> "🏎️"
+                        CockpitTheme.SPORT_RED_NIGHT -> "🔴"
+                        CockpitTheme.DAYLIGHT_BRIGHT -> "☀️"
+                        CockpitTheme.HUD_MIRROR -> "🎯"
+                    },
+                    fontSize = 16.sp
+                )
+            }
+        }
+        
+        // Dropdown menü
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(colors.surface)
+        ) {
+            CockpitTheme.values().forEach { theme ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            when (theme) {
+                                CockpitTheme.CARBON_AMBER -> "🏎️ Karbon & Kehribar"
+                                CockpitTheme.SPORT_RED_NIGHT -> "🔴 Spor Kırmızı"
+                                CockpitTheme.DAYLIGHT_BRIGHT -> "☀️ Gündüz Modu"
+                                CockpitTheme.HUD_MIRROR -> "🎯 HUD Ayna"
+                            },
+                            color = colors.textPrimary
+                        )
+                    },
+                    onClick = {
+                        onThemeChange(theme)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+// ============================================================================
+// PREMIUM KART BİLEŞENİ
+// ============================================================================
+
+@Composable
+fun PremiumCard(
+    modifier: Modifier = Modifier,
+    colors: Any = UltimateColors.CarbonAmber,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val themeColors = colors as? Any ?: UltimateColors.CarbonAmber
+    val surface = when (themeColors) {
+        is UltimateColors.CarbonAmber -> UltimateColors.CarbonAmber.surface
+        is UltimateColors.SportRedNight -> UltimateColors.SportRedNight.surface
+        is UltimateColors.DaylightBright -> UltimateColors.DaylightBright.surface
+        is UltimateColors.HudMirror -> UltimateColors.HudMirror.surface
+        else -> UltimateColors.CarbonAmber.surface
+    }
+    
+    Surface(
+        modifier = modifier
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        color = surface,
+        shape = RoundedCornerShape(16.dp),
+        shadowElevation = 4.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    UltimateColors.CarbonAmber.borderGlow,
+                    UltimateColors.CarbonAmber.border
+                )
+            )
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            content = content
+        )
+    }
+}
+
+// ============================================================================
+// ANİMASYONLU RADİAL GAUGE (DAİRESEL İBRELİ GÖSTERGE)
+// ============================================================================
+
+@Composable
+fun RadialGauge(
+    value: Float,
+    min: Float = 0f,
+    max: Float = 100f,
+    unit: String = "",
+    label: String = "",
+    colors: Any = UltimateColors.CarbonAmber,
+    warningThreshold: Float? = null,
+    dangerThreshold: Float? = null,
+    modifier: Modifier = Modifier
+) {
+    val themeColors = getThemeColorsObject(colors)
+    
+    // Animasyonlu değer geçişi
+    val animatedValue by animateFloatAsState(
+        targetValue = value,
+        animationSpec = tween(durationMillis = 800, easing = EaseOutCubic),
+        label = "gauge_value"
+    )
+    
+    // Renk geçişi (eşik değerlerine göre)
+    val gaugeColor by animateColorAsState(
+        targetValue = when {
+            dangerThreshold != null && value >= dangerThreshold -> themeColors.warning
+            warningThreshold != null && value >= warningThreshold -> themeColors.accent
+            else -> themeColors.primary
+        },
+        animationSpec = tween(500),
+        label = "gauge_color"
+    )
+    
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // Ana gauge
+        Box(
+            modifier = Modifier.size(120.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val strokeWidth = 12.dp.toPx()
+                val radius = (size.minDimension - strokeWidth) / 2
+                val center = Offset(size.width / 2, size.height / 2)
+                
+                // Arka plan arc (gri)
+                drawArc(
+                    color = themeColors.border,
+                    startAngle = 135f,
+                    sweepAngle = 270f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - radius, center.y - radius),
+                    size = Size(radius * 2, radius * 2),
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+                
+                // Değer arc (renkli)
+                val percentage = ((animatedValue - min) / (max - min)).coerceIn(0f, 1f)
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(gaugeColor, gaugeColor.copy(alpha = 0.6f)),
+                        center = center
+                    ),
+                    startAngle = 135f,
+                    sweepAngle = 270f * percentage,
+                    useCenter = false,
+                    topLeft = Offset(center.x - radius, center.y - radius),
+                    size = Size(radius * 2, radius * 2),
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+                
+                // İbre (needle)
+                val angle = 135f + (270f * percentage)
+                val needleLength = radius * 0.7f
+                val angleRad = Math.toRadians(angle.toDouble())
+                val needleEnd = Offset(
+                    center.x + needleLength * cos(angleRad).toFloat(),
+                    center.y + needleLength * sin(angleRad).toFloat()
+                )
+                
+                drawLine(
+                    brush = Brush.linearGradient(
+                        colors = listOf(themeColors.primary, gaugeColor),
+                        start = center,
+                        end = needleEnd
+                    ),
+                    start = center,
+                    end = needleEnd,
+                    strokeWidth = 4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                
+                // Merkez daire
+                drawCircle(
+                    color = gaugeColor,
+                    radius = 8.dp.toPx(),
+                    center = center
+                )
+            }
+            
+            // Dijital değer gösterimi
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(top = 20.dp)
+            ) {
+                Text(
+                    text = "%.1f".format(animatedValue),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = themeColors.textPrimary
+                )
+                Text(
+                    text = unit,
+                    fontSize = 12.sp,
+                    color = themeColors.textSecondary
+                )
+            }
+        }
+        
+        // Etiket
+        if (label.isNotEmpty()) {
+            Text(
+                text = label,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = themeColors.textSecondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun getThemeColorsObject(colors: Any): UltimateColors.CarbonAmber {
+    return when (colors) {
+        is CockpitTheme -> when (colors) {
+            CockpitTheme.CARBON_AMBER -> UltimateColors.CarbonAmber
+            CockpitTheme.SPORT_RED_NIGHT -> UltimateColors.SportRedNight as UltimateColors.CarbonAmber
+            CockpitTheme.DAYLIGHT_BRIGHT -> UltimateColors.DaylightBright as UltimateColors.CarbonAmber
+            CockpitTheme.HUD_MIRROR -> UltimateColors.HudMirror as UltimateColors.CarbonAmber
+        }
+        else -> UltimateColors.CarbonAmber
+    }
+}
+
+// ============================================================================
+// SPARKLINE (MİNİ CANLI ÇİZGİ GRAFİK)
+// ============================================================================
+
+@Composable
+fun Sparkline(
+    dataPoints: List<Float>,
+    modifier: Modifier = Modifier,
+    color: Color = UltimateColors.CarbonAmber.primary,
+    lineWidth: Float = 2f
+) {
+    Canvas(modifier = modifier.height(40.dp)) {
+        if (dataPoints.size < 2) return@Canvas
+        
+        val min = dataPoints.minOrNull() ?: 0f
+        val max = dataPoints.maxOrNull() ?: 1f
+        val range = max - min
+        
+        if (range == 0f) return@Canvas
+        
+        val stepX = size.width / (dataPoints.size - 1)
+        
+        val path = Path().apply {
+            dataPoints.forEachIndexed { index, value ->
+                val x = index * stepX
+                val y = size.height - ((value - min) / range * size.height)
+                
+                if (index == 0) {
+                    moveTo(x, y)
+                } else {
+                    lineTo(x, y)
+                }
+            }
+        }
+        
+        // Gradient fill altı
+        val fillPath = Path().apply {
+            addPath(path)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        
+        drawPath(
+            path = fillPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    color.copy(alpha = 0.3f),
+                    color.copy(alpha = 0.0f)
+                )
+            )
+        )
+        
+        // Çizgi
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = lineWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}

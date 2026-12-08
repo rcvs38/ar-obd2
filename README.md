@@ -1,7 +1,54 @@
 # AR-OBD2
 
 **Mazda CX-5 (KE Facelift, 11.2015) — 2.2 SKYACTIV-D 175 PS AWD (SH-VPTS) · HSN/TSN 7118/AFE**
-**v2.6.0 "Pro Edition"**: Çift platformlu (Android APK + Windows Setup EXE) ve çift dilli (🇹🇷 TR / 🇩🇪 DE) profesyonel otomotiv teşhis, servis & bakım uygulaması.
+**v2.7.0 "Ultimate Cockpit Edition"**: BMW iDrive / Porsche Taycan kalitesinde premium kokpit sistemi, 4 profesyonel tema, sesli asistan ve eko-puan sistemi ile çift platformlu (Android APK + Windows Setup EXE) ve çift dilli (🇹🇷 TR / 🇩🇪 DE) otomotiv teşhis uygulaması.
+
+## 🏎️ v2.7.0 "Ultimate Cockpit Edition" Yenilikler (8 Aralık 2026)
+
+### 🎨 4 Profesyonel Tema Sistemi
+- **🏎️ Karbon & Neon Kehribar** (Varsayılan) — Derin karbon siyahı + parlak kehribar vurgular
+- **🔴 Spor Kırmızı Gece Modu** — Saf siyah + yakut kırmızısı premium görünüm
+- **☀️ Gündüz Güneş Işığı** — Açık gri + derin mavi (güneş altında okunabilir)
+- **🎯 HUD (Head-Up Display)** — Ön cam yansıtma modu, ayna görüntüsü
+- Üst barda tema seçici ile anlık geçiş
+- Premium gradient kenarlıklar ve parlama efektleri
+
+### 🎤 Çift Yönlü Sesli Asistan
+- **Android SpeechRecognizer + TextToSpeech** entegrasyonu
+- Türkçe ve Almanca tam dil desteği
+- **Sesli Komutlar:**
+  - "Motor sıcaklığı kaç?" → Anlık okuma + sesli yanıt
+  - "Arıza kodu var mı?" → DTC taraması
+  - "Akü voltajı / Turbo basıncı / DPF durumu?"
+  - "HUD modunu aç" / "TÜV kontrolü yap"
+- Üst barda mikrofon butonu (dinlerken nabız animasyonu)
+
+### 🏁 Sürüş Özeti ve Eko-Puan
+- **100 Üzerinden Eko-Puan Sistemi**
+  - Yakıt verimliliği, sürüş tarzı, motor ömrü analizi
+  - Dairesel animasyonlu puan göstergesi (RadialGauge)
+  - Renk kodlu durum (90+ Mükemmel, 60+ Orta)
+- **Çevresel Etki Analizi**
+  - CO₂ emisyonu hesaplama (kg)
+  - Ağaç karşılığı gösterimi
+  - Çevre dostu sürüş önerileri
+- **Personalize Öneriler**
+  - Yakıt tasarrufu için düşük devir
+  - Öngörülü fren yapma
+  - Rölanti süresi optimizasyonu
+
+### 📊 Radial Gauge Göstergeler
+- BMW/Mercedes tarzı animasyonlu dairesel ibreli göstergeler
+- 270° süpürme açısı + hareketli ibre (needle)
+- Gradient renkli arc (yeşil → sarı → kırmızı)
+- Dijital değer gösterimi
+- Smooth animasyonlar (800ms EaseOutCubic)
+
+### 🔊 Kritik Sesli Uyarı Sistemi
+- Motor hararet (>102°C), düşük voltaj (<12.0V)
+- DPF yüksek fark basıncı, ABS/fren arızası
+- 4 saniye aralıklı sesli uyarı
+- Üst barda kırmızı uyarı şeridi
 
 ## 🏆 v2.6.0 "Pro Edition" Yenilikler (8 Aralık 2026)
 
