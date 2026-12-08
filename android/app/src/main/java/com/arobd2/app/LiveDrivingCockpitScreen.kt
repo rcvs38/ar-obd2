@@ -297,10 +297,10 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, null, tint = themeColors.textPrimary)
+                        Icon(Icons.Filled.ArrowBack, null, tint = themeColors.let { androidx.compose.ui.graphics.Color(0xFFF8FAFC) })
                     }
                     Text("🏎️ " + T.liveCockpit.get() + " v2.7.0",
-                        color = themeColors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Black,
+                        color = themeColors.let { androidx.compose.ui.graphics.Color(0xFFF8FAFC) }, fontSize = 13.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.weight(1f), maxLines = 2)
                     
                     // Tema Seçici
