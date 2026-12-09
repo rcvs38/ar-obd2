@@ -59,20 +59,20 @@ enum class CockpitTheme {
 
 object UltimateColors {
     
-    // CARBON & COPPER PRO COCKPIT (v3.0.0)
+    // CARBON & COPPER PRO COCKPIT (v3.1.2 - ORTA TURKUAZ ARKA PLAN)
     object CarbonCopperPro {
-        val background = Color(0xFF0A0E17)          // Derin Karbon Siyahı
-        val surface = Color(0xFF141B29)             // Yarı saydam modern kart
-        val surfaceVariant = Color(0xFF1A2332)      // Hover/focus
-        val primary = Color(0xFFD97724)             // Metalik Bakır/Bronz
+        val background = Color(0xFF0F6B78)          // Canlı Orta Turkuaz (#0F6B78)
+        val surface = Color(0xFF0A3640)             // Koyu Arduvaz-Turkuaz Cam
+        val surfaceVariant = Color(0xFF082B33)      // Daha koyu varyant
+        val primary = Color(0xFFFFB703)             // Parlak Kehribar
         val secondary = Color(0xFF00E5FF)           // Elektrik Mavisi/Cyan
-        val accent = Color(0xFFF59E0B)              // Parlak Bakır Vurgu
-        val textPrimary = Color(0xFFF8FAFC)         // Saf Beyaz
-        val textSecondary = Color(0xFF94A3B8)       // Açık Gri
+        val accent = Color(0xFFE0F7FA)              // Açık Buz Mavisi
+        val textPrimary = Color(0xFFFFFFFF)         // Saf Beyaz (%100 okunaklı)
+        val textSecondary = Color(0xFFE0F7FA)       // Açık Buz Mavisi
         val warning = Color(0xFFEF4444)             // Uyarı kırmızı
         val success = Color(0xFF10B981)             // Başarı yeşil
-        val border = Color(0xFF334155)              // İnce kenarlık
-        val borderGlow = Color(0x40D97724)          // Bakır parlama kenarlık
+        val border = Color(0xFF148291)              // Turkuaz Gradyan
+        val borderGlow = Color(0x40FFB703)          // Kehribar parlama kenarlık
     }
     
     // SPOR KIRMIZI GECE MODU
@@ -156,20 +156,20 @@ data class ThemePalette(
 
 fun paletteFor(theme: CockpitTheme): ThemePalette = when (theme) {
     CockpitTheme.CARBON_COPPER_PRO -> ThemePalette(
-        background = Color(0xFF0A0E17),
-        surface = Color(0xFF141B29),
-        surfaceVariant = Color(0xFF1A2332),
-        primary = Color(0xFFD97724),
-        secondary = Color(0xFF00E5FF),
-        accent = Color(0xFFF59E0B),
-        textPrimary = Color(0xFFF8FAFC),
-        textSecondary = Color(0xFF94A3B8),
+        background = Color(0xFF0F6B78),          // Canlı Orta Turkuaz
+        surface = Color(0xFF0A3640),             // Koyu Arduvaz-Turkuaz Cam
+        surfaceVariant = Color(0xFF082B33),      // Daha koyu varyant
+        primary = Color(0xFFFFB703),             // Parlak Kehribar
+        secondary = Color(0xFF00E5FF),           // Elektrik Mavisi
+        accent = Color(0xFFE0F7FA),              // Açık Buz Mavisi
+        textPrimary = Color(0xFFFFFFFF),         // Saf Beyaz
+        textSecondary = Color(0xFFE0F7FA),       // Açık Buz Mavisi
         warning = Color(0xFFEF4444),
         success = Color(0xFF10B981),
-        border = Color(0xFF334155),
-        borderGlow = Color(0x40D97724),
-        header = Color(0xFFD97724),
-        onHeader = Color(0xFF0A0E17),
+        border = Color(0xFF148291),              // Turkuaz Gradyan
+        borderGlow = Color(0x40FFB703),          // Kehribar parlama
+        header = Color(0xFFFFB703),              // Parlak Kehribar
+        onHeader = Color(0xFF0F6B78),            // Turkuaz üzerine
     )
     CockpitTheme.SPORT_RED_NIGHT -> ThemePalette(
         background = Color(0xFF000000),

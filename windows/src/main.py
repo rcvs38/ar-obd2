@@ -1,5 +1,5 @@
 ﻿"""
-AR-OBD2 v3.1.0 — Windows Masaüstü Uygulaması (Python / PySide6)
+AR-OBD2 v3.1.2 — Windows Masaüstü Uygulaması (Python / PySide6)
 Carbon & Copper Pro Cockpit Edition - Complete Feature & Pro Cockpit
 
 11 Özel Canlı Sürüş Göstergesi + her göstergenin altında "ℹ️ DETAY / AÇIKLAMA"
@@ -1251,7 +1251,7 @@ def vehicle_display(v: dict) -> str:
 # GitHub OTOMATİK GÜNCELLEME (Windows) — Releases API kontrolü
 # ---------------------------------------------------------------------------
 GITHUB_REPO = "rcvs38/ar-obd2"
-APP_VERSION = "3.1.1"
+APP_VERSION = "3.1.2"
 
 
 def check_github_update(callback) -> None:

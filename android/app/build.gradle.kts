@@ -11,9 +11,9 @@ android {
 
     defaultConfig {
         applicationId = "com.arobd2.app"
-        // v3.1.1 için versionCode artırılıyor
-        versionCode = 41
-        versionName = "3.1.1"
+        // v3.1.2 için versionCode artırılıyor
+        versionCode = 42
+        versionName = "3.1.2"
         minSdk = 26
         targetSdk = 35
         vectorDrawables { useSupportLibrary = true }

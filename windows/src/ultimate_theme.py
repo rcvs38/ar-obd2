@@ -15,6 +15,25 @@ from PySide6.QtWidgets import QApplication
 class CockpitTheme:
     """Tema renk paleti"""
     
+    # CARBON & AMBER (Eski uyumluluk için)
+    CARBON_AMBER = {
+        'background': '#0A0E17',
+        'surface': '#141B29',
+        'surface_variant': '#1A2332',
+        'primary': '#D97724',
+        'secondary': '#00E5FF',
+        'accent': '#F59E0B',
+        'text_primary': '#F8FAFC',
+        'text_secondary': '#94A3B8',
+        'warning': '#EF4444',
+        'success': '#10B981',
+        'border': '#334155',
+        'border_glow': 'rgba(217, 119, 36, 0.25)',
+        'copper_gradient_start': '#B85D19',
+        'copper_gradient_mid': '#F59E0B',
+        'copper_gradient_end': '#78350F'
+    }
+    
     # CARBON & COPPER PRO (Varsayılan)
     CARBON_COPPER_PRO = {
         'background': '#0A0E17',
@@ -252,6 +271,7 @@ class ThemeManager:
     
     THEMES = {
         '🚗 Carbon & Copper Pro': 'CARBON_COPPER_PRO',
+        '🟠 Carbon & Amber': 'CARBON_AMBER',
         '🔴 Spor Kırmızı': 'SPORT_RED_NIGHT',
         '☀️ Gündüz Modu': 'DAYLIGHT_BRIGHT',
         '🎯 HUD Ayna': 'HUD_MIRROR'
@@ -263,8 +283,15 @@ class ThemeManager:
     
     def apply_theme(self, theme_name: str):
         """Temayı uygula"""
-        if theme_name not in ['CARBON_COPPER_PRO', 'SPORT_RED_NIGHT', 'DAYLIGHT_BRIGHT', 'HUD_MIRROR']:
-            theme_name = 'CARBON_COPPER_PRO'
+        # Eski tema isimlerini yeni isimlere eşle (geriye uyumluluk)
+        theme_mapping = {
+            'CARBON_AMBER': 'CARBON_AMBER',
+            'CARBON_COPPER_PRO': 'CARBON_COPPER_PRO',
+            'SPORT_RED_NIGHT': 'SPORT_RED_NIGHT',
+            'DAYLIGHT_BRIGHT': 'DAYLIGHT_BRIGHT',
+            'HUD_MIRROR': 'HUD_MIRROR'
+        }
+        theme_name = theme_mapping.get(theme_name, 'CARBON_COPPER_PRO')
         
         self.current_theme = theme_name
         stylesheet = CockpitTheme.get_qss_stylesheet(theme_name)

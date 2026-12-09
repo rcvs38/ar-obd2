@@ -904,14 +904,22 @@ fun MenuScreen(
                 }
             }
             
-            // Alt Navigasyon Barı (Bottom Bar)
-            BottomBar(
-                elmConnected = elmConnected,
-                ecuConnected = ecuConnected,
-                onConnectToggle = onConnectToggle,
-                onModeChange = onModeChange,
-                connectMode = connectMode,
-            )
+            // Alt Navigasyon Barı (Bottom Bar) + Canlı Sürüş Kokpiti Butonu
+            Column(modifier = Modifier.fillMaxWidth()) {
+                BottomBar(
+                    elmConnected = elmConnected,
+                    ecuConnected = ecuConnected,
+                    onConnectToggle = onConnectToggle,
+                    onModeChange = onModeChange,
+                    connectMode = connectMode,
+                )
+                
+                // Canlı Sürüş Kokpiti Butonu (BAĞLAN butonunun altında)
+                LiveCockpitButton(
+                    onClick = { onNavigate(Screen.Cockpit) },
+                    modifier = Modifier.navigationBarsPadding()
+                )
+            }
         }
     }
 }
@@ -1148,15 +1156,17 @@ private fun ModernModuleCard(
                         color = palette.textPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2,
+                        overflow = TextOverflow.Visible,
+                        lineHeight = 14.sp
                     )
                     Text(
                         text = subtitle,
                         color = palette.textSecondary,
                         fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2,
+                        overflow = TextOverflow.Visible,
+                        lineHeight = 11.sp
                     )
                 }
             }
@@ -1325,15 +1335,14 @@ private fun BottomBar(
         tonalElevation = 4.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(bottom = 84.dp) // Samsung navigasyon tuşları için alt boşluk
+            .navigationBarsPadding() // Samsung 3 tuş üstünde
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // Bağlantı Durumu ve Mod Seçici
+            // Bağlantı Durumu ve Mod Seçim Butonları
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1342,7 +1351,8 @@ private fun BottomBar(
                 // Bağlantı Durumu Göstergeleri
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     ConnectionStatusChip(
                         label = "ELM327",
@@ -1356,72 +1366,32 @@ private fun BottomBar(
                     )
                 }
                 
-                // Bağlantı Modu Seçici
-                Surface(
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)),
-                    color = palette.surfaceVariant,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.border)
+                // Bağlantı Modu Seçim Butonları (Bluetooth | Wi-Fi | USB)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.clickable {
-                            val modes = listOf("USB", "BT", "WIFI")
-                            val currentIndex = modes.indexOf(connectMode).coerceAtLeast(0)
-                            val nextIndex = (currentIndex + 1) % modes.size
-                            onModeChange(modes[nextIndex])
-                        },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        val icon = when (connectMode) {
-                            "USB" -> "🔌"
-                            "BT" -> "📱"
-                            "WIFI" -> "📶"
-                            else -> "🔌"
-                        }
-                        Text(
-                            text = icon,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
-                        Text(
-                            text = connectMode,
-                            color = palette.textPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(end = 8.dp, top = 6.dp, bottom = 6.dp)
-                        )
-                    }
+                    ConnectionModeButton(
+                        icon = "📱",
+                        label = "Bluetooth",
+                        selected = connectMode == "BT",
+                        onClick = { onModeChange("BT") },
+                        modifier = Modifier.width(90.dp)
+                    )
+                    ConnectionModeButton(
+                        icon = "📶",
+                        label = "Wi-Fi",
+                        selected = connectMode == "WIFI",
+                        onClick = { onModeChange("WIFI") },
+                        modifier = Modifier.width(90.dp)
+                    )
+                    ConnectionModeButton(
+                        icon = "🔌",
+                        label = "USB",
+                        selected = connectMode == "USB",
+                        onClick = { onModeChange("USB") },
+                        modifier = Modifier.width(90.dp)
+                    )
                 }
-            }
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            // Bağlantı Modu Seçim Butonları
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ConnectionModeButton(
-                    icon = "📱",
-                    label = "Bluetooth",
-                    selected = connectMode == "BT",
-                    onClick = { onModeChange("BT") },
-                    modifier = Modifier.weight(1f)
-                )
-                ConnectionModeButton(
-                    icon = "📶",
-                    label = "Wi-Fi",
-                    selected = connectMode == "WIFI",
-                    onClick = { onModeChange("WIFI") },
-                    modifier = Modifier.weight(1f)
-                )
-                ConnectionModeButton(
-                    icon = "🔌",
-                    label = "USB",
-                    selected = connectMode == "USB",
-                    onClick = { onModeChange("USB") },
-                    modifier = Modifier.weight(1f)
-                )
             }
             
             Spacer(modifier = Modifier.height(12.dp))
@@ -1431,7 +1401,7 @@ private fun BottomBar(
                 onClick = onConnectToggle,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (elmConnected) Color(0xFFEF4444) else palette.primary,
-                    contentColor = if (elmConnected) Color.White else palette.onHeader
+                    contentColor = Color.White
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -1439,9 +1409,9 @@ private fun BottomBar(
                     .height(56.dp)
             ) {
                 Text(
-                    text = if (elmConnected) "BAĞLANTIYI KES" else "BAĞLAN / CONNECT",
+                    text = if (elmConnected) "BAĞLANTIYI KES" else "BAĞLAN / CONNECT OBD2",
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Black
                 )
             }
         }
@@ -1496,13 +1466,13 @@ private fun ConnectionModeButton(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (selected) palette.primary else palette.surfaceVariant,
-            contentColor = if (selected) palette.onHeader else palette.textPrimary
+            contentColor = if (selected) Color.White else palette.textPrimary
         ),
         shape = RoundedCornerShape(10.dp),
-        modifier = modifier.height(48.dp),
+        modifier = modifier.height(52.dp),
         border = androidx.compose.foundation.BorderStroke(
             width = if (selected) 2.dp else 1.dp,
-            color = if (selected) palette.accent else palette.border
+            color = if (selected) palette.success else palette.border
         )
     ) {
         Column(
@@ -1511,13 +1481,74 @@ private fun ConnectionModeButton(
         ) {
             Text(
                 text = icon,
-                fontSize = 16.sp
+                fontSize = 18.sp
             )
             Text(
                 text = label,
-                fontSize = 10.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.Black else FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Visible
             )
+        }
+    }
+}
+
+/**
+ * v3.1.2 — Canlı Sürüş Kokpiti Butonu (BAĞLAN butonunun altında, Samsung 3 tuş üzerinde)
+ */
+@Composable
+private fun LiveCockpitButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = ThemeState.palette
+    
+    Surface(
+        color = palette.surface,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Button(
+            onClick = onClick,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF00E5FF), // Parlak Cyan
+                contentColor = Color(0xFF000000)
+            ),
+            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .height(60.dp),
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 8.dp,
+                pressedElevation = 12.dp
+            )
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "🎯",
+                    fontSize = 24.sp
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "CANLI SÜRÜŞ KOKPİTİ",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 0.5.sp
+                    )
+                    Text(
+                        text = "LIVE DRIVING COCKPIT",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF000000).copy(alpha = 0.7f)
+                    )
+                }
+            }
         }
     }
 }
