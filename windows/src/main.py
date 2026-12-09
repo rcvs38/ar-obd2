@@ -1,5 +1,5 @@
 ﻿"""
-AR-OBD2 v3.1.2 — Windows Masaüstü Uygulaması (Python / PySide6)
+AR-OBD2 v3.1.3 — Windows Masaüstü Uygulaması (Python / PySide6)
 Carbon & Copper Pro Cockpit Edition - Complete Feature & Pro Cockpit
 
 11 Özel Canlı Sürüş Göstergesi + her göstergenin altında "ℹ️ DETAY / AÇIKLAMA"
@@ -355,6 +355,7 @@ class LiveData:
     fuse_suspects: list = field(default_factory=list)
     elm: bool = False
     ecu: bool = False
+    vin: str = ""  # VIN okunduğunda buraya kaydedilir
     # Yeni: Her gösterge için LED durumu (True=Kırmızı/Problem, False=Yeşil/OK)
     battery_led: bool = False
     fault_led: bool = True  # Aktif DTC olduğu için
@@ -1251,7 +1252,7 @@ def vehicle_display(v: dict) -> str:
 # GitHub OTOMATİK GÜNCELLEME (Windows) — Releases API kontrolü
 # ---------------------------------------------------------------------------
 GITHUB_REPO = "rcvs38/ar-obd2"
-APP_VERSION = "3.1.2"
+APP_VERSION = "3.1.3"
 
 
 def check_github_update(callback) -> None:
@@ -2255,9 +2256,10 @@ class MainWindow(QMainWindow):
         for v in self.vdb.get("vehicles", []):
             if v.get("id") == vid:
                 return v
-        return {"brand": "Mazda", "model": "CX-5 (KE Facelift)", "year": "11.2015",
-                "hsn_tsn": "7118/AFE", "engine": "2.2 SKYACTIV-D 175 AWD",
-                "battery": "12V 85-95Ah EFB", "protocol": "ISO 15765-4 CAN"}
+        # Fallback: Hiç araç seçilmemişse boş araç döndür
+        return {"brand": "—", "model": "Araç Seçilmedi / Kein Fahrzeug", "year": "",
+                "hsn_tsn": "—", "engine": "Araç Seç",
+                "battery": "—", "protocol": "—"}
 
     def on_vehicle_changed(self, v: dict) -> None:
         self._apply_lang()
@@ -2295,9 +2297,9 @@ class MainWindow(QMainWindow):
         f = QFont(); f.setPointSize(17); f.setBold(True)
         self.title_lbl.setFont(f)
         hlay.addWidget(self.title_lbl)
-        self.ecu_id_lbl = QLabel("ECU ID: 7E8")
+        self.ecu_id_lbl = QLabel("ELM327: Bağlı Değil")
         fe = QFont(); fe.setPointSize(10); fe.setBold(True)
-        self.ecu_id_lbl.setFont(fe); self.ecu_id_lbl.setStyleSheet("color:#D9F5F8;background:transparent")
+        self.ecu_id_lbl.setFont(fe); self.ecu_id_lbl.setStyleSheet("color:#FFD54F;background:transparent")
         hlay.addWidget(self.ecu_id_lbl)
         hlay.addStretch(1)
         # Araç seç / değiştir
@@ -2403,14 +2405,12 @@ class MainWindow(QMainWindow):
             "QFrame{background:#FFFFFF;border:1px solid #B2EBF2;border-radius:10px;}"
             "QLabel{color:#006064;font-size:12px;}")
         ilay = QHBoxLayout(info); ilay.setContentsMargins(14, 6, 14, 6)
-        vehicles = self.db.get("vehicles", {})
-        active_id = self.db.get("active_vehicle", "mazda_cx5_22d")
-        active_vehicle = vehicles.get(active_id, {})
+        cv = self.current_vehicle()
         
-        self.info_proto = QLabel("OBD2: ISO 15765-4 CAN (11 bit ID, 500 kbaud)")
+        self.info_proto = QLabel("OBD2: Bekleniyor / Waiting")
         self.info_proto.setStyleSheet("font-weight:700;")
-        self.info_vin = QLabel(f"VIN: {active_vehicle.get('make', 'MAZDA')} {active_vehicle.get('model', 'CX-5 KE')} · {active_vehicle.get('hsn_tsn', '7118/AFE')}")
-        self.info_calid = QLabel(f"CALID: {active_vehicle.get('engine', 'SH-VPTS-2.2D-175AWD')}")
+        self.info_vin = QLabel(f"VIN: Bekleniyor / N/A")
+        self.info_calid = QLabel(f"Seçili Araç: {cv.get('brand', '—')} {cv.get('model', '—')}")
         ilay.addWidget(self.info_proto); ilay.addStretch(1)
         ilay.addWidget(self.info_vin); ilay.addStretch(1); ilay.addWidget(self.info_calid)
         root.addWidget(info)
@@ -3140,7 +3140,13 @@ class MainWindow(QMainWindow):
         t = SafeDict(TEXT[self.lang])
         self.setWindowTitle(t["app"] + " — " + t["sub"])
         self.title_lbl.setText("AR-OBD2")
-        self.ecu_id_lbl.setText("ECU ID: 7E8")
+        # ELM327 bağlantı durumunu üst barda göster
+        if self.data.elm:
+            self.ecu_id_lbl.setText("ELM327: BAĞLI / CONNECTED ✓")
+            self.ecu_id_lbl.setStyleSheet("color:#4CAF50;background:transparent;font-weight:800")
+        else:
+            self.ecu_id_lbl.setText("ELM327: BAĞLI DEĞİL / NOT CONNECTED")
+            self.ecu_id_lbl.setStyleSheet("color:#FFD54F;background:transparent;font-weight:800")
         self.elm_lbl.setText(t["elm"] + (" ✓ " + t["connected"] if self.data.elm else " ✗ " + t["not_connected"]))
         self.ecu_lbl.setText(t["ecu"] + (" ✓ " + t["connected"] if self.data.ecu else " ✗ " + t["not_connected"]))
         self.con_btn.setText(t["disconnect"] if self.data.elm else t["connect"])
@@ -3161,6 +3167,22 @@ class MainWindow(QMainWindow):
             v = self.current_vehicle()
             prefix = "🚘 SEÇİLİ ARAÇ" if self.lang == "tr" else "🚘 GEWÄHLTES FAHRZEUG"
             self.vehicle_banner.setText(f"{prefix}: {vehicle_display(v)}")
+        
+        # ---- Alt durum çubuğunu güncelle (dinamik VIN, protokol, seçili araç) ----
+        if hasattr(self, "info_proto"):
+            protocol = "Bekleniyor / Waiting" if not self.data.elm else "ISO 15765-4 CAN (11 bit, 500 kbaud)"
+            self.info_proto.setText(f"OBD2: {protocol}")
+        if hasattr(self, "info_vin"):
+            vin_text = "VIN: Bekleniyor / N/A"
+            if self.data.elm and hasattr(self.data, "vin") and self.data.vin:
+                vin_text = f"VIN: {self.data.vin}"
+            self.info_vin.setText(vin_text)
+        if hasattr(self, "info_calid"):
+            v = self.current_vehicle()
+            brand = v.get("brand", "—")
+            model = v.get("model", "—")
+            engine = v.get("engine", "—")
+            self.info_calid.setText(f"Seçili Araç: {brand} {model} · {engine}")
         if hasattr(self, "cockpit_vehicle_label"):
             v = self.current_vehicle()
             self.cockpit_vehicle_label.setText("🚘 " + vehicle_display(v))

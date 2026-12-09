@@ -88,7 +88,10 @@ object Prefs {
 
     fun setVehicle(id: String) {
         selectedVehicleId = id
-        Vehicles.byId(id)?.let { lastBrand = it.brand } ?: run { }
+        Vehicles.byId(id)?.let { 
+            lastBrand = it.brand 
+            // Reaktif güncelleme: selectedVehicleId değiştiği için tüm ekranlar otomatik güncellenir
+        } ?: run { }
         sp?.edit()?.putString("vehicle_id", id)?.apply()
         if (lastBrand.isNotBlank()) sp?.edit()?.putString("last_brand", lastBrand)?.apply()
     }
