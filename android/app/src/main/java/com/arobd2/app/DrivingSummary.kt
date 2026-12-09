@@ -114,47 +114,14 @@ fun DrivingSummaryScreen(
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = themeColors.background
                 )
-            )
-        },
         containerColor = Color(0xFF0A0E17)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(pad)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            
-            // Eko-Puan Kartı
+    ) { pad ->
+        Column(modifier = Modifier.fillMaxSize().padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             EcoScoreCard(
-                score = ecoScore,
-                colors = UltimateColors.CarbonAmber
-            )
-            
-            // Sürüş İstatistikleri
-            DrivingStatsGrid(
-                summaryData = summaryData,
-                colors = UltimateColors.CarbonAmber
-            )
-            
-            // Çevresel Etki
-            EnvironmentalImpactCard(
-                fuelUsed = (summaryData.distanceKm * summaryData.avgFuelConsumption) / 100,
-                co2Kg = ((summaryData.distanceKm * summaryData.avgFuelConsumption) / 100) * 2.31f, // Yakıt -> CO2
-        colors = UltimateColors.CarbonAmber,
-            )
-            
-            // Öneriler
-            DrivingRecommendationsCard(
-                summaryData = summaryData,
-        colors = UltimateColors.CarbonAmber,
-            )
         }
     }
 }
-
-@Composable
-fun EcoScoreCard(score: Int, colors: UltimateColors.CarbonAmber) {
+            fun EcoScoreCard(score: Int, colors: UltimateColors.CarbonAmber) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
