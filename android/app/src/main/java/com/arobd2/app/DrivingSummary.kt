@@ -121,7 +121,7 @@ fun DrivingSummaryScreen(
         }
     }
 }
-            fun EcoScoreCard(score: Int, colors: UltimateColors.CarbonAmber) {
+            fun EcoScoreCard(score: Int, colors: UltimateColorScheme) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -186,7 +186,7 @@ fun DrivingSummaryScreen(
 }
 
 @Composable
-fun CircularScoreIndicator(score: Int, colors: UltimateColors.CarbonAmber) {
+fun CircularScoreIndicator(score: Int, colors: UltimateColorScheme) {
     val animatedScore by animateFloatAsState(
         targetValue = score.toFloat(),
         animationSpec = tween(durationMillis = 1500, easing = EaseOutCubic),
@@ -234,7 +234,7 @@ fun CircularScoreIndicator(score: Int, colors: UltimateColors.CarbonAmber) {
 }
 
 @Composable
-fun DrivingStatsGrid(summaryData: DrivingSummaryData, colors: UltimateColors.CarbonAmber) {
+fun DrivingStatsGrid(summaryData: DrivingSummaryData, colors: UltimateColorScheme) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             L8("📊 Sürüş İstatistikleri", "📊 Fahrstatistiken").get(),
@@ -310,7 +310,7 @@ fun StatCard(
     icon: String,
     value: String,
     label: String,
-    colors: UltimateColors.CarbonAmber,
+    colors: UltimateColorScheme,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -340,7 +340,7 @@ fun StatCard(
 }
 
 @Composable
-fun EnvironmentalImpactCard(fuelUsed: Float, co2Kg: Float, colors: UltimateColors.CarbonAmber) {
+fun EnvironmentalImpactCard(fuelUsed: Float, co2Kg: Float, colors: UltimateColorScheme) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -405,7 +405,7 @@ fun EnvironmentalImpactCard(fuelUsed: Float, co2Kg: Float, colors: UltimateColor
 }
 
 @Composable
-fun DrivingRecommendationsCard(summaryData: DrivingSummaryData, colors: UltimateColors.CarbonAmber) {
+fun DrivingRecommendationsCard(summaryData: DrivingSummaryData, colors: UltimateColorScheme) {
     val recommendations = buildList {
         if (summaryData.avgFuelConsumption > 8) {
             add(L8(
@@ -467,7 +467,7 @@ fun DrivingRecommendationsCard(summaryData: DrivingSummaryData, colors: Ultimate
     }
 }
 
-private fun getScoreColor(score: Int, colors: UltimateColors.CarbonAmber) = when {
+private fun getScoreColor(score: Int, colors: UltimateColorScheme) = when {
     score >= 80 -> colors.success
     score >= 60 -> colors.accent
     score >= 40 -> Color(0xFFFF9800)
