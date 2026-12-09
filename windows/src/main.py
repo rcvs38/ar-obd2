@@ -1,6 +1,6 @@
 ﻿"""
-AR-OBD2 — Windows Masaüstü Uygulaması (Python / PySide6)
-Mazda CX-5 (KE) 2.2 SKYACTIV-D 175 AWD (HSN/TSN 7118/AFE)
+AR-OBD2 v3.0.0 — Windows Masaüstü Uygulaması (Python / PySide6)
+Carbon & Copper Pro Cockpit Edition
 
 11 Özel Canlı Sürüş Göstergesi + her göstergenin altında "ℹ️ DETAY / AÇIKLAMA"
 butonu, ⚡ Sigorta Kontrol & Tespit (3 kutu haritası + belirti bulucu),
@@ -88,7 +88,7 @@ class SafeDict(dict):
 # ---------------------------------------------------------------------------
 TEXT = {
     "tr": {
-        "app": "AR-OBD2", "sub": "Mazda CX-5 · 2.2 SKYACTIV-D 175 AWD · 7118/AFE",
+        "app": "AR-OBD2", "sub": "Carbon & Copper Pro Cockpit Edition",
         "cockpit": "🚗 CANLI SÜRÜŞ KOKPİTİ (LIVE DRIVING)",
         "fuse_menu": "⚡ SİGORTA KONTROL & TESPİT (SICHERUNGEN)",
         "dash_menu": "📊 Özelleştirilebilir Kadranlar (Min/Max)",
@@ -142,7 +142,7 @@ TEXT = {
         "no_fuse": "Sigorta bulunamadı.",
     },
     "de": {
-        "app": "AR-OBD2", "sub": "Mazda CX-5 · 2.2 SKYACTIV-D 175 AWD · 7118/AFE",
+        "app": "AR-OBD2", "sub": "Carbon & Copper Pro Cockpit Edition",
         "cockpit": "🚗 LIVE-DRIVING-COCKPIT (LIVE FAHREN)",
         "fuse_menu": "⚡ SICHERUNGEN DIAGNOSE",
         "dash_menu": "📊 Anpassbare Anzeigen (Min/Max)",
@@ -1251,7 +1251,7 @@ def vehicle_display(v: dict) -> str:
 # GitHub OTOMATİK GÜNCELLEME (Windows) — Releases API kontrolü
 # ---------------------------------------------------------------------------
 GITHUB_REPO = "rcvs38/ar-obd2"
-APP_VERSION = "2.8.0"
+APP_VERSION = "3.0.0"
 
 
 def check_github_update(callback) -> None:

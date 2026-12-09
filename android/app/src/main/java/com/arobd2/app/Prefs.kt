@@ -35,7 +35,7 @@ object Prefs {
     var lastBrand by mutableStateOf("")
     var vehicleVin by mutableStateOf("")
     var autoCaptureEnabled by mutableStateOf(true)
-    var themeName by mutableStateOf("CARBON_AMBER")
+    var themeName by mutableStateOf("CARBON_COPPER_PRO")
     var wifiHost by mutableStateOf("192.168.0.10")
     var wifiPort by mutableStateOf(35000)
     var btAddress by mutableStateOf("")
@@ -62,7 +62,7 @@ object Prefs {
         lastBrand = p.getString("last_brand", "") ?: ""
         vehicleVin = p.getString("vehicle_vin", "") ?: ""
         autoCaptureEnabled = p.getBoolean("auto_capture_enabled", true)
-        themeName = p.getString("theme_name", "CARBON_AMBER") ?: "CARBON_AMBER"
+        themeName = p.getString("theme_name", "CARBON_COPPER_PRO") ?: "CARBON_COPPER_PRO"
         wifiHost = p.getString("wifi_host", "192.168.0.10") ?: "192.168.0.10"
         wifiPort = p.getInt("wifi_port", 35000)
         btAddress = p.getString("bt_address", "") ?: ""

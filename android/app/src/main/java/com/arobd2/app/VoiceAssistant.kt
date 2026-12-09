@@ -268,12 +268,12 @@ class VoiceAssistantManager(
 fun VoiceAssistantButton(
     isListening: Boolean,
     onClick: () -> Unit,
-    colors: Any = UltimateColors.CarbonAmber,
+    colors: Any = UltimateColors.CarbonCopperPro,
     modifier: Modifier = Modifier
 ) {
     val themeColors = when (colors) {
         is CockpitTheme -> getThemeColors(colors)
-        else -> UltimateColors.CarbonAmber
+        else -> UltimateColors.CarbonCopperPro
     }
     
     // Nabız animasyonu (dinlerken)

@@ -1,9 +1,9 @@
 """
-AR-OBD2 v2.7.0 "Ultimate Cockpit Edition"
+AR-OBD2 v3.0.0 "Carbon & Copper Pro Cockpit Edition"
 Windows PySide6 Tema Sistemi
 
 4 Profesyonel Tema:
-1. Karbon & Neon Kehribar (Varsayılan)
+1. Carbon & Copper Pro (Varsayılan)
 2. Spor Kırmızı Gece Modu
 3. Gündüz Güneş Işığı Modu
 4. Ön Cam HUD (Head-Up Display)
@@ -15,20 +15,23 @@ from PySide6.QtWidgets import QApplication
 class CockpitTheme:
     """Tema renk paleti"""
     
-    # KARBON & NEON KEHRIBAR (Varsayılan)
-    CARBON_AMBER = {
+    # CARBON & COPPER PRO (Varsayılan)
+    CARBON_COPPER_PRO = {
         'background': '#0A0E17',
         'surface': '#141B29',
         'surface_variant': '#1A2332',
-        'primary': '#FF9F1C',
+        'primary': '#D97724',
         'secondary': '#00E5FF',
-        'accent': '#00FFA3',
-        'text_primary': '#F0F0F0',
-        'text_secondary': '#B0B0B0',
-        'warning': '#FF5722',
-        'success': '#4CAF50',
-        'border': '#2A3444',
-        'border_glow': 'rgba(255, 159, 28, 0.25)'
+        'accent': '#F59E0B',
+        'text_primary': '#F8FAFC',
+        'text_secondary': '#94A3B8',
+        'warning': '#EF4444',
+        'success': '#10B981',
+        'border': '#334155',
+        'border_glow': 'rgba(217, 119, 36, 0.25)',
+        'copper_gradient_start': '#B85D19',
+        'copper_gradient_mid': '#F59E0B',
+        'copper_gradient_end': '#78350F'
     }
     
     # SPOR KIRMIZI GECE MODU
@@ -80,9 +83,9 @@ class CockpitTheme:
     }
     
     @staticmethod
-    def get_qss_stylesheet(theme_name='CARBON_AMBER'):
+    def get_qss_stylesheet(theme_name='CARBON_COPPER_PRO'):
         """QSS stylesheet oluştur"""
-        theme = getattr(CockpitTheme, theme_name, CockpitTheme.CARBON_AMBER)
+        theme = getattr(CockpitTheme, theme_name, CockpitTheme.CARBON_COPPER_PRO)
         
         return f"""
         /* AR-OBD2 v2.7.0 Ultimate Cockpit - {theme_name} */
@@ -248,7 +251,7 @@ class ThemeManager:
     """Tema yöneticisi"""
     
     THEMES = {
-        '🏎️ Karbon & Kehribar': 'CARBON_AMBER',
+        '🚗 Carbon & Copper Pro': 'CARBON_COPPER_PRO',
         '🔴 Spor Kırmızı': 'SPORT_RED_NIGHT',
         '☀️ Gündüz Modu': 'DAYLIGHT_BRIGHT',
         '🎯 HUD Ayna': 'HUD_MIRROR'
@@ -256,12 +259,12 @@ class ThemeManager:
     
     def __init__(self, app: QApplication):
         self.app = app
-        self.current_theme = 'CARBON_AMBER'
+        self.current_theme = 'CARBON_COPPER_PRO'
     
     def apply_theme(self, theme_name: str):
         """Temayı uygula"""
-        if theme_name not in ['CARBON_AMBER', 'SPORT_RED_NIGHT', 'DAYLIGHT_BRIGHT', 'HUD_MIRROR']:
-            theme_name = 'CARBON_AMBER'
+        if theme_name not in ['CARBON_COPPER_PRO', 'SPORT_RED_NIGHT', 'DAYLIGHT_BRIGHT', 'HUD_MIRROR']:
+            theme_name = 'CARBON_COPPER_PRO'
         
         self.current_theme = theme_name
         stylesheet = CockpitTheme.get_qss_stylesheet(theme_name)
@@ -269,4 +272,4 @@ class ThemeManager:
     
     def get_theme_colors(self):
         """Aktif tema renklerini al"""
-        return getattr(CockpitTheme, self.current_theme, CockpitTheme.CARBON_AMBER)
+        return getattr(CockpitTheme, self.current_theme, CockpitTheme.CARBON_COPPER_PRO)

@@ -51,7 +51,7 @@ private val textSecondary = androidx.compose.ui.graphics.Color(0xFF94A3B8)
 // ============================================================================
 
 enum class CockpitTheme {
-    CARBON_AMBER,      // Karbon & Neon Kehribar (Varsayılan)
+    CARBON_COPPER_PRO, // Carbon & Copper Pro Cockpit (Varsayılan)
     SPORT_RED_NIGHT,   // Spor Kırmızı Gece Modu
     DAYLIGHT_BRIGHT,   // Gündüz Güneş Işığı
     HUD_MIRROR         // Ön Cam HUD (Ayna Görüntüsü)
@@ -59,20 +59,20 @@ enum class CockpitTheme {
 
 object UltimateColors {
     
-    // KARBON & NEON KEHRIBAR (Varsayılan)
-    object CarbonAmber {
+    // CARBON & COPPER PRO COCKPIT (v3.0.0)
+    object CarbonCopperPro {
         val background = Color(0xFF0A0E17)          // Derin Karbon Siyahı
         val surface = Color(0xFF141B29)             // Yarı saydam modern kart
         val surfaceVariant = Color(0xFF1A2332)      // Hover/focus
-        val primary = Color(0xFFFF9F1C)             // Parlak Kehribar
-        val secondary = Color(0xFF00E5FF)           // Elektrik Turkuazı
-        val accent = Color(0xFF00FFA3)              // Neon Yeşil
-        val textPrimary = Color(0xFFF0F0F0)         // Beyaz metin
-        val textSecondary = Color(0xFFB0B0B0)       // Gri metin
-        val warning = Color(0xFFFF5722)             // Uyarı kırmızı
-        val success = Color(0xFF4CAF50)             // Başarı yeşil
-        val border = Color(0xFF2A3444)              // İnce kenarlık
-        val borderGlow = Color(0x40FF9F1C)          // Parlama kenarlık
+        val primary = Color(0xFFD97724)             // Metalik Bakır/Bronz
+        val secondary = Color(0xFF00E5FF)           // Elektrik Mavisi/Cyan
+        val accent = Color(0xFFF59E0B)              // Parlak Bakır Vurgu
+        val textPrimary = Color(0xFFF8FAFC)         // Saf Beyaz
+        val textSecondary = Color(0xFF94A3B8)       // Açık Gri
+        val warning = Color(0xFFEF4444)             // Uyarı kırmızı
+        val success = Color(0xFF10B981)             // Başarı yeşil
+        val border = Color(0xFF334155)              // İnce kenarlık
+        val borderGlow = Color(0x40D97724)          // Bakır parlama kenarlık
     }
     
     // SPOR KIRMIZI GECE MODU
@@ -128,7 +128,7 @@ object UltimateColors {
  * Aktif tema için renk paletini döndürür
  */
 fun getThemeColors(theme: CockpitTheme) = when (theme) {
-    CockpitTheme.CARBON_AMBER -> UltimateColors.CarbonAmber
+    CockpitTheme.CARBON_COPPER_PRO -> UltimateColors.CarbonCopperPro
     CockpitTheme.SPORT_RED_NIGHT -> UltimateColors.SportRedNight
     CockpitTheme.DAYLIGHT_BRIGHT -> UltimateColors.DaylightBright
     CockpitTheme.HUD_MIRROR -> UltimateColors.HudMirror
@@ -155,20 +155,20 @@ data class ThemePalette(
 )
 
 fun paletteFor(theme: CockpitTheme): ThemePalette = when (theme) {
-    CockpitTheme.CARBON_AMBER -> ThemePalette(
+    CockpitTheme.CARBON_COPPER_PRO -> ThemePalette(
         background = Color(0xFF0A0E17),
         surface = Color(0xFF141B29),
         surfaceVariant = Color(0xFF1A2332),
-        primary = Color(0xFFFF9F1C),
+        primary = Color(0xFFD97724),
         secondary = Color(0xFF00E5FF),
-        accent = Color(0xFF00FFA3),
-        textPrimary = Color(0xFFF0F0F0),
-        textSecondary = Color(0xFFB0B0B0),
-        warning = Color(0xFFFF5722),
-        success = Color(0xFF4CAF50),
-        border = Color(0xFF2A3444),
-        borderGlow = Color(0x40FF9F1C),
-        header = Color(0xFFFF9F1C),
+        accent = Color(0xFFF59E0B),
+        textPrimary = Color(0xFFF8FAFC),
+        textSecondary = Color(0xFF94A3B8),
+        warning = Color(0xFFEF4444),
+        success = Color(0xFF10B981),
+        border = Color(0xFF334155),
+        borderGlow = Color(0x40D97724),
+        header = Color(0xFFD97724),
         onHeader = Color(0xFF0A0E17),
     )
     CockpitTheme.SPORT_RED_NIGHT -> ThemePalette(
@@ -226,7 +226,7 @@ fun paletteFor(theme: CockpitTheme): ThemePalette = when (theme) {
  * Tüm ekranlar `CockpitColors` üzerinden bu state'i okur; tema değişince anında recompose olur.
  */
 object ThemeState {
-    var current by mutableStateOf(CockpitTheme.CARBON_AMBER)
+    var current by mutableStateOf(CockpitTheme.CARBON_COPPER_PRO)
         private set
 
     val palette: ThemePalette get() = paletteFor(current)
@@ -239,7 +239,7 @@ object ThemeState {
 
     fun syncFromPrefs() {
         current = runCatching { CockpitTheme.valueOf(Prefs.themeName) }
-            .getOrDefault(CockpitTheme.CARBON_AMBER)
+            .getOrDefault(CockpitTheme.CARBON_COPPER_PRO)
     }
 }
 
@@ -278,7 +278,7 @@ fun ThemeSelector(
                 )
                 Text(
                     when (currentTheme) {
-                        CockpitTheme.CARBON_AMBER -> "🏎️"
+                        CockpitTheme.CARBON_COPPER_PRO -> "🚗"
                         CockpitTheme.SPORT_RED_NIGHT -> "🔴"
                         CockpitTheme.DAYLIGHT_BRIGHT -> "☀️"
                         CockpitTheme.HUD_MIRROR -> "🎯"
@@ -305,7 +305,7 @@ fun ThemeSelector(
                     text = {
                         Text(
                             when (theme) {
-                                CockpitTheme.CARBON_AMBER -> "🏎️ Karbon & Neon Kehribar"
+                                CockpitTheme.CARBON_COPPER_PRO -> "🚗 Carbon & Copper Pro"
                                 CockpitTheme.SPORT_RED_NIGHT -> "🔴 Spor Kırmızı Gece"
                                 CockpitTheme.DAYLIGHT_BRIGHT -> "☀️ Gündüz Güneş Işığı"
                                 CockpitTheme.HUD_MIRROR -> "🎯 Ön Cam HUD Ayna"
@@ -500,7 +500,7 @@ fun RadialGauge(
 fun Sparkline(
     dataPoints: List<Float>,
     modifier: Modifier = Modifier,
-    color: Color = UltimateColors.CarbonAmber.primary,
+    color: Color = UltimateColors.CarbonCopperPro.primary,
     lineWidth: Float = 2f
 ) {
     Canvas(modifier = modifier.height(40.dp)) {

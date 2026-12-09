@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,7 +26,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -363,70 +365,134 @@ private fun VehicleBanner(
 ) {
     val v = Prefs.selectedVehicle
     val palette = ThemeState.palette
-    Surface(color = palette.header, tonalElevation = 0.dp) {
+    
+    Surface(
+        color = palette.background,
+        tonalElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("🚘", fontSize = 17.sp)
-            Spacer(Modifier.width(5.dp))
-            Column(Modifier.weight(1f)) {
-                val modelClean = v.model.replace(Regex("\\s*\\(.*?\\)"), "").trim()
-                val engineClean = v.engine.replace(Regex("\\s*\\(.*?\\)"), "").trim()
-                Text("${T.selectedVehicle.get()}: ${v.brand} ${modelClean}",
-                    color = palette.onHeader, fontSize = 10.sp, fontWeight = FontWeight.Black,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("(${v.year} | ${v.hsnTsn}) $engineClean",
-                    color = palette.onHeader.copy(alpha = 0.78f), fontSize = 9.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Button(
-                onClick = onVehicleClick,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.surface, contentColor = palette.primary)
+            // SOL TARAF: AR-OBD2 Amblemi + Seçili Araç Adı
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
             ) {
-                Text("🚘 " + T.changeVehicle.get(), fontSize = 9.sp, fontWeight = FontWeight.Black,
-                    maxLines = 1)
-            }
-            Spacer(Modifier.width(3.dp))
-
-            // v2.7.1 — Tema Değiştir
-            ThemeSelector(
-                currentTheme = ThemeState.current,
-                onThemeChange = { ThemeState.set(it) }
-            )
-            Spacer(Modifier.width(3.dp))
-
-            // v2.7.1 — Sesli Asistan Mikrofonu
-            Surface(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onMicClick),
-                color = if (isListening) palette.primary else palette.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, palette.primary)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("🎤", fontSize = 16.sp)
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            brush = Brush.linearGradient(
+                                colors = listOf(palette.primary, palette.accent)
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "AR",
+                        color = palette.onHeader,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    val modelClean = v.model.replace(Regex("\\s*\\(.*?\\)"), "").trim()
+                    Text(
+                        text = "AR-OBD2 | ${v.brand} ${modelClean}",
+                        color = palette.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "(${v.year} | ${v.hsnTsn}) ${v.engine}",
+                        color = palette.textSecondary,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
-            Spacer(Modifier.width(3.dp))
-
-            IconButton(onClick = onAdminClick, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Filled.Settings, null, tint = palette.onHeader, modifier = Modifier.size(18.dp))
-            }
-            // Reaktif dil değiştirici
-            Button(
-                onClick = { Lang.toggle() },
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.surface, contentColor = palette.primary)
+            
+            // SAĞ TARAF: Tema Seçici + Sesli Asistan + Dil + Ayarlar
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(if (Lang.isDE) "🇩🇪 DE" else "🇹🇷 TR",
-                    fontSize = 10.sp, fontWeight = FontWeight.Black)
+                // Tema Değiştirici
+                ThemeSelector(
+                    currentTheme = ThemeState.current,
+                    onThemeChange = { ThemeState.set(it) },
+                    modifier = Modifier
+                )
+                
+                // Sesli Asistan Mikrofonu
+                Surface(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onMicClick),
+                    color = if (isListening) palette.primary else palette.surface,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isListening) palette.accent else palette.border
+                    ),
+                    shadowElevation = if (isListening) 8.dp else 2.dp
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (isListening) "🔴" else "🎤",
+                            fontSize = 16.sp
+                        )
+                    }
+                }
+                
+                // Dil Değiştirici (TR/DE/EN)
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { Lang.toggle() },
+                    color = palette.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.border)
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = when (Lang.current) {
+                                "tr" -> "🇹🇷 TR"
+                                "de" -> "🇩🇪 DE"
+                                else -> "🇬🇧 EN"
+                            },
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary
+                        )
+                    }
+                }
+                
+                // Ayarlar İkonu
+                IconButton(
+                    onClick = onAdminClick,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Settings,
+                        contentDescription = null,
+                        tint = palette.textPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
@@ -488,77 +554,159 @@ fun MenuScreen(
     connectMode: String,
     onNavigate: (Screen) -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
-        Column(Modifier.fillMaxSize()) {
-            TurquoiseHeader(elmConnected, ecuConnected, onNavigate)
-
+    val palette = ThemeState.palette
+    
+    Box(Modifier.fillMaxSize().background(palette.background)) {
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Modern Automotive Dashboard - Üst Hero Kartı
             Column(
-                Modifier.weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // v2.6.0 Pro: Ana ekran bağlantı durumu kartı
-                ConnectionStatusMainCard(
+                VehicleHeroCard(
                     elmConnected = elmConnected,
                     ecuConnected = ecuConnected,
-                    onClick = { onNavigate(Screen.ConnectionCenter) }
+                    onConnectClick = onConnectToggle,
+                    onConnectionCenter = { onNavigate(Screen.ConnectionCenter) }
                 )
-                
-                // v2.6.0 Pro: Ağ durumu rozeti
-                NetworkStatusBadge(modifier = Modifier.align(Alignment.End))
-                
-                BigMenuButton(
-                    text = T.liveCockpit.get(),
-                    color = CockpitColors.header,
-                    contentColor = CockpitColors.onHeader,
-                    onClick = { onNavigate(Screen.Cockpit) }
-                )
-
-                val items = buildList {
-                    add(MenuItem("🔴", "dtc", T.dtcMenu.tr, T.dtcMenu.de, Screen.Dtc))
-                    // v2.7.0 Ultimate Cockpit Edition
-                    add(MenuItem("🏁", "summary", "Sürüş Özeti & Eko-Puan", "Fahrtübersicht & Öko-Punkte", Screen.DrivingSummary))
-                    // v2.6.0 Pro Edition - Profesyonel Teşhis Modülleri
-                    add(MenuItem("🏆", "tuv", "TÜV / AU Muayene Kontrolü", "TÜV / AU Prüfung", Screen.TuvInspection))
-                    add(MenuItem("🔢", "mileage", "Kilometre Çapraz Kontrolü", "Kilometerzähler-Prüfung", Screen.MileageCheck))
-                    add(MenuItem("💉", "injector", "Enjektör & Turbo Monitör", "Einspritz- & Turbo Monitor", Screen.InjectorTurboMonitor))
-                    add(MenuItem("🔧", "service", "Servis & Bakım Fonksiyonları", "Service & Wartungsfunktionen", Screen.ServiceMaintenanceMenu))
-                    // Standart özellikler
-                    add(MenuItem("⚙️", "admin", T.settings.tr, T.settings.de, Screen.Admin))
-                    add(MenuItem("🚘", "car", T.vehicleSelect.tr, T.vehicleSelect.de, Screen.VehicleSelect))
-                    add(MenuItem("🔍", "buy", T.purchaseCheck.tr, T.purchaseCheck.de, Screen.PurchaseCheck))
-                    add(MenuItem("✅", "checkin", "Tam Araç Check-In", "Komplett-Fahrzeug-Check-In", Screen.FullCheckIn))
-                    add(MenuItem("🌙", "hud", T.nightHud.tr, T.nightHud.de, Screen.NightHud))
-                    add(MenuItem("📒", "book", T.serviceBook.tr, T.serviceBook.de, Screen.ServiceBook))
-                    add(MenuItem("🔌", "connection", "Bağlantı Merkezi (BT/WLAN/USB)", "Verbindungszentrale (BT/WLAN/USB)", Screen.ConnectionCenter))
-                    add(MenuItem("📶", "adapter", T.adapterTest.tr, T.adapterTest.de, Screen.AdapterTest))
-                    add(MenuItem("📄", "report", T.reportExport.tr, T.reportExport.de, Screen.Report))
-                    add(MenuItem("📊", "dash", T.customizeDash.tr, T.customizeDash.de, Screen.Dashboard))
-                    add(MenuItem("📈", "live", "Canlı Veri & Grafik",
-                        "Live-Daten & Diagramm", Screen.LiveData))
-                    add(MenuItem("🌡️", "sensors", T.allSensors.tr, T.allSensors.de, Screen.Sensors))
-                    add(MenuItem("🧊", "freeze", T.freezeFrame.tr, T.freezeFrame.de, Screen.Freeze))
-                    add(MenuItem("🔋", "batt", T.batteryTest.tr, T.batteryTest.de, Screen.Battery))
-                    add(MenuItem("⚡", "fuse", T.fuseMenu.tr, T.fuseMenu.de, Screen.Fuse))
-                    add(MenuItem("🧹", "dpf", T.dpfService.tr, T.dpfService.de, Screen.Dpf))
-                    add(MenuItem("🖥️", "im", T.imReadiness.tr, T.imReadiness.de, Screen.Im))
-                    add(MenuItem("🔬", "mode06", "Sürekli Olmayan İzleyiciler",
-                        "Nicht-kontinuierliche Monitore", Screen.Mode06))
-                    add(MenuItem("💨", "o2", T.o2Test.tr, T.o2Test.de, Screen.O2))
-                    add(MenuItem("🏎️", "accel", T.accelTest.tr, T.accelTest.de, Screen.Accel))
-                    add(MenuItem("⛽", "fuel", "Yakıt & Yolculuk",
-                        "Kraftstoff & Fahrt", Screen.FuelTrip))
-                    add(MenuItem("💾", "log", T.dataLog.tr, T.dataLog.de, Screen.Logger))
-                    add(MenuItem("🪪", "vin", T.vehicleInfo.tr, T.vehicleInfo.de, Screen.Vehicle))
-                    add(MenuItem("🖥️", "term", "OBD2 / Hex Terminali",
-                        "OBD2 / Hex-Terminal", Screen.Terminal))
-                }
-                MenuGrid(items) { item -> onNavigate(item.screen) }
-                VehicleInfoCard()
-                Spacer(Modifier.height(12.dp))
             }
-
+            
+            // 2 Sütunlu Modern Grid Kartlar
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Ana Modül Kartları
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "🔴",
+                        title = T.dtcMenu.get(),
+                        subtitle = "Arıza Kodları & Çözümleri",
+                        color = Color(0xFF3B82F6), // Mavi
+                        onClick = { onNavigate(Screen.Dtc) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "🎯",
+                        title = T.liveCockpit.get(),
+                        subtitle = "Canlı Sürüş Kokpiti",
+                        color = palette.primary, // Bakır
+                        onClick = { onNavigate(Screen.Cockpit) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "📊",
+                        title = "TÜV / AU Kontrolü",
+                        subtitle = "Muayene Hazırlık Testi",
+                        color = Color(0xFF10B981), // Yeşil
+                        onClick = { onNavigate(Screen.TuvInspection) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "🚗",
+                        title = "Sürüş & Eko-Puan",
+                        subtitle = "Yakıt Verimliliği Analizi",
+                        color = Color(0xFFF59E0B), // Turuncu
+                        onClick = { onNavigate(Screen.DrivingSummary) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "💉",
+                        title = "Enjektör & Turbo",
+                        subtitle = "Performans Monitörü",
+                        color = Color(0xFF06B6D4), // Turkuaz
+                        onClick = { onNavigate(Screen.InjectorTurboMonitor) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "⚡",
+                        title = "Sigorta & Elektrik",
+                        subtitle = "Fuse Bulucu & Testi",
+                        color = Color(0xFFEF4444), // Kırmızı
+                        onClick = { onNavigate(Screen.Fuse) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "🔧",
+                        title = "Servis & Bakım",
+                        subtitle = "Bakım Fonksiyonları",
+                        color = Color(0xFF8B5CF6), // Mor
+                        onClick = { onNavigate(Screen.ServiceMaintenanceMenu) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "📋",
+                        title = "Tam Check-In",
+                        subtitle = "Araç Tarama & Rapor",
+                        color = Color(0xFF8B5CF6), // Mor
+                        onClick = { onNavigate(Screen.FullCheckIn) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                // Diğer Özellikler
+                Text(
+                    text = "Diğer Özellikler",
+                    color = palette.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "📈",
+                        title = "Canlı Veri & Grafik",
+                        subtitle = "Real-time Sensörler",
+                        color = palette.secondary, // Cyan
+                        onClick = { onNavigate(Screen.LiveData) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "🔍",
+                        title = "Araç Seçimi",
+                        subtitle = "Marka/Model/VIN",
+                        color = Color(0xFF6B7280), // Gri
+                        onClick = { onNavigate(Screen.VehicleSelect) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            
+            // Alt Navigasyon Barı (Bottom Bar)
             BottomBar(
                 elmConnected = elmConnected,
                 ecuConnected = ecuConnected,
@@ -571,50 +719,250 @@ fun MenuScreen(
 }
 
 @Composable
-private fun TurquoiseHeader(elmConnected: Boolean, ecuConnected: Boolean, onNavigate: (Screen) -> Unit) {
+private fun VehicleHeroCard(
+    elmConnected: Boolean,
+    ecuConnected: Boolean,
+    onConnectClick: () -> Unit,
+    onConnectionCenter: () -> Unit,
+) {
     val palette = ThemeState.palette
-    Surface(color = palette.header, tonalElevation = 0.dp) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ar_logo),
-                contentDescription = "AR-OBD2",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+    val v = Prefs.selectedVehicle
+    
+    Surface(
+        color = palette.surface,
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = 8.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(palette.borderGlow, palette.border)
             )
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("AR-OBD2", color = palette.onHeader, fontSize = 19.sp, fontWeight = FontWeight.Black)
-                Text("ECU ID: 7E8" + if (ecuConnected) "  ●" else "",
-                    color = palette.onHeader.copy(alpha = 0.8f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Araç Bilgisi Satırı
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    val modelClean = v.model.replace(Regex("\\s*\\(.*?\\)"), "").trim()
+                    Text(
+                        text = "${v.brand} ${modelClean}",
+                        color = palette.textPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${v.year} | ${v.hsnTsn} | ${v.engine}",
+                        color = palette.textSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                
+                // Bağlantı Durumu Rozetleri
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (elmConnected) Color(0xFF10B981) 
+                                else Color(0xFFEF4444)
+                            )
+                    )
+                    Text(
+                        text = if (elmConnected) "ELM327" else "KOPUK",
+                        color = palette.textSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (ecuConnected) Color(0xFF3B82F6) 
+                                else Color(0xFF6B7280)
+                            )
+                    )
+                    Text(
+                        text = if (ecuConnected) "ECU" else "ECU",
+                        color = palette.textSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
-            IconButton(onClick = { onNavigate(Screen.Cockpit) }) {
-                Icon(Icons.Filled.LocalGasStation, null, tint = palette.onHeader)
-            }
-            IconButton(onClick = { onNavigate(Screen.Admin) }) {
-                Icon(Icons.Filled.Settings, null, tint = palette.onHeader)
+            
+            Spacer(modifier = Modifier.height(16.dp))
+            
+            // Bağlantı Butonu ve Akü Voltajı
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Akü Voltajı Göstergesi
+                Surface(
+                    color = palette.surfaceVariant,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(Color.Yellow, Color(0xFFF59E0B))
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "🔋",
+                                fontSize = 10.sp
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Akü Voltajı",
+                                color = palette.textSecondary,
+                                fontSize = 10.sp
+                            )
+                            Text(
+                                text = if (elmConnected) "12.6 V" else "N/A",
+                                color = palette.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+                
+                // Bağlan Butonu
+                Button(
+                    onClick = onConnectClick,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primary,
+                        contentColor = palette.onHeader
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1.5f).height(48.dp)
+                ) {
+                    Text(
+                        text = if (elmConnected) "BAĞLANTIYI KES" else "ADAPTÖRE BAĞLAN",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2
+                    )
+                }
+                
+                // Bağlantı Merkezi Butonu
+                IconButton(
+                    onClick = onConnectionCenter,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.surfaceVariant)
+                ) {
+                    Icon(
+                        Icons.Filled.Link,
+                        contentDescription = null,
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BigMenuButton(
-    text: String,
+private fun ModernModuleCard(
+    icon: String,
+    title: String,
+    subtitle: String,
     color: Color,
-    contentColor: Color = Color.White,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Button(
+    val palette = ThemeState.palette
+    
+    Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(64.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contentColor)
+        color = palette.surface,
+        shape = RoundedCornerShape(16.dp),
+        shadowElevation = 4.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(color.copy(alpha = 0.3f), palette.border)
+            )
+        ),
+        modifier = modifier
     ) {
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center, maxLines = 2)
+        Column(
+            modifier = Modifier.padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(color.copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = icon,
+                        fontSize = 16.sp
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = title,
+                        color = palette.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        color = palette.textSecondary,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -772,51 +1120,136 @@ private fun BottomBar(
     onModeChange: (String) -> Unit,
     connectMode: String,
 ) {
-    Surface(color = CockpitColors.card, tonalElevation = 0.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusPill(T.elm.get() + " ",
-                    if (elmConnected) T.connected.get() else T.notConnected.get(),
-                    if (elmConnected) CockpitColors.green else CockpitColors.acc)
-                Spacer(Modifier.width(8.dp))
-                StatusPill(T.ecu.get() + " ",
-                    if (ecuConnected) T.connected.get() else T.notConnected.get(),
-                    if (ecuConnected) CockpitColors.green else CockpitColors.acc)
-                Spacer(Modifier.weight(1f))
-                val modes = listOf("USB", "BT", "WIFI")
-                var modeIdx by remember { mutableStateOf(modes.indexOf(connectMode).coerceAtLeast(0)) }
-                TextButton(onClick = {
-                    modeIdx = (modeIdx + 1) % modes.size
-                    onModeChange(modes[modeIdx])
-                }) {
-                    Text(modes[modeIdx], color = CockpitColors.header, fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp)
+    val palette = ThemeState.palette
+    
+    Surface(
+        color = palette.surface,
+        tonalElevation = 4.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(bottom = 84.dp) // Samsung navigasyon tuşları için alt boşluk
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            // Bağlantı Durumu ve Mod Seçici
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                // Bağlantı Durumu Göstergeleri
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ConnectionStatusChip(
+                        label = "ELM327",
+                        connected = elmConnected,
+                        color = if (elmConnected) Color(0xFF10B981) else Color(0xFFEF4444)
+                    )
+                    ConnectionStatusChip(
+                        label = "ECU",
+                        connected = ecuConnected,
+                        color = if (ecuConnected) Color(0xFF3B82F6) else Color(0xFF6B7280)
+                    )
+                }
+                
+                // Bağlantı Modu Seçici
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)),
+                    color = palette.surfaceVariant,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.border)
+                ) {
+                    Row(
+                        modifier = Modifier.clickable {
+                            val modes = listOf("USB", "BT", "WIFI")
+                            val currentIndex = modes.indexOf(connectMode).coerceAtLeast(0)
+                            val nextIndex = (currentIndex + 1) % modes.size
+                            onModeChange(modes[nextIndex])
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val icon = when (connectMode) {
+                            "USB" -> "🔌"
+                            "BT" -> "📱"
+                            "WIFI" -> "📶"
+                            else -> "🔌"
+                        }
+                        Text(
+                            text = icon,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                        Text(
+                            text = connectMode,
+                            color = palette.textPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(end = 8.dp, top = 6.dp, bottom = 6.dp)
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            
+            Spacer(modifier = Modifier.height(12.dp))
+            
+            // Bağlan/Kes Butonu
             Button(
                 onClick = onConnectToggle,
-                modifier = Modifier.fillMaxWidth().height(64.dp),
-                shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (elmConnected) CockpitColors.acc else CockpitColors.green)
+                    containerColor = if (elmConnected) Color(0xFFEF4444) else palette.primary,
+                    contentColor = if (elmConnected) Color.White else palette.onHeader
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
             ) {
-                Text(if (elmConnected) T.disconnect.get() else T.connect.get(),
-                    fontWeight = FontWeight.Black, fontSize = 15.sp)
+                Text(
+                    text = if (elmConnected) "BAĞLANTIYI KES" else "CONNECT OBD2",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
 }
 
 @Composable
-private fun StatusPill(label: String, value: String, color: Color) {
-    Row(
-        Modifier.background(CockpitColors.panel2, RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun ConnectionStatusChip(
+    label: String,
+    connected: Boolean,
+    color: Color
+) {
+    val palette = ThemeState.palette
+    
+    Surface(
+        color = palette.surfaceVariant,
+        shape = RoundedCornerShape(10.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, palette.border)
     ) {
-        Box(Modifier.size(8.dp).background(color, RoundedCornerShape(50)))
-        Spacer(Modifier.width(5.dp))
-        Text("$label $value", color = CockpitColors.txt, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(color)
+            )
+            Text(
+                text = "$label: ${if (connected) "✓" else "✗"}",
+                color = palette.textPrimary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }

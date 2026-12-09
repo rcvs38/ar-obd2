@@ -1,6 +1,6 @@
 @echo off
 REM ============================================================================
-REM AR-OBD2 - Windows Derleme Betigi (PyInstaller -> AR-OBD2.exe)
+REM AR-OBD2 v3.0.0 - Windows Derleme Betigi (PyInstaller -> AR-OBD2.exe)
 REM Kullanim:
 REM   1) Python 3.10+ kurulu olmali
 REM   2) pip install pyside6 pyserial pyinstaller

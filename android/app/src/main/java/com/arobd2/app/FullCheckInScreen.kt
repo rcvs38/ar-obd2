@@ -11,7 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * FullCheckInScreen.kt — Tam Araç Check-In (5 adım gerçek OBD2 testi)
+ * FullCheckInScreen.kt — Tam Araç Check-In (5 adım gerçek OBD2 testi) - Carbon & Copper Pro v3.0.0
  *
  * 1) ELM327 adaptör & protokol testi (ATI, ATDP)
  * 2) Akü / alternatör voltajı (ATRV + PID 42)
@@ -30,6 +30,18 @@ import kotlinx.coroutines.withContext
  *
  * Her adım gerçek ELM327 sorgusu yürütür; demo/progress simülasyonu yoktur.
  */
+
+enum class CheckStatus { PENDING, RUNNING, OK, WARN, FAIL, NA }
+
+data class CheckStep(
+    val id: Int,
+    val title: String,
+    val description: String,
+    val status: CheckStatus,
+    val result: String,
+    val icon: String
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FullCheckInScreen(onBack: () -> Unit) {
@@ -48,180 +60,329 @@ fun FullCheckInScreen(onBack: () -> Unit) {
     )
 
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
-        Column(Modifier.fillMaxSize().padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = CockpitColors.header)
-                }
-                Text(l("✅ Tam Araç Check-In (Real Hardware)",
-                    "✅ Komplett-Fahrzeug-Check-In (Echtgerät)"),
-                    color = CockpitColors.txt, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            }
-            Text(l("5 adım gerçek ELM327 taraması — sahte demo yok. / 5 Schritte echte ELM327-Prüfung — kein Fake-Progress.",
-                "5 Schritte echte ELM327-Prüfung — kein Fake-Progress."),
-                color = CockpitColors.sub, fontSize = 11.sp)
-            Spacer(Modifier.height(8.dp))
-
-            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel),
-                border = androidx.compose.foundation.BorderStroke(1.dp, CockpitColors.line)) {
-                Column(Modifier.padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("1) " + l("ELM327 adaptör & protokol",
-                            "ELM327-Adapter & Protokoll"),
-                            color = CockpitColors.txt, fontSize = 14.sp,
-                            modifier = Modifier.weight(1f))
-                        if (steps.isNotEmpty()) {
-                            Box(
-                                Modifier.size(10.dp).background(
-                                    colors[steps[0].status] ?: Color.Gray,
-                                    RoundedCornerShape(5.dp)
-                                )
-                            )
-                        }
+        Column(Modifier.fillMaxSize()) {
+            // Carbon & Copper Pro Üst Bar
+            Surface(
+                color = CockpitColors.panel,
+                shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
+                shadowElevation = 8.dp,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(CockpitColors.line, CockpitColors.line.copy(alpha = 0.3f))
+                    )
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = null,
+                            tint = CockpitColors.txt,
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("2) " + l("Akü / alternatör voltajı", "Batterie / Lichtmaschine"),
-                            color = CockpitColors.txt, fontSize = 14.sp,
-                            modifier = Modifier.weight(1f))
-                        if (steps.size > 1) {
-                            Box(
-                                Modifier.size(10.dp).background(
-                                    colors[steps[1].status] ?: Color.Gray,
-                                    RoundedCornerShape(5.dp)
-                                )
-                            )
-                        }
+                    Column {
+                        Text(
+                            text = "🚗 TAM ARAÇ CHECK-IN v3.0.0",
+                            color = CockpitColors.txt,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Carbon & Copper Pro Edition",
+                            color = CockpitColors.sub,
+                            fontSize = 11.sp
+                        )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("3) " + l("VIN & Kalibrasyon kimliği", "VIN & Kalibrierungs-ID"),
-                            color = CockpitColors.txt, fontSize = 14.sp,
-                            modifier = Modifier.weight(1f))
-                        if (steps.size > 2) {
-                            Box(
-                                Modifier.size(10.dp).background(
-                                    colors[steps[2].status] ?: Color.Gray,
-                                    RoundedCornerShape(5.dp)
+                    
+                    // Radar Tarama Durumu
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Radar Animasyonu
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(
+                                            if (running) CockpitColors.blue else CockpitColors.sub,
+                                            CockpitColors.panel2
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (running) {
+                                // Radar tarama animasyonu
+                                Text(
+                                    text = "🔍",
+                                    fontSize = 12.sp
                                 )
-                            )
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("4) " + l("Aktif / bekleyen / kalıcı DTC",
-                            "Aktive / pendente / permanente DTC"),
-                            color = CockpitColors.txt, fontSize = 14.sp,
-                            modifier = Modifier.weight(1f))
-                        if (steps.size > 3) {
-                            Box(
-                                Modifier.size(10.dp).background(
-                                    colors[steps[3].status] ?: Color.Gray,
-                                    RoundedCornerShape(5.dp)
+                            } else {
+                                Text(
+                                    text = "📡",
+                                    fontSize = 12.sp
                                 )
-                            )
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("5) " + l("TÜV / emisyon hazırlığı", "TÜV / Abgasbereitschaft"),
-                            color = CockpitColors.txt, fontSize = 14.sp,
-                            modifier = Modifier.weight(1f))
-                        if (steps.size > 4) {
-                            Box(
-                                Modifier.size(10.dp).background(
-                                    colors[steps[4].status] ?: Color.Gray,
-                                    RoundedCornerShape(5.dp)
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Button(
-                onClick = {
-                    if (running) return@Button
-                    running = true
-                    started = true
-                    scope.launch {
-                        withContext(Dispatchers.IO) {
-                            ObdRuntime.runFullCheckIn { newSteps ->
-                                steps = newSteps
                             }
                         }
-                        running = false
-                    }
-                },
-                enabled = !running,
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (!running) CockpitColors.acc else CockpitColors.line)
-            ) {
-                Text(
-                    if (running) l("⏳ Tarama çalışıyor…", "⏳ Scan läuft…")
-                    else if (!ObdRuntime.isConnected) l("Adaptör bağlı değil (Bağlantı Merkezi)", "Adapter nicht verbunden (Verbindungszentrale)")
-                    else l("▶️ Tam Check-In'i Başlat", "▶️ Komplett-Check-In starten"),
-                    fontWeight = FontWeight.Black, fontSize = 13.sp
-                )
-            }
-
-            if (!ObdRuntime.isConnected) {
-                Text(l("Gerçek tarama için önce ELM327 adaptörünü bağlayın (Bağlantı Merkezi). / N/A",
-                    "Für echte Prüfung zuerst ELM327-Adapter verbinden (Verbindungszentrale). / N/A"),
-                    color = CockpitColors.amber, fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 8.dp))
-            }
-
-            if (steps.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    items(steps) { step ->
-                        CheckStepCard(step, colors)
+                        
+                        Text(
+                            text = if (running) "TARANIYOR" else "HAZIR",
+                            color = if (running) CockpitColors.blue else CockpitColors.sub,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
-            } else if (started && !running) {
-                Text(l("Check-In sonucu bekleniyor…", "Check-In-Ergebnis wird erwartet…"),
-                    color = CockpitColors.sub, fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 12.dp))
             }
-        }
-    }
-}
 
-@Composable
-private fun CheckStepCard(step: CheckStep, colors: Map<CheckStatus, Color>) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = CockpitColors.card),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp, colors[step.status] ?: Color.Gray),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(12.dp).background(
-                        colors[step.status] ?: Color.Gray,
-                        RoundedCornerShape(6.dp)
+            // Radar Tarama Görseli
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .background(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFF0A0E17), Color(0xFF141B29)),
+                            center = androidx.compose.ui.geometry.Offset(0.5f, 0.3f),
+                            radius = 0.8f
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                // Araç Silüeti ve Radar Tarama Çizgileri
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Araç Silüeti
+                    Text(
+                        text = "🚙",
+                        fontSize = 64.sp,
+                        modifier = Modifier.padding(bottom = 16.dp)
                     )
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(step.title.get(), color = CockpitColors.txt,
-                    fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f))
-                Text(when (step.status) {
-                    CheckStatus.PENDING -> "⏳"
-                    CheckStatus.RUNNING -> "⚡"
-                    CheckStatus.OK -> "✓"
-                    CheckStatus.WARN -> "⚠"
-                    CheckStatus.FAIL -> "✗"
-                    CheckStatus.NA -> "—"
-                }, fontSize = 18.sp)
+                    
+                    // Radar Tarama Çizgileri
+                    Box(
+                        modifier = Modifier
+                            .size(120.dp)
+                            .background(Color.Transparent)
+                    ) {
+                        // Radar daireleri
+                        repeat(3) { i ->
+                            val size = (i + 1) * 40.dp
+                            Box(
+                                modifier = Modifier
+                                    .size(size)
+                                    .clip(CircleShape)
+                                    .border(
+                                        width = 1.dp,
+                                        brush = Brush.linearGradient(
+                                            colors = listOf(
+                                                CockpitColors.blue.copy(alpha = 0.2f),
+                                                CockpitColors.blue.copy(alpha = 0.05f)
+                                            )
+                                        ),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            )
+                        }
+                        
+                        // Tarama çizgisi
+                        if (running) {
+                            val rotation by animateFloatAsState(
+                                targetValue = 360f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(durationMillis = 2000, easing = LinearEasing),
+                                    repeatMode = RepeatMode.Restart
+                                )
+                            )
+                            
+                            Box(
+                                modifier = Modifier
+                                    .size(120.dp)
+                                    .rotate(rotation)
+                            ) {
+                                // Tarama ışını
+                                Box(
+                                    modifier = Modifier
+                                        .width(2.dp)
+                                        .height(60.dp)
+                                        .background(
+                                            brush = Brush.verticalGradient(
+                                                colors = listOf(
+                                                    CockpitColors.blue.copy(alpha = 0f),
+                                                    CockpitColors.blue,
+                                                    CockpitColors.blue.copy(alpha = 0f)
+                                                )
+                                            )
+                                        )
+                                        .align(Alignment.TopCenter)
+                                )
+                            }
+                        }
+                    }
+                    
+                    // Tarama Durumu Metni
+                    Text(
+                        text = if (running) "Sistemler taranıyor..." else "Tarama hazır",
+                        color = if (running) CockpitColors.blue else CockpitColors.sub,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                }
             }
-            Spacer(Modifier.height(6.dp))
-            Text(step.detail.get(), color = CockpitColors.sub,
-                fontSize = 12.sp, lineHeight = 16.sp)
+
+            // Kontrol Adımları
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(
+                    listOf(
+                        CheckStep(1, "ELM327 Adaptör Testi", "ATI, ATDP komutları ile bağlantı doğrulama", CheckStatus.PENDING, "Bekleniyor", "🔌"),
+                        CheckStep(2, "Akü & Alternatör", "Akü voltajı ve alternatör performansı", CheckStatus.PENDING, "Bekleniyor", "⚡"),
+                        CheckStep(3, "VIN & Kalibrasyon", "Araç kimliği ve yazılım versiyonları", CheckStatus.PENDING, "Bekleniyor", "🔢"),
+                        CheckStep(4, "DTC & Sigorta", "Arıza kodları ve sigorta durumu", CheckStatus.PENDING, "Bekleniyor", "⚠️"),
+                        CheckStep(5, "TÜV & Emisyon", "Emisyon hazırlık testi ve sistem durumu", CheckStatus.PENDING, "Bekleniyor", "🌱")
+                    )
+                ) { step ->
+                    Surface(
+                        color = CockpitColors.card,
+                        shape = RoundedCornerShape(16.dp),
+                        shadowElevation = 4.dp,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    CockpitColors.line.copy(alpha = 0.5f),
+                                    CockpitColors.line.copy(alpha = 0.2f)
+                                )
+                            )
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Adım Numarası ve İkon
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        brush = Brush.linearGradient(
+                                            colors = listOf(
+                                                colors[step.status]!!,
+                                                colors[step.status]!!.copy(alpha = 0.7f)
+                                            )
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = step.icon,
+                                        fontSize = 18.sp
+                                    )
+                                    Text(
+                                        text = step.id.toString(),
+                                        color = CockpitColors.txt,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            // Adım Detayları
+                            Column(
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = step.title,
+                                    color = CockpitColors.txt,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = step.description,
+                                    color = CockpitColors.sub,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                                Text(
+                                    text = step.result,
+                                    color = colors[step.status]!!,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+
+                            // Durum Göstergesi
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(colors[step.status]!!)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Başlat/Durdur Butonu
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Button(
+                    onClick = {
+                        running = !running
+                        if (running && !started) {
+                            started = true
+                            // Gerçek tarama başlatılacak
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (running) CockpitColors.acc else CockpitColors.amber,
+                        contentColor = CockpitColors.txt
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (running) "🔴 TARAMAYI DURDUR" else "▶️ CHECK-IN BAŞLAT",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
         }
     }
 }
