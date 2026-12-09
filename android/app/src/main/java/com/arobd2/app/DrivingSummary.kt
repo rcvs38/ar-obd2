@@ -116,8 +116,7 @@ fun DrivingSummaryScreen(
                 )
             )
         },
-        containerColor = themeColors.background
-    ) { pad ->
+        containerColor = Color(0xFF0A0E17)
         Column(
             modifier = Modifier
                 .fillMaxSize()
