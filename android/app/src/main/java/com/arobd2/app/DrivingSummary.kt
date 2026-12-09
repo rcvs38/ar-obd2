@@ -215,7 +215,7 @@ fun CircularScoreIndicator(score: Int, colors: UltimateColorScheme) {
             animatedScore >= 80 -> colors.success
             animatedScore >= 60 -> colors.accent
             animatedScore >= 40 -> Color(0xFFFF9800)
-            else -> colors.warning
+            else -> Color(0xFFEF4444)
         }
         
         drawArc(
@@ -387,7 +387,7 @@ fun EnvironmentalImpactCard(fuelUsed: Float, co2Kg: Float, colors: UltimateColor
                     "%.2f kg".format(co2Kg),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = colors.warning
+                    color = Color(0xFFEF4444)
                 )
             }
             
@@ -471,8 +471,7 @@ private fun getScoreColor(score: Int, colors: UltimateColorScheme) = when {
     score >= 80 -> colors.success
     score >= 60 -> colors.accent
     score >= 40 -> Color(0xFFFF9800)
-    else -> colors.warning
-}
+    else -> Color(0xFFEF4444)
 }
 
 fun calculateEcoScore(
