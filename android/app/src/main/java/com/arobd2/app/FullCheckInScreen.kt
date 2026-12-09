@@ -1,9 +1,12 @@
 package com.arobd2.app
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -11,8 +14,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -31,9 +37,7 @@ import kotlinx.coroutines.withContext
  * Her adım gerçek ELM327 sorgusu yürütür; demo/progress simülasyonu yoktur.
  */
 
-enum class CheckStatus { PENDING, RUNNING, OK, WARN, FAIL, NA }
-
-data class CheckStep(
+private data class FullCheckStep(
     val id: Int,
     val title: String,
     val description: String,
@@ -45,7 +49,7 @@ data class CheckStep(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FullCheckInScreen(onBack: () -> Unit) {
-    var steps by remember { mutableStateOf<List<CheckStep>>(emptyList()) }
+    var steps by remember { mutableStateOf<List<FullCheckStep>>(emptyList()) }
     var running by remember { mutableStateOf(false) }
     var started by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -178,33 +182,30 @@ fun FullCheckInScreen(onBack: () -> Unit) {
                     ) {
                         // Radar daireleri
                         repeat(3) { i ->
-                            val size = (i + 1) * 40.dp
+                            val size = ((i + 1) * 40).dp
                             Box(
                                 modifier = Modifier
                                     .size(size)
-                                    .clip(CircleShape)
+                                    .align(Alignment.Center)
                                     .border(
                                         width = 1.dp,
-                                        brush = Brush.linearGradient(
-                                            colors = listOf(
-                                                CockpitColors.blue.copy(alpha = 0.2f),
-                                                CockpitColors.blue.copy(alpha = 0.05f)
-                                            )
-                                        ),
+                                        color = CockpitColors.blue.copy(alpha = 0.2f),
                                         shape = CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
+                                    )
                             )
                         }
                         
                         // Tarama çizgisi
                         if (running) {
-                            val rotation by animateFloatAsState(
+                            val infiniteTransition = rememberInfiniteTransition(label = "radar")
+                            val rotation by infiniteTransition.animateFloat(
+                                initialValue = 0f,
                                 targetValue = 360f,
                                 animationSpec = infiniteRepeatable(
                                     animation = tween(durationMillis = 2000, easing = LinearEasing),
                                     repeatMode = RepeatMode.Restart
-                                )
+                                ),
+                                label = "rotation"
                             )
                             
                             Box(
@@ -252,11 +253,11 @@ fun FullCheckInScreen(onBack: () -> Unit) {
             ) {
                 items(
                     listOf(
-                        CheckStep(1, "ELM327 Adaptör Testi", "ATI, ATDP komutları ile bağlantı doğrulama", CheckStatus.PENDING, "Bekleniyor", "🔌"),
-                        CheckStep(2, "Akü & Alternatör", "Akü voltajı ve alternatör performansı", CheckStatus.PENDING, "Bekleniyor", "⚡"),
-                        CheckStep(3, "VIN & Kalibrasyon", "Araç kimliği ve yazılım versiyonları", CheckStatus.PENDING, "Bekleniyor", "🔢"),
-                        CheckStep(4, "DTC & Sigorta", "Arıza kodları ve sigorta durumu", CheckStatus.PENDING, "Bekleniyor", "⚠️"),
-                        CheckStep(5, "TÜV & Emisyon", "Emisyon hazırlık testi ve sistem durumu", CheckStatus.PENDING, "Bekleniyor", "🌱")
+                        FullCheckStep(1, "ELM327 Adaptör Testi", "ATI, ATDP komutları ile bağlantı doğrulama", CheckStatus.PENDING, "Bekleniyor", "🔌"),
+                        FullCheckStep(2, "Akü & Alternatör", "Akü voltajı ve alternatör performansı", CheckStatus.PENDING, "Bekleniyor", "⚡"),
+                        FullCheckStep(3, "VIN & Kalibrasyon", "Araç kimliği ve yazılım versiyonları", CheckStatus.PENDING, "Bekleniyor", "🔢"),
+                        FullCheckStep(4, "DTC & Sigorta", "Arıza kodları ve sigorta durumu", CheckStatus.PENDING, "Bekleniyor", "⚠️"),
+                        FullCheckStep(5, "TÜV & Emisyon", "Emisyon hazırlık testi ve sistem durumu", CheckStatus.PENDING, "Bekleniyor", "🌱")
                     )
                 ) { step ->
                     Surface(

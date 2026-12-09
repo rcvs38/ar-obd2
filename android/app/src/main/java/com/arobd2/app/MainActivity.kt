@@ -696,10 +696,186 @@ fun MenuScreen(
                         modifier = Modifier.weight(1f)
                     )
                     ModernModuleCard(
+                        icon = "📊",
+                        title = "Özelleştirilebilir Kadranlar",
+                        subtitle = "Min/Max Göstergeler",
+                        color = Color(0xFF8B5CF6), // Mor
+                        onClick = { onNavigate(Screen.Dashboard) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "🌡️",
+                        title = "Tüm Sensörler Listesi",
+                        subtitle = "31+ PID Detaylı",
+                        color = Color(0xFF06B6D4), // Turkuaz
+                        onClick = { onNavigate(Screen.Sensors) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "❄️",
+                        title = "Freeze Frame (Mode 02)",
+                        subtitle = "Dondurulmuş Çerçeve",
+                        color = Color(0xFF60A5FA), // Açık Mavi
+                        onClick = { onNavigate(Screen.Freeze) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "🔋",
+                        title = "Akü & i-stop Testi",
+                        subtitle = "Detaylı Akü Analizi",
+                        color = Color(0xFFFBBF24), // Sarı
+                        onClick = { onNavigate(Screen.Battery) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "💨",
+                        title = "O2 Sensör Testi",
+                        subtitle = "Egzoz & Lambda",
+                        color = Color(0xFF10B981), // Yeşil
+                        onClick = { onNavigate(Screen.O2) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "🔬",
+                        title = "Mode 06 Monitörler",
+                        subtitle = "Sürekli Olmayan İzleme",
+                        color = Color(0xFFA78BFA), // Lila
+                        onClick = { onNavigate(Screen.Mode06) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "🏎️",
+                        title = "Hızlanma Testleri",
+                        subtitle = "0-100 km/h Ölçümü",
+                        color = Color(0xFFEF4444), // Kırmızı
+                        onClick = { onNavigate(Screen.Accel) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "⛽",
+                        title = "Yakıt & Yolculuk",
+                        subtitle = "Tüketim Analizi",
+                        color = Color(0xFFF97316), // Turuncu
+                        onClick = { onNavigate(Screen.FuelTrip) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "💾",
+                        title = "Veri Kaydı (Logger)",
+                        subtitle = "CSV Kayıt & Geçmiş",
+                        color = Color(0xFF6366F1), // İndigo
+                        onClick = { onNavigate(Screen.Logger) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "🪪",
+                        title = "Araç Bilgisi (VIN)",
+                        subtitle = "Kimlik & Protokol",
+                        color = Color(0xFF14B8A6), // Teal
+                        onClick = { onNavigate(Screen.Vehicle) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "🖥️",
+                        title = "Ham Hex Terminal",
+                        subtitle = "Manuel OBD Komutları",
+                        color = Color(0xFF71717A), // Gri
+                        onClick = { onNavigate(Screen.Terminal) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "📄",
+                        title = "Rapor Dışa Aktar",
+                        subtitle = "PDF/CSV Export",
+                        color = Color(0xFF06B6D4), // Cyan
+                        onClick = { onNavigate(Screen.Report) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "🌃",
+                        title = "HUD Ekran Modu",
+                        subtitle = "Ön Cam Yansıtma",
+                        color = Color(0xFF8B5CF6), // Mor
+                        onClick = { onNavigate(Screen.NightHud) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "📖",
+                        title = "Servis Kitabı",
+                        subtitle = "Bakım Geçmişi",
+                        color = Color(0xFFF59E0B), // Amber
+                        onClick = { onNavigate(Screen.ServiceBook) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "🔧",
+                        title = "Adaptör Test Modu",
+                        subtitle = "ELM327 Donanım Testi",
+                        color = Color(0xFF10B981), // Yeşil
+                        onClick = { onNavigate(Screen.AdapterTest) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "⚙️",
+                        title = "Ayarlar & Güncelleme",
+                        subtitle = "Uygulama Yapılandırma",
+                        color = Color(0xFF6B7280), // Gri
+                        onClick = { onNavigate(Screen.Settings) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
                         icon = "🔍",
                         title = "Araç Seçimi",
                         subtitle = "Marka/Model/VIN",
-                        color = Color(0xFF6B7280), // Gri
+                        color = Color(0xFF6366F1), // İndigo
                         onClick = { onNavigate(Screen.VehicleSelect) },
                         modifier = Modifier.weight(1f)
                     )
