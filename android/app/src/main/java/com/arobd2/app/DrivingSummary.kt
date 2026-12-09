@@ -111,7 +111,7 @@ fun DrivingSummaryScreen(
                         Icon(Icons.Default.ArrowBack, null, tint = themeColors.textPrimary)
                     }
                 },
-                colors = UltimateColors.CarbonAmber.centerAlignedTopAppBarColors(
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = themeColors.background
                 )
             )
@@ -119,7 +119,7 @@ fun DrivingSummaryScreen(
         containerColor = themeColors.background
     ) { pad ->
         Column(
-            Modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(pad)
                 .padding(16.dp),
