@@ -122,7 +122,6 @@ fun DrivingSummaryScreen(
             Modifier
                 .fillMaxSize()
                 .padding(pad)
-                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -255,7 +254,7 @@ fun CircularScoreIndicator(score: Int, colors: UltimateColors.CarbonAmber) {
         
         drawArc(
             brush = Brush.sweepGradient(
-                colors = UltimateColors.primary(scoreColor.copy(alpha = 0.6f), scoreColor),
+                colors = listOf(scoreColor.copy(alpha = 0.6f), scoreColor),
                 center = center
             ),
             startAngle = -90f,
