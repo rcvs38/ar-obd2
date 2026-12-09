@@ -674,6 +674,28 @@ fun MenuScreen(
                     )
                 }
                 
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "🔍",
+                        title = "Araç Satın Alırken Kontrol",
+                        subtitle = "Ekspertiz & KM Kontrolü",
+                        color = Color(0xFFEC4899), // Pembe
+                        onClick = { onNavigate(Screen.PurchaseCheck) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "🔢",
+                        title = "KM Manipülasyon Kontrolü",
+                        subtitle = "ECU Çalışma Saati",
+                        color = Color(0xFFF59E0B), // Turuncu
+                        onClick = { onNavigate(Screen.MileageCheck) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
                 // Diğer Özellikler
                 Text(
                     text = "Diğer Özellikler",
@@ -1039,18 +1061,18 @@ private fun VehicleHeroCard(
                 Button(
                     onClick = onConnectClick,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.primary,
+                        containerColor = if (elmConnected) Color(0xFFEF4444) else palette.primary,
                         contentColor = palette.onHeader
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1.5f).height(48.dp)
                 ) {
                     Text(
-                        text = if (elmConnected) "BAĞLANTIYI KES" else "ADAPTÖRE BAĞLAN",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = if (elmConnected) "KES" else "BAĞLAN",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Black,
                         textAlign = TextAlign.Center,
-                        maxLines = 2
+                        maxLines = 1
                     )
                 }
                 
@@ -1374,6 +1396,36 @@ private fun BottomBar(
             
             Spacer(modifier = Modifier.height(12.dp))
             
+            // Bağlantı Modu Seçim Butonları
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ConnectionModeButton(
+                    icon = "📱",
+                    label = "Bluetooth",
+                    selected = connectMode == "BT",
+                    onClick = { onModeChange("BT") },
+                    modifier = Modifier.weight(1f)
+                )
+                ConnectionModeButton(
+                    icon = "📶",
+                    label = "Wi-Fi",
+                    selected = connectMode == "WIFI",
+                    onClick = { onModeChange("WIFI") },
+                    modifier = Modifier.weight(1f)
+                )
+                ConnectionModeButton(
+                    icon = "🔌",
+                    label = "USB",
+                    selected = connectMode == "USB",
+                    onClick = { onModeChange("USB") },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            
+            Spacer(modifier = Modifier.height(12.dp))
+            
             // Bağlan/Kes Butonu
             Button(
                 onClick = onConnectToggle,
@@ -1387,7 +1439,7 @@ private fun BottomBar(
                     .height(56.dp)
             ) {
                 Text(
-                    text = if (elmConnected) "BAĞLANTIYI KES" else "CONNECT OBD2",
+                    text = if (elmConnected) "BAĞLANTIYI KES" else "BAĞLAN / CONNECT",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -1425,6 +1477,46 @@ private fun ConnectionStatusChip(
                 color = palette.textPrimary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConnectionModeButton(
+    icon: String,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = ThemeState.palette
+    
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (selected) palette.primary else palette.surfaceVariant,
+            contentColor = if (selected) palette.onHeader else palette.textPrimary
+        ),
+        shape = RoundedCornerShape(10.dp),
+        modifier = modifier.height(48.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) palette.accent else palette.border
+        )
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = icon,
+                fontSize = 16.sp
+            )
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
             )
         }
     }

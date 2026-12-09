@@ -111,16 +111,28 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                         }
                         Column {
                             Text(
-                                text = "🚗 LIVE COCKPIT v3.0.0",
+                                text = "🚗 LIVE COCKPIT v3.1.1",
                                 color = themeColors.textPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = "Carbon & Copper Pro Edition",
-                                color = themeColors.textSecondary,
-                                fontSize = 11.sp
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "ELM: ${if (ObdRuntime.elmConnected) "✓" else "✗"}",
+                                    color = if (ObdRuntime.elmConnected) themeColors.success else themeColors.warning,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "ECU: ${if (ObdRuntime.ecuConnected) "✓" else "✗"}",
+                                    color = if (ObdRuntime.ecuConnected) themeColors.secondary else themeColors.textSecondary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                     
@@ -171,7 +183,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                     // Dev RPM Göstergesi
                     CopperGaugeCard(
                         title = "DEVİR (RPM)",
-                        value = 2500f,
+                        value = if (LiveRuntime.rpm.isFinite()) LiveRuntime.rpm.toFloat() else 0f,
                         unit = "RPM",
                         maxValue = 8000f,
                         warningThreshold = 5000f,
@@ -182,7 +194,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                     // Dev Hız Göstergesi
                     CopperGaugeCard(
                         title = "HIZ",
-                        value = 80f,
+                        value = if (LiveRuntime.speed.isFinite()) LiveRuntime.speed.toFloat() else 0f,
                         unit = "km/h",
                         maxValue = 220f,
                         warningThreshold = 120f,
@@ -200,7 +212,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                 ) {
                     SquareArcGauge(
                         title = "Soğutucu Sıcaklığı",
-                        value = 85f,
+                        value = if (LiveRuntime.coolTemp.isFinite()) LiveRuntime.coolTemp.toFloat() else 0f,
                         unit = "°C",
                         minValue = 60f,
                         maxValue = 120f,
@@ -211,7 +223,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                     
                     SquareArcGauge(
                         title = "Motor Yükü",
-                        value = 65f,
+                        value = if (LiveRuntime.engineLoad.isFinite()) LiveRuntime.engineLoad.toFloat() else 0f,
                         unit = "%",
                         minValue = 0f,
                         maxValue = 100f,
@@ -230,7 +242,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                 ) {
                     RadialCopperGauge(
                         title = "MAF Akışı",
-                        value = 45f,
+                        value = if (LiveRuntime.maf.isFinite()) LiveRuntime.maf.toFloat() else 0f,
                         unit = "g/s",
                         maxValue = 100f,
                         warningThreshold = 80f,
@@ -240,11 +252,69 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                     
                     RadialCopperGauge(
                         title = "Turbo Basıncı",
-                        value = 1.2f,
+                        value = if (LiveRuntime.map.isFinite()) (LiveRuntime.map / 100.0).toFloat() else 0f,
                         unit = "bar",
                         maxValue = 2.5f,
                         warningThreshold = 1.8f,
                         dangerThreshold = 2.2f,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                // Ek Göstergeler Satırı
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    RadialCopperGauge(
+                        title = "Emme Havası",
+                        value = if (LiveRuntime.intakeTemp.isFinite()) LiveRuntime.intakeTemp.toFloat() else 0f,
+                        unit = "°C",
+                        maxValue = 80f,
+                        warningThreshold = 60f,
+                        dangerThreshold = 70f,
+                        modifier = Modifier.weight(1f)
+                    )
+                    
+                    RadialCopperGauge(
+                        title = "Akü Voltajı",
+                        value = if (LiveRuntime.voltage.isFinite()) LiveRuntime.voltage.toFloat() else 0f,
+                        unit = "V",
+                        maxValue = 16f,
+                        warningThreshold = 11.8f,
+                        dangerThreshold = 11.5f,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                // Yakıt Seviyesi ve Throttle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    SquareArcGauge(
+                        title = "Yakıt Seviyesi",
+                        value = if (LiveRuntime.fuelLevel.isFinite()) LiveRuntime.fuelLevel.toFloat() else 0f,
+                        unit = "%",
+                        minValue = 0f,
+                        maxValue = 100f,
+                        warningThreshold = 25f,
+                        dangerThreshold = 10f,
+                        modifier = Modifier.weight(1f)
+                    )
+                    
+                    SquareArcGauge(
+                        title = "Gaz Pedalı",
+                        value = if (LiveRuntime.throttle.isFinite()) LiveRuntime.throttle.toFloat() else 0f,
+                        unit = "%",
+                        minValue = 0f,
+                        maxValue = 100f,
+                        warningThreshold = 85f,
+                        dangerThreshold = 95f,
                         modifier = Modifier.weight(1f)
                     )
                 }
