@@ -1,477 +1,126 @@
 package com.arobd2.app
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.cos
-import kotlin.math.sin
-
-/**
- * DrivingSummary.kt — AR-OBD2 v2.7.0
- * 
- * Sürüş Sonu Özeti & Eko-Puan Kartı
- * - Sürüş süresi ve mesafe
- * - Ortalama yakıt tüketimi
- * - Maksimum hız/devir
- * - 100 üzerinden sürüş verimlilik puanı
- * - Çevresel etki analizi
- */
-
-data class DrivingSummaryData(
-    val durationMinutes: Int = 0,
-    val distanceKm: Float = 0f,
-    val avgFuelConsumption: Float = 0f,  // L/100km
-    val maxSpeed: Int = 0,                // km/h
-    val maxRpm: Int = 0,
-    val avgCoolantTemp: Float = 0f,       // °C
-    val harshBraking: Int = 0,            // Sayı
-    val harshAcceleration: Int = 0,       // Sayı
-    val idleTimeMinutes: Int = 0,
-    val ecoScore: Int = 0                 // 0-100
-) {
-    fun calculateEcoScore(): Int {
-        // Eko-puan hesaplama algoritması
-        var score = 100
-        
-        // Yakıt tüketimi (ideal 5-7 L/100km)
-        when {
-            avgFuelConsumption > 10 -> score -= 20
-            avgFuelConsumption > 8 -> score -= 10
-            avgFuelConsumption < 5 -> score -= 5 // Çok düşük = hesaplama hatası
-        }
-        
-        // Sert frenlemeler
-        score -= (harshBraking * 5).coerceAtMost(15)
-        
-        // Sert hızlanmalar
-        score -= (harshAcceleration * 5).coerceAtMost(15)
-        
-        // Rölanti süresi (ideal <10%)
-        val idlePercent = if (durationMinutes > 0) (idleTimeMinutes * 100) / durationMinutes else 0
-        if (idlePercent > 20) score -= 10
-        else if (idlePercent > 10) score -= 5
-        
-        // Maksimum devir (yüksek devir = kötü)
-        when {
-            maxRpm > 5000 -> score -= 10
-            maxRpm > 4000 -> score -= 5
-        }
-        
-        return score.coerceIn(0, 100)
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DrivingSummaryScreen(
-    summaryData: DrivingSummaryData = DrivingSummaryData(),
-    onBack: () -> Unit,
-    colors: Any = UltimateColors.CarbonAmber
+    onBack: () -> Unit = {},
+    durationMinutes: Int = 34,
+    distanceKm: Float = 28.4f,
+    avgSpeedKmh: Float = 52.1f,
+    maxRpm: Int = 3150,
+    avgFuelConsumption: Float = 6.2f
 ) {
-    val themeColors = when (colors) {
-        is CockpitTheme -> getThemeColors(colors)
-        else -> UltimateColors.CarbonAmber
-    }
-    
-    val ecoScore = remember(summaryData) { summaryData.calculateEcoScore() }
-    
+    val ecoScore = calculateEcoScore(avgSpeedKmh, maxRpm, avgFuelConsumption)
+    val co2Kg = (distanceKm * avgFuelConsumption * 0.0232f)
+
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        L8("🏁 Sürüş Özeti", "🏁 Fahrtübersicht").get(),
-                        color = themeColors.textPrimary
+                        "Sürüş Özeti & Eko-Puan / Fahrtbericht",
+                        color = Color(0xFFF8FAFC),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, null, tint = themeColors.textPrimary)
+                        Icon(
+                            imageVector = Icons.Default.ArrowBack,
+                            contentDescription = "Geri",
+                            tint = Color(0xFFFF9F1C)
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = themeColors.background
+                    containerColor = Color(0xFF0A0E17)
                 )
+            )
+        },
         containerColor = Color(0xFF0A0E17)
     ) { pad ->
-        Column(modifier = Modifier.fillMaxSize().padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            EcoScoreCard(
-        }
-    }
-}
-            fun EcoScoreCard(score: Int, colors: UltimateColorScheme) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface)
-    ) {
         Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                L8("🌿 EKO-PUAN", "🌿 ÖKO-PUNKTE").get(),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.textSecondary
-            )
-            
-            // Dairesel puan göstergesi
-            Box(
-                modifier = Modifier.size(180.dp),
-                contentAlignment = Alignment.Center
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF141B29))
             ) {
-                CircularScoreIndicator(
-                    score = score,
-                    colors = UltimateColors.CarbonAmber
-                )
                 Column(
+                    modifier = Modifier.padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Text("EKO-SÜRÜŞ PUANI / ECO-SCORE", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "$score",
-                        fontSize = 56.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = getScoreColor(score, colors)
+                        "$ecoScore / 100",
+                        color = if (ecoScore >= 75) Color(0xFF10B981) else Color(0xFFFF9F1C),
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "/100",
-                        fontSize = 20.sp,
-                        color = colors.textSecondary
+                        if (ecoScore >= 80) "Mükemmel Verimli Sürüş / Sehr effizient"
+                        else "Dengeli Sürüş / Ausgewogene Fahrt",
+                        color = Color(0xFF00E5FF),
+                        fontSize = 13.sp
                     )
                 }
             }
-            
-            // Durum metni
-            Text(
-                text = getScoreLabel(score),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = getScoreColor(score, colors)
-            )
-            
-            Text(
-                text = getScoreDescription(score),
-                fontSize = 13.sp,
-                color = colors.textSecondary,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-        }
-    }
-}
 
-@Composable
-fun CircularScoreIndicator(score: Int, colors: UltimateColorScheme) {
-    val animatedScore by animateFloatAsState(
-        targetValue = score.toFloat(),
-        animationSpec = tween(durationMillis = 1500, easing = EaseOutCubic),
-        label = "score_animation"
-    )
-    
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val strokeWidth = 20.dp.toPx()
-        val radius = (size.minDimension - strokeWidth) / 2
-        val center = Offset(size.width / 2, size.height / 2)
-        
-        // Arka plan arc
-        drawArc(
-            color = colors.border,
-            startAngle = -90f,
-            sweepAngle = 360f,
-            useCenter = false,
-            topLeft = Offset(center.x - radius, center.y - radius),
-            size = Size(radius * 2, radius * 2),
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-        )
-        
-        // Puan arc (renkli gradient)
-        val percentage = animatedScore / 100f
-        val scoreColor = when {
-            animatedScore >= 80 -> colors.success
-            animatedScore >= 60 -> colors.accent
-            animatedScore >= 40 -> Color(0xFFFF9800)
-            else -> Color(0xFFEF4444)
-        }
-        
-        drawArc(
-            brush = Brush.sweepGradient(
-                colors = listOf(scoreColor.copy(alpha = 0.6f), scoreColor),
-                center = center
-            ),
-            startAngle = -90f,
-            sweepAngle = 360f * percentage,
-            useCenter = false,
-            topLeft = Offset(center.x - radius, center.y - radius),
-            size = Size(radius * 2, radius * 2),
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-        )
-    }
-}
-
-@Composable
-fun DrivingStatsGrid(summaryData: DrivingSummaryData, colors: UltimateColorScheme) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            L8("📊 Sürüş İstatistikleri", "📊 Fahrstatistiken").get(),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = colors.textPrimary
-        )
-        
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            StatCard(
-                icon = "⏱️",
-                value = "${summaryData.durationMinutes} dk",
-                label = L8("Süre", "Dauer").get(),
-                colors = UltimateColors.CarbonAmber,
-                modifier = Modifier.weight(1f)
-            )
-            StatCard(
-                icon = "🛣️",
-                value = "%.1f km".format(summaryData.distanceKm),
-                label = L8("Mesafe", "Strecke").get(),
-                colors = UltimateColors.CarbonAmber,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            StatCard(
-                icon = "⛽",
-                value = "%.1f L/100km".format(summaryData.avgFuelConsumption),
-                label = L8("Ort. Yakıt", "Ø Verbrauch").get(),
-                colors = UltimateColors.CarbonAmber,
-                modifier = Modifier.weight(1f)
-            )
-            StatCard(
-                icon = "🏎️",
-                value = "${summaryData.maxSpeed} km/h",
-                label = L8("Maks. Hız", "Max. Speed").get(),
-                colors = UltimateColors.CarbonAmber,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            StatCard(
-                icon = "🔧",
-                value = "${summaryData.maxRpm} rpm",
-                label = L8("Maks. Devir", "Max. Drehzahl").get(),
-                colors = UltimateColors.CarbonAmber,
-                modifier = Modifier.weight(1f)
-            )
-            StatCard(
-                icon = "🌡️",
-                value = "%.0f°C".format(summaryData.avgCoolantTemp),
-                label = L8("Ort. Sıcaklık", "Ø Temp.").get(),
-                colors = UltimateColors.CarbonAmber,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-fun StatCard(
-    icon: String,
-    value: String,
-    label: String,
-    colors: UltimateColorScheme,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface)
-    ) {
-        Column(
-            Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(icon, fontSize = 32.sp)
-            Text(
-                value,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.primary
-            )
-            Text(
-                label,
-                fontSize = 11.sp,
-                color = colors.textSecondary
-            )
-        }
-    }
-}
-
-@Composable
-fun EnvironmentalImpactCard(fuelUsed: Float, co2Kg: Float, colors: UltimateColorScheme) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface)
-    ) {
-        Column(
-            Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                L8("🌍 Çevresel Etki", "🌍 Umweltauswirkung").get(),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.textPrimary
-            )
-            
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF141B29))
             ) {
-                Text(
-                    L8("Harcanan Yakıt:", "Verbrauchter Kraftstoff:").get(),
-                    fontSize = 13.sp,
-                    color = colors.textSecondary
-                )
-                Text(
-                    "%.2f L".format(fuelUsed),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary
-                )
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("SÜRÜŞ İSTATİSTİKLERİ / FAHRTDATEN", color = Color(0xFFFF9F1C), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    SummaryRow("Süre / Dauer", "$durationMinutes dk / min")
+                    SummaryRow("Mesafe / Strecke", String.format("%.1f km", distanceKm))
+                    SummaryRow("Ort. Hız / Ø Tempo", String.format("%.1f km/h", avgSpeedKmh))
+                    SummaryRow("Maks. Devir / Max. Drehzahl", "$maxRpm RPM")
+                    SummaryRow("Ort. Tüketim / Ø Verbrauch", String.format("%.1f L/100km", avgFuelConsumption))
+                    SummaryRow("Tahmini CO₂", String.format("%.2f kg", co2Kg))
+                }
             }
-            
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    L8("CO₂ Emisyonu:", "CO₂-Emission:").get(),
-                    fontSize = 13.sp,
-                    color = colors.textSecondary
-                )
-                Text(
-                    "%.2f kg".format(co2Kg),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFEF4444)
-                )
-            }
-            
-            Text(
-                L8(
-                    "💡 Bu mesafe için ${(co2Kg / 0.5).toInt()} ağaç 1 gün boyunca CO₂ absorbe eder.",
-                    "💡 ${(co2Kg / 0.5).toInt()} Bäume absorbieren dieses CO₂ in 1 Tag."
-                ).get(),
-                fontSize = 11.sp,
-                color = colors.textSecondary,
-                modifier = Modifier.padding(top = 4.dp)
-            )
         }
     }
 }
 
 @Composable
-fun DrivingRecommendationsCard(summaryData: DrivingSummaryData, colors: UltimateColorScheme) {
-    val recommendations = buildList {
-        if (summaryData.avgFuelConsumption > 8) {
-            add(L8(
-                "• Daha düşük devir aralığında sürüş yaparak yakıt tasarrufu sağlayabilirsiniz.",
-                "• Fahren Sie in niedrigeren Drehzahlbereichen für Kraftstoffersparnis."
-            ).get())
-        }
-        if (summaryData.harshBraking > 3) {
-            add(L8(
-                "• Sert frenlemelerden kaçının. Önceden fren yapın.",
-                "• Vermeiden Sie harte Bremsungen. Bremsen Sie vorausschauend."
-            ).get())
-        }
-        if (summaryData.idleTimeMinutes > summaryData.durationMinutes / 10) {
-            add(L8(
-                "• Uzun bekleme sürelerinde motoru kapatın (1 dk+).",
-                "• Schalten Sie den Motor bei langen Wartezeiten aus (1+ Min.)."
-            ).get())
-        }
-        if (summaryData.maxRpm > 5000) {
-            add(L8(
-                "• Çok yüksek devirlere çıkmayın. Motor ömrünü koruyun.",
-                "• Vermeiden Sie sehr hohe Drehzahlen. Schonen Sie den Motor."
-            ).get())
-        }
-    }
-    
-    if (recommendations.isEmpty()) return
-    
-    Card(
+private fun SummaryRow(label: String, value: String) {
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(
-            Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Lightbulb, null, tint = Color(0xFFFF9800))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    L8("💡 Sürüş Önerileri", "💡 Fahrtipps").get(),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF5D4037)
-                )
-            }
-            
-            recommendations.forEach { rec ->
-                Text(
-                    rec,
-                    fontSize = 13.sp,
-                    color = Color(0xFF5D4037),
-                    lineHeight = 18.sp
-                )
-            }
-        }
+        Text(label, color = Color(0xFF94A3B8), fontSize = 13.sp)
+        Text(value, color = Color(0xFFF8FAFC), fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
-}
-
-private fun getScoreColor(score: Int, colors: UltimateColorScheme) = when {
-    score >= 80 -> colors.success
-    score >= 60 -> colors.accent
-    score >= 40 -> Color(0xFFFF9800)
-    else -> Color(0xFFEF4444)
 }
 
 fun calculateEcoScore(
