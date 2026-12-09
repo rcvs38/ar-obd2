@@ -1,18 +1,12 @@
 package com.arobd2.app
 
 import android.app.Activity
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.view.WindowManager
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,8 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 object CockpitColors {
     private val p get() = ThemeState.palette
@@ -34,7 +26,6 @@ object CockpitColors {
     val bg get() = p.background
     val bg2 get() = p.surfaceVariant
     val panel get() = p.surface
-    val panel2 get() = p.surfaceVariant
     val card get() = p.surface
     val line get() = p.border
     val txt get() = p.textPrimary
@@ -42,26 +33,31 @@ object CockpitColors {
     val acc get() = p.warning
     val green get() = p.success
     val amber get() = p.primary
-    val orange get() = p.primary
     val blue get() = p.secondary
     val header get() = p.header
     val onHeader get() = p.onHeader
+    val ledGreen get() = Color(0xFF10B981)
+    val ledRed get() = Color(0xFFEF4444)
+    val ledGray get() = Color(0xFF64748B)
 }
 
+/**
+ * v3.2.0 "Smart Live Cockpit" — KAYDIRMA OLMADAN TEK EKRAN + CANLI LED NOKTALARI
+ * 
+ * • 2x4 kompakt grid düzeninde 8 temel gösterge (Hız, RPM, Soğutma, Yük/HP, Emme, Turbo, MAF, Akü)
+ * • Her göstergenin sağ üst köşesinde canlı LED durum noktası (8.dp):
+ *   - Yeşil: Normal/Sorunsuz
+ *   - Kırmızı: Tehlike (ör. hararet > 105°C, akü < 11.8V, aktif DTC)
+ *   - Gri: Adaptör bağlı değil
+ * • Alt modül butonları da LED noktalı (Sigorta, TÜV, Terminal, Ayarlar)
+ */
 @Composable
 fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    
-    // v2.7.1 — Global tema yönetimi (tüm ekranlarla paylaşılır)
-    val currentTheme = ThemeState.current
     val themeColors = ThemeState.palette
+    val dtcCount = remember { mutableStateOf(0) }
     
-    // Sesli asistan durumu
-    var showVoiceAssistant by remember { mutableStateOf(false) }
-    var isVoiceListening by remember { mutableStateOf(false) }
-    
-    // ---- EKRANI AÇIK TUT (FLAG_KEEP_SCREEN_ON) ----
+    // Ekranı açık tut
     DisposableEffect(Unit) {
         val window = (context as? Activity)?.window
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -70,50 +66,43 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
     
     Box(Modifier.fillMaxSize().background(themeColors.background)) {
         Column(Modifier.fillMaxSize()) {
-            // Carbon & Copper Pro Üst Bar
+            // Üst Bar
             Surface(
                 color = themeColors.surface,
-                shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
-                shadowElevation = 8.dp,
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    brush = Brush.linearGradient(
-                        colors = listOf(themeColors.borderGlow, themeColors.border)
-                    )
-                ),
+                shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
+                shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // Geri Butonu ve Başlık
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         IconButton(
                             onClick = onBack,
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(themeColors.surfaceVariant)
                         ) {
                             Icon(
                                 Icons.Filled.ArrowBack,
                                 contentDescription = null,
                                 tint = themeColors.textPrimary,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                         Column {
                             Text(
-                                text = "🚗 LIVE COCKPIT v3.1.1",
+                                text = "🚗 LIVE COCKPIT v3.2.0",
                                 color = themeColors.textPrimary,
-                                fontSize = 16.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Row(
@@ -123,632 +112,360 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                                 Text(
                                     text = "ELM: ${if (ObdRuntime.elmConnected) "✓" else "✗"}",
                                     color = if (ObdRuntime.elmConnected) themeColors.success else themeColors.warning,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = "ECU: ${if (ObdRuntime.ecuConnected) "✓" else "✗"}",
                                     color = if (ObdRuntime.ecuConnected) themeColors.secondary else themeColors.textSecondary,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                         }
                     }
                     
-                    // Sağ Taraf Kontrolleri
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Tema Seçici
-                        ThemeSelector(
-                            currentTheme = currentTheme,
-                            onThemeChange = { ThemeState.set(it) },
-                            modifier = Modifier
-                        )
-                        
-                        // Sesli Asistan
-                        IconButton(
-                            onClick = { showVoiceAssistant = !showVoiceAssistant },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (showVoiceAssistant) themeColors.primary 
-                                    else themeColors.surfaceVariant
-                                )
-                        ) {
-                            Text(
-                                text = if (isVoiceListening) "🔴" else "🎤",
-                                fontSize = 16.sp
-                            )
-                        }
-                    }
+                    // Tema Seçici
+                    ThemeSelector(
+                        currentTheme = ThemeState.current,
+                        onThemeChange = { ThemeState.set(it) },
+                        modifier = Modifier
+                    )
                 }
             }
             
-            // Modern Carbon & Copper Göstergeler
+            // Ana Kompakt Grid (2x4 = 8 gösterge) — KAYDIRMA YOK
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState())
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Üst Satır: Dev Dijital Göstergeler
+                // Satır 1: Hız + RPM
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Dev RPM Göstergesi
-                    CopperGaugeCard(
-                        title = "DEVİR (RPM)",
-                        value = if (LiveRuntime.rpm.isFinite()) LiveRuntime.rpm.toFloat() else 0f,
-                        unit = "RPM",
-                        maxValue = 8000f,
-                        warningThreshold = 5000f,
-                        dangerThreshold = 7000f,
-                        modifier = Modifier.weight(1f)
-                    )
-                    
-                    // Dev Hız Göstergesi
-                    CopperGaugeCard(
-                        title = "HIZ",
+                    CompactGaugeCard(
+                        title = "Hız",
                         value = if (LiveRuntime.speed.isFinite()) LiveRuntime.speed.toFloat() else 0f,
                         unit = "km/h",
                         maxValue = 220f,
-                        warningThreshold = 120f,
                         dangerThreshold = 180f,
+                        ledStatus = getLedStatus(LiveRuntime.speed.toFloat(), 0f, 180f, 220f),
+                        modifier = Modifier.weight(1f)
+                    )
+                    CompactGaugeCard(
+                        title = "Devir",
+                        value = if (LiveRuntime.rpm.isFinite()) LiveRuntime.rpm.toFloat() else 0f,
+                        unit = "RPM",
+                        maxValue = 8000f,
+                        dangerThreshold = 7000f,
+                        ledStatus = getLedStatus(LiveRuntime.rpm.toFloat(), 0f, 5000f, 7000f),
                         modifier = Modifier.weight(1f)
                     )
                 }
                 
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Orta Satır: Kare Yaylı Göstergeler
+                // Satır 2: Soğutma + Motor Yükü/HP
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    SquareArcGauge(
-                        title = "Soğutucu Sıcaklığı",
+                    CompactGaugeCard(
+                        title = "Soğutma",
                         value = if (LiveRuntime.coolTemp.isFinite()) LiveRuntime.coolTemp.toFloat() else 0f,
                         unit = "°C",
-                        minValue = 60f,
                         maxValue = 120f,
-                        warningThreshold = 100f,
-                        dangerThreshold = 110f,
+                        dangerThreshold = 105f,
+                        ledStatus = getLedStatus(LiveRuntime.coolTemp.toFloat(), 60f, 100f, 105f),
                         modifier = Modifier.weight(1f)
                     )
-                    
-                    SquareArcGauge(
+                    val hp = (LiveRuntime.engineLoad * 1.5).toFloat() // Tahmini HP
+                    CompactGaugeCard(
                         title = "Motor Yükü",
-                        value = if (LiveRuntime.engineLoad.isFinite()) LiveRuntime.engineLoad.toFloat() else 0f,
-                        unit = "%",
-                        minValue = 0f,
-                        maxValue = 100f,
-                        warningThreshold = 85f,
-                        dangerThreshold = 95f,
+                        value = if (LiveRuntime.engineLoad.isFinite()) hp else 0f,
+                        unit = "HP",
+                        maxValue = 200f,
+                        dangerThreshold = 180f,
+                        ledStatus = getLedStatus(hp, 0f, 150f, 180f),
                         modifier = Modifier.weight(1f)
                     )
                 }
                 
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Alt Satır: Yuvarlak Analog Göstergeler
+                // Satır 3: Emme Havası + Turbo Basıncı
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    RadialCopperGauge(
-                        title = "MAF Akışı",
-                        value = if (LiveRuntime.maf.isFinite()) LiveRuntime.maf.toFloat() else 0f,
-                        unit = "g/s",
-                        maxValue = 100f,
-                        warningThreshold = 80f,
-                        dangerThreshold = 90f,
-                        modifier = Modifier.weight(1f)
-                    )
-                    
-                    RadialCopperGauge(
-                        title = "Turbo Basıncı",
-                        value = if (LiveRuntime.map.isFinite()) (LiveRuntime.map / 100.0).toFloat() else 0f,
-                        unit = "bar",
-                        maxValue = 2.5f,
-                        warningThreshold = 1.8f,
-                        dangerThreshold = 2.2f,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Ek Göstergeler Satırı
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    RadialCopperGauge(
+                    CompactGaugeCard(
                         title = "Emme Havası",
                         value = if (LiveRuntime.intakeTemp.isFinite()) LiveRuntime.intakeTemp.toFloat() else 0f,
                         unit = "°C",
                         maxValue = 80f,
-                        warningThreshold = 60f,
                         dangerThreshold = 70f,
+                        ledStatus = getLedStatus(LiveRuntime.intakeTemp.toFloat(), 0f, 60f, 70f),
                         modifier = Modifier.weight(1f)
                     )
-                    
-                    RadialCopperGauge(
+                    val turboBar = if (LiveRuntime.map.isFinite()) (LiveRuntime.map / 100.0).toFloat() else 0f
+                    CompactGaugeCard(
+                        title = "Turbo/Boost",
+                        value = turboBar,
+                        unit = "Bar",
+                        maxValue = 2.5f,
+                        dangerThreshold = 2.2f,
+                        ledStatus = getLedStatus(turboBar, 0f, 1.8f, 2.2f),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                
+                // Satır 4: MAF + Akü Voltajı
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CompactGaugeCard(
+                        title = "MAF Akışı",
+                        value = if (LiveRuntime.maf.isFinite()) LiveRuntime.maf.toFloat() else 0f,
+                        unit = "g/s",
+                        maxValue = 100f,
+                        dangerThreshold = 90f,
+                        ledStatus = getLedStatus(LiveRuntime.maf.toFloat(), 0f, 80f, 90f),
+                        modifier = Modifier.weight(1f)
+                    )
+                    val voltage = if (LiveRuntime.voltage.isFinite()) LiveRuntime.voltage.toFloat() else 0f
+                    CompactGaugeCard(
                         title = "Akü Voltajı",
-                        value = if (LiveRuntime.voltage.isFinite()) LiveRuntime.voltage.toFloat() else 0f,
+                        value = voltage,
                         unit = "V",
                         maxValue = 16f,
-                        warningThreshold = 11.8f,
-                        dangerThreshold = 11.5f,
+                        dangerThreshold = 11.8f,
+                        // Akü için özel mantık: < 11.8V kırmızı
+                        ledStatus = if (!ObdRuntime.isConnected) LedStatus.GRAY
+                                    else if (voltage < 11.8f) LedStatus.RED
+                                    else LedStatus.GREEN,
                         modifier = Modifier.weight(1f)
                     )
                 }
                 
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Yakıt Seviyesi ve Throttle
+                // Alt Modül Butonları (4 adet, LED noktalı)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    SquareArcGauge(
-                        title = "Yakıt Seviyesi",
-                        value = if (LiveRuntime.fuelLevel.isFinite()) LiveRuntime.fuelLevel.toFloat() else 0f,
-                        unit = "%",
-                        minValue = 0f,
-                        maxValue = 100f,
-                        warningThreshold = 25f,
-                        dangerThreshold = 10f,
+                    ModuleButtonWithLed(
+                        icon = "⚡",
+                        label = "Sigorta",
+                        ledStatus = if (ObdRuntime.isConnected) LedStatus.GREEN else LedStatus.GRAY,
+                        onClick = { /* Navigate to Fuse */ },
                         modifier = Modifier.weight(1f)
                     )
-                    
-                    SquareArcGauge(
-                        title = "Gaz Pedalı",
-                        value = if (LiveRuntime.throttle.isFinite()) LiveRuntime.throttle.toFloat() else 0f,
-                        unit = "%",
-                        minValue = 0f,
-                        maxValue = 100f,
-                        warningThreshold = 85f,
-                        dangerThreshold = 95f,
+                    ModuleButtonWithLed(
+                        icon = "📊",
+                        label = "TÜV",
+                        ledStatus = if (ObdRuntime.isConnected) LedStatus.GREEN else LedStatus.GRAY,
+                        onClick = { /* Navigate to TUV */ },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModuleButtonWithLed(
+                        icon = "🖥️",
+                        label = "Terminal",
+                        ledStatus = if (ObdRuntime.elmConnected) LedStatus.GREEN else LedStatus.GRAY,
+                        onClick = { /* Navigate to Terminal */ },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModuleButtonWithLed(
+                        icon = "⚙️",
+                        label = "Ayarlar",
+                        ledStatus = LedStatus.GREEN,
+                        onClick = { /* Navigate to Settings */ },
                         modifier = Modifier.weight(1f)
                     )
                 }
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Canlı Grafik Modülü
-                LiveGraphModule(
-                    title = "REVS RPM Zaman Serisi",
-                    dataPoints = remember { mutableStateListOf(0f, 500f, 1000f, 1500f, 2000f, 2500f, 2000f, 1500f) },
-                    maxValue = 3000f,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
     }
 }
 
+/** LED durum belirleme helper */
+enum class LedStatus {
+    GREEN, RED, GRAY
+}
+
+fun getLedStatus(value: Float, minNormal: Float, warningThreshold: Float, dangerThreshold: Float): LedStatus {
+    if (!ObdRuntime.isConnected) return LedStatus.GRAY
+    if (!value.isFinite() || value < minNormal) return LedStatus.GRAY
+    if (value >= dangerThreshold) return LedStatus.RED
+    if (value >= warningThreshold) return LedStatus.RED
+    return LedStatus.GREEN
+}
+
+/**
+ * Kompakt gösterge kartı: Başlık + Dijital Değer + Birim + İlerleme Bar + Sağ Üst LED Nokta (8.dp)
+ */
 @Composable
-fun CopperGaugeCard(
+fun CompactGaugeCard(
     title: String,
     value: Float,
     unit: String,
     maxValue: Float,
-    warningThreshold: Float,
     dangerThreshold: Float,
+    ledStatus: LedStatus,
     modifier: Modifier = Modifier
 ) {
     val palette = ThemeState.palette
-    val percentage = value / maxValue
+    val percentage = (value / maxValue).coerceIn(0f, 1f)
+    val isDanger = value >= dangerThreshold
     
     Surface(
         color = palette.surface,
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = 8.dp,
+        shape = RoundedCornerShape(12.dp),
+        shadowElevation = 4.dp,
         border = androidx.compose.foundation.BorderStroke(
-            2.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFB85D19), Color(0xFFF59E0B), Color(0xFF78350F))
-            )
+            1.5.dp,
+            if (isDanger) Color(0xFFEF4444) else palette.border
         ),
         modifier = modifier
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Başlık
-            Text(
-                text = title,
-                color = palette.textPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            // Dijital Değer
-            Text(
-                text = "%.0f".format(value),
-                color = if (value >= dangerThreshold) palette.warning 
-                       else if (value >= warningThreshold) palette.accent 
-                       else palette.textPrimary,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Black
-            )
-            
-            // Birim
-            Text(
-                text = unit,
-                color = palette.textSecondary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium
-            )
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            // İlerleme Çubuğu
+        Box(modifier = Modifier.fillMaxSize()) {
+            // LED Nokta (Sağ Üst Köşe)
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(palette.surfaceVariant)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(fraction = percentage.coerceIn(0f, 1f))
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    if (value >= dangerThreshold) palette.warning 
-                                    else if (value >= warningThreshold) palette.accent 
-                                    else palette.primary,
-                                    palette.secondary
-                                )
-                            )
-                        )
-                )
-            }
-            
-            // En Yüksek/Düşük Değerler
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Lowest: 0",
-                    color = palette.textSecondary,
-                    fontSize = 9.sp
-                )
-                Text(
-                    text = "Highest: %.0f".format(maxValue),
-                    color = palette.textSecondary,
-                    fontSize = 9.sp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun SquareArcGauge(
-    title: String,
-    value: Float,
-    unit: String,
-    minValue: Float,
-    maxValue: Float,
-    warningThreshold: Float,
-    dangerThreshold: Float,
-    modifier: Modifier = Modifier
-) {
-    val palette = ThemeState.palette
-    
-    Surface(
-        color = palette.surface,
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = 8.dp,
-        border = androidx.compose.foundation.BorderStroke(
-            2.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(palette.borderGlow, palette.border)
-            )
-        ),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Başlık
-            Text(
-                text = title,
-                color = palette.textPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when (ledStatus) {
+                            LedStatus.GREEN -> CockpitColors.ledGreen
+                            LedStatus.RED -> CockpitColors.ledRed
+                            LedStatus.GRAY -> CockpitColors.ledGray
+                        }
+                    )
             )
             
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            Box(
-                modifier = Modifier.size(120.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "%.1f".format(value),
-                        color = if (value >= dangerThreshold) palette.warning 
-                               else if (value >= warningThreshold) palette.accent 
-                               else palette.textPrimary,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = unit,
-                        color = palette.textSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            // İstatistikler
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(horizontalAlignment = Alignment.Start) {
-                    Text(
-                        text = "Highest",
-                        color = palette.textSecondary,
-                        fontSize = 9.sp
-                    )
-                    Text(
-                        text = "%.1f".format(maxValue),
-                        color = palette.textPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "Lowest",
-                        color = palette.textSecondary,
-                        fontSize = 9.sp
-                    )
-                    Text(
-                        text = "%.1f".format(minValue),
-                        color = palette.textPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun RadialCopperGauge(
-    title: String,
-    value: Float,
-    unit: String,
-    maxValue: Float,
-    warningThreshold: Float,
-    dangerThreshold: Float,
-    modifier: Modifier = Modifier
-) {
-    val palette = ThemeState.palette
-    val percentage = value / maxValue
-    
-    Surface(
-        color = palette.surface,
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = 8.dp,
-        border = androidx.compose.foundation.BorderStroke(
-            2.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFB85D19), Color(0xFFF59E0B), Color(0xFF78350F))
-            )
-        ),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Başlık
-            Text(
-                text = title,
-                color = palette.textPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            Box(
-                modifier = Modifier.size(100.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(60.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFF59E0B))
-                )
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "%.1f".format(value),
-                        color = palette.textPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-            
-            // Birim
-            Text(
-                text = unit,
-                color = palette.textSecondary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium
-            )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            // Tehlike Göstergesi
-            Box(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(palette.surfaceVariant)
+                    .fillMaxSize()
+                    .padding(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                val dangerPosition = dangerThreshold / maxValue
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(fraction = dangerPosition.coerceIn(0f, 1f))
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(palette.warning)
-                )
-            }
-            
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "0",
-                    color = palette.textSecondary,
-                    fontSize = 9.sp
-                )
-                Text(
-                    text = "Danger",
-                    color = palette.warning,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "%.1f".format(maxValue),
-                    color = palette.textSecondary,
-                    fontSize = 9.sp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun LiveGraphModule(
-    title: String,
-    dataPoints: List<Float>,
-    maxValue: Float,
-    modifier: Modifier = Modifier
-) {
-    val palette = ThemeState.palette
-    val currentValue = dataPoints.lastOrNull() ?: 0f
-    
-    Surface(
-        color = palette.surface,
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = 8.dp,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(palette.borderGlow, palette.border)
-            )
-        ),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            // Başlık
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+                // Başlık
                 Text(
                     text = title,
-                    color = palette.textPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
+                    color = palette.textSecondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
                 )
                 
+                Spacer(modifier = Modifier.height(4.dp))
+                
+                // Dijital Değer (büyük)
                 Text(
-                    text = "%.0f".format(currentValue),
-                    color = if (currentValue >= maxValue * 0.8f) palette.warning else palette.primary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
+                    text = "%.0f".format(value),
+                    color = if (isDanger) Color(0xFFEF4444) else palette.textPrimary,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Black
                 )
-            }
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            // Grafik Alanı
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(100.dp)
-                    .background(Color.Black, RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
+                
+                // Birim
+                Text(
+                    text = unit,
+                    color = palette.textSecondary,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                
+                Spacer(modifier = Modifier.height(6.dp))
+                
+                // İlerleme Çubuğu
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(palette.surfaceVariant)
                 ) {
-                    val minValue = dataPoints.minOrNull() ?: 0f
-                    val maxValueActual = dataPoints.maxOrNull() ?: 0f
-                    Text(
-                        text = "Canlı Grafik: %.0f".format(currentValue),
-                        color = Color(0xFF00FFA3),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Min: %.0f | Max: %.0f".format(minValue, maxValueActual),
-                        color = Color(0xFF94A3B8),
-                        fontSize = 11.sp
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction = percentage)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(
+                                if (isDanger) Color(0xFFEF4444) else palette.primary
+                            )
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Alt modül butonu + LED nokta (sol üst köşe)
+ */
+@Composable
+fun ModuleButtonWithLed(
+    icon: String,
+    label: String,
+    ledStatus: LedStatus,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = ThemeState.palette
+    
+    Surface(
+        onClick = onClick,
+        color = palette.surfaceVariant,
+        shape = RoundedCornerShape(10.dp),
+        shadowElevation = 2.dp,
+        modifier = modifier.height(48.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // LED Nokta (Sol Üst)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when (ledStatus) {
+                            LedStatus.GREEN -> CockpitColors.ledGreen
+                            LedStatus.RED -> CockpitColors.ledRed
+                            LedStatus.GRAY -> CockpitColors.ledGray
+                        }
+                    )
+            )
             
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            // Zaman Aralığı
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "0s",
-                    color = palette.textSecondary,
-                    fontSize = 10.sp
+                    text = icon,
+                    fontSize = 16.sp
                 )
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "30s",
-                    color = palette.textSecondary,
-                    fontSize = 10.sp
+                    text = label,
+                    color = palette.textPrimary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }

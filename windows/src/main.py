@@ -1,6 +1,6 @@
 ﻿"""
-AR-OBD2 v3.1.3 — Windows Masaüstü Uygulaması (Python / PySide6)
-Carbon & Copper Pro Cockpit Edition - Complete Feature & Pro Cockpit
+AR-OBD2 v3.2.0 — Windows Masaüstü Uygulaması (Python / PySide6)
+Carbon & Copper Pro Cockpit Edition - Smart Live Cockpit & Instant Repair
 
 11 Özel Canlı Sürüş Göstergesi + her göstergenin altında "ℹ️ DETAY / AÇIKLAMA"
 butonu, ⚡ Sigorta Kontrol & Tespit (3 kutu haritası + belirti bulucu),
@@ -96,7 +96,7 @@ TEXT = {
         "dtc_menu": "🔴 Arıza Kodları Oku & Sil",
         "freeze_menu": "🧊 Dondurulmuş Çerçeve (Mode 02)",
         "batt_menu": "🔋 Akü & i-stop Detaylı Testi",
-        "dpf_menu": "🧹 Mazda DPF & UDS Servis Sıfırlama",
+        "dpf_menu": "🧹 DPF & UDS Servis Sıfırlama",
         "im_menu": "🖥️ I/M Hazırlık & Emisyon (TÜV)",
         "o2_menu": "💨 Egzoz & O2 Sensör Testi",
         "accel_menu": "🏎️ Hızlanma Testleri (0-100)",
@@ -150,7 +150,7 @@ TEXT = {
         "dtc_menu": "🔴 Fehlercodes Lesen & Löschen",
         "freeze_menu": "🧊 Standbild (Mode 02)",
         "batt_menu": "🔋 Batterie & i-stop Test",
-        "dpf_menu": "🧹 Mazda DPF & UDS Service Reset",
+        "dpf_menu": "🧹 DPF & UDS Service Reset",
         "im_menu": "🖥️ I/M Bereitschaft & Abgas (TÜV)",
         "o2_menu": "💨 Abgas & O2-Sensortest",
         "accel_menu": "🏎️ Beschleunigungstest (0-100)",
@@ -697,22 +697,45 @@ class DtcLiveDialog(QDialog):
         self.detail_box.setMinimumHeight(140)
         lay.addWidget(self.detail_box)
 
+        # v3.2.0: Çözüm Bul (Veri & Video) bölümü
+        solution_frame = QFrame()
+        solution_frame.setStyleSheet("QFrame{background:#FFF3E0;border:2px solid #FF9800;"
+                                     "border-radius:12px;}")
+        solution_lay = QVBoxLayout(solution_frame)
+        solution_title = QLabel("🔍 ÇÖZÜM BUL (Veri & Video)")
+        solution_title.setStyleSheet("font-weight:800;color:#4A148C;font-size:14px;")
+        solution_lay.addWidget(solution_title)
+        
+        solution_desc = QLabel("Arıza koduna özel teknik makaleler ve YouTube tamir videoları:")
+        solution_desc.setStyleSheet("color:#5D4037;font-size:11px;")
+        solution_desc.setWordWrap(True)
+        solution_lay.addWidget(solution_desc)
+        
         row = QHBoxLayout()
-        b_google = QPushButton("🌐 Google'da ara")
-        b_google.setStyleSheet("QPushButton{background:#1565C0;color:white;font-weight:800;"
-                               "border-radius:8px;padding:6px;}")
+        # 🌐 Web'de Teknik Çözüm Ara (Google)
+        b_google = QPushButton("🌐 Web'de Teknik Çözüm Ara")
+        b_google.setStyleSheet("QPushButton{background:#1976D2;color:white;font-weight:800;"
+                               "border-radius:8px;padding:10px;font-size:12px;}")
         b_google.clicked.connect(self._search_google)
-        b_yt = QPushButton("▶️ YouTube")
-        b_yt.setStyleSheet("QPushButton{background:#C62828;color:white;font-weight:800;"
-                           "border-radius:8px;padding:6px;}")
+        b_google.setToolTip(f"{self._vehicle_query()} için tüm teknik makaleler ve çözümler")
+        
+        # ▶️ YouTube Tamir Videosu Ara
+        b_yt = QPushButton("▶️ YouTube Tamir Videosu Ara")
+        b_yt.setStyleSheet("QPushButton{background:#D32F2F;color:white;font-weight:800;"
+                           "border-radius:8px;padding:10px;font-size:12px;}")
         b_yt.clicked.connect(self._search_youtube)
-        b_online = QPushButton("📋 Online açıklama getir")
+        b_yt.setToolTip(f"{self._vehicle_query()} için görsel tamir rehberleri ve videolar")
+        
+        # 📋 Çevrimiçi DTC Açıklama
+        b_online = QPushButton("📋 Çevrimiçi DTC Açıklama")
         b_online.setStyleSheet("QPushButton{background:#177F99;color:white;font-weight:800;"
-                               "border-radius:8px;padding:6px;}")
+                               "border-radius:8px;padding:10px;font-size:12px;}")
         b_online.clicked.connect(self._fetch_online)
+        
         for b in (b_google, b_yt, b_online):
             row.addWidget(b)
-        lay.addLayout(row)
+        solution_lay.addLayout(row)
+        lay.addWidget(solution_frame)
 
         if self.list.count():
             self.list.setCurrentRow(0)
@@ -1240,7 +1263,7 @@ def load_vehicles() -> dict:
 
 
 def vehicle_display(v: dict) -> str:
-    """'Mazda CX-5 (11.2015 | 7118/AFE) 2.2 SKYACTIV-D 175 AWD' biçiminde kısa kimlik."""
+    """'${vehicle.display}' biçiminde kısa kimlik."""
     import re as _re
     model = _re.sub(r"\s*\(.*?\)", "", str(v.get("model", ""))).strip()
     engine = _re.sub(r"\s*\(.*?\)", "", str(v.get("engine", ""))).strip()
@@ -1252,7 +1275,7 @@ def vehicle_display(v: dict) -> str:
 # GitHub OTOMATİK GÜNCELLEME (Windows) — Releases API kontrolü
 # ---------------------------------------------------------------------------
 GITHUB_REPO = "rcvs38/ar-obd2"
-APP_VERSION = "3.1.3"
+APP_VERSION = "3.2.0"
 
 
 def check_github_update(callback) -> None:

@@ -141,6 +141,9 @@ fun AROBD2App() {
     }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    
+    // v3.2.0: Seçili araç değiştiğinde ekranın yenilenmesi için
+    val selectedVehicle = Prefs.selectedVehicle
 
     fun connectModeOf(value: String): ConnectMode = when (value.uppercase()) {
         "BT", "BLUETOOTH" -> ConnectMode.BLUETOOTH

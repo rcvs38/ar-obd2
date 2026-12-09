@@ -11,9 +11,9 @@ android {
 
     defaultConfig {
         applicationId = "com.arobd2.app"
-        // v3.1.3 için versionCode artırılıyor
-        versionCode = 43
-        versionName = "3.1.3"
+        // v3.2.0 Smart Live Cockpit & Instant Repair Edition
+        versionCode = 44
+        versionName = "3.2.0"
         minSdk = 26
         targetSdk = 35
         vectorDrawables { useSupportLibrary = true }

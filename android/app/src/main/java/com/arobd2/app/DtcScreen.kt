@@ -63,8 +63,15 @@ fun DtcScreen(onBack: () -> Unit) {
     var scanError by remember { mutableStateOf("") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    
+    // v3.2.0: Otomatik arıza uyarı penceresi için state
+    var showAutoWarning by remember { mutableStateOf(false) }
+    var warningDtcCode by remember { mutableStateOf("") }
+    var warningDtcDesc by remember { mutableStateOf("") }
+    val vehicle = Prefs.selectedVehicle
 
     suspend fun refresh() {
+        val prevCount = dtcActive.size + dtcPending.size + dtcPermanent.size
         scanning = true
         scanError = ""
         val res = withContext(Dispatchers.IO) { ObdRuntime.scanDtcs() }
@@ -73,6 +80,21 @@ fun DtcScreen(onBack: () -> Unit) {
         dtcPermanent.clear(); dtcPermanent.addAll(res.permanent)
         scanError = res.error
         scanning = false
+        
+        // v3.2.0: Yeni arıza tespiti için kontrol
+        val newCount = res.total
+        if (newCount > prevCount && prevCount > 0) {
+            // Yeni arıza bulundu: ilk aktif DTC'yi al ve uyarı göster
+            val newCode = res.active.firstOrNull() ?: res.pending.firstOrNull() ?: res.permanent.firstOrNull()
+            if (newCode != null) {
+                val def = AppDatabase.dtcMap[newCode]
+                val desc = def?.let { if (Lang.isDE) it.de else it.tr } ?: newCode
+                warningDtcCode = newCode
+                warningDtcDesc = desc
+                showAutoWarning = true
+            }
+        }
+        
         if (res.total == 0 && res.error.isBlank()) {
             actionMsg = l("Tarama tamam: hata kodu yok.", "Scan fertig: keine Fehlercodes.")
         }
@@ -163,6 +185,21 @@ fun DtcScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
             }
         }
+    }
+
+    // ---- OTOMATİK ARIZA UYARI PENCERESİ (v3.2.0) ----
+    if (showAutoWarning) {
+        AutomaticDtcWarningDialog(
+            code = warningDtcCode,
+            description = warningDtcDesc,
+            onSolutionSearch = {
+                showAutoWarning = false
+                selectedCode = warningDtcCode
+            },
+            onClose = {
+                showAutoWarning = false
+            }
+        )
     }
 
     // ---- DTC DETAY PENCERESİ ----
@@ -311,6 +348,85 @@ object DtcOnline {
     }
 }
 
+/** v3.2.0: Otomatik Arıza Uyarı Penceresi (Pop-Up) */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AutomaticDtcWarningDialog(
+    code: String,
+    description: String,
+    onSolutionSearch: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val vehicle = Prefs.selectedVehicle
+    val query = "${vehicle.brand} ${vehicle.model} $code"
+    
+    AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = Color(0xFFFFF3E0),
+        titleContentColor = Color(0xFFB71C1C),
+        textContentColor = Color(0xFF4A148C),
+        title = {
+            Text("🚨 YENİ ARIZA KODU TESPİT EDİLDİ!", 
+                 fontWeight = FontWeight.Black,
+                 fontSize = 16.sp)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("🔴 Kod: $code", 
+                     color = Color(0xFFD32F2F),
+                     fontWeight = FontWeight.Bold,
+                     fontSize = 14.sp)
+                
+                Text(description, 
+                     color = Color(0xFF5D4037),
+                     fontSize = 13.sp)
+                
+                val fuseHint = AppDatabase.dtcMap[code]?.fuseHint
+                if (!fuseHint.isNullOrBlank() && fuseHint != "-") {
+                    Text("⚡ İlgili Sigorta: $fuseHint",
+                         color = Color(0xFFBF360C),
+                         fontWeight = FontWeight.Bold,
+                         fontSize = 12.sp)
+                }
+                
+                Text("Araç: ${vehicle.brand} ${vehicle.model} (${vehicle.year})",
+                     color = Color(0xFF607D8B),
+                     fontSize = 11.sp)
+                
+                Divider(color = Color(0xFFBDBDBD))
+                
+                Text("Tüm çözüm makalelerini ve YouTube tamir videolarını bulmak için aşağıdaki butona basın:",
+                     color = Color(0xFF4A148C),
+                     fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onSolutionSearch,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2)),
+                contentPadding = PaddingValues(vertical = 12.dp)
+            ) {
+                Text("🔍 Çözüm Bul (Veri & Video)",
+                     fontWeight = FontWeight.Black,
+                     fontSize = 13.sp)
+            }
+        },
+        dismissButton = {
+            Button(
+                onClick = onClose,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF757575)),
+                contentPadding = PaddingValues(vertical = 10.dp)
+            ) {
+                Text("✕ Ekranı Kapat (Schließen)",
+                     fontWeight = FontWeight.Bold,
+                     fontSize = 12.sp)
+            }
+        }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DtcDetailDialog(code: String, onDismiss: () -> Unit) {
@@ -321,13 +437,18 @@ private fun DtcDetailDialog(code: String, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var onlineText by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    var onlineMsg by remember { mutableStateOf("") }
+    var onlineMsg by remember { mutableStateOf("")
 
     fun openUrl(url: String) {
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+    
+    fun getSearchQuery(vehicleBrand: String, vehicleModel: String, dtcCode: String): String {
+        val cleanModel = vehicleModel.replace(Regex("\\(.*?\\)"), "").trim()
+        return "$vehicleBrand $cleanModel $dtcCode"
     }
 
     AlertDialog(
@@ -339,62 +460,127 @@ private fun DtcDetailDialog(code: String, onDismiss: () -> Unit) {
         },
         text = {
             Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
-                Text(l("Çevrimdışı veritabanı açıklaması", "Offline-Datenbankbeschreibung"),
-                    fontWeight = FontWeight.Bold, color = CockpitColors.header, fontSize = 12.sp)
-                Text(
-                    ext?.desc ?: def?.let { if (Lang.isDE) it.de else it.tr } ?: code,
-                    color = CockpitColors.txt, fontSize = 13.sp)
-
-                if (ext != null && ext.causes.isNotEmpty()) {
-                    Text(T.possibleCauses.get(), fontWeight = FontWeight.Bold,
-                        color = CockpitColors.header, fontSize = 12.sp)
-                    ext.causes.forEach {
-                        Text("• $it", color = CockpitColors.txt, fontSize = 12.sp)
+                // Açıklama Bölümü
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E8)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("📋 Çevrimdışı Veritabanı Açıklaması",
+                            fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32), fontSize = 12.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            ext?.desc ?: def?.let { if (Lang.isDE) it.de else it.tr } ?: code,
+                            color = CockpitColors.txt, fontSize = 13.sp)
                     }
                 }
 
-                val hint = def?.fuseHint
-                if (!hint.isNullOrBlank() && hint != "-") {
-                    Text("${T.relatedFuse.get()}: $hint", color = CockpitColors.amber,
-                        fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                // Olası Sebepler
+                if (ext != null && ext.causes.isNotEmpty()) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text("🔍 Olası Sebepler",
+                                fontWeight = FontWeight.Bold, color = Color(0xFFBF360C), fontSize = 12.sp)
+                            Spacer(Modifier.height(4.dp))
+                            ext.causes.forEach {
+                                Text("• $it", color = CockpitColors.txt, fontSize = 12.sp)
+                            }
+                        }
+                    }
                 }
 
-                Text(l("Araç", "Fahrzeug") + ": ${vehicle.brand} ${vehicle.model} (${vehicle.year})",
-                    color = CockpitColors.sub, fontSize = 11.sp)
+                // Sigorta Bilgisi
+                val hint = def?.fuseHint
+                if (!hint.isNullOrBlank() && hint != "-") {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text("⚡ İlgili Sigorta",
+                                fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), fontSize = 12.sp)
+                            Spacer(Modifier.height(4.dp))
+                            Text(hint, color = CockpitColors.txt, fontSize = 13.sp)
+                        }
+                    }
+                }
 
-                Divider(color = CockpitColors.line)
+                // Araç Bilgisi
+                Text("🚗 Araç: ${vehicle.brand} ${vehicle.model} (${vehicle.year})",
+                    color = CockpitColors.sub, fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium)
 
-                Text(l("İnternet araştırması (Mobil Veri / WLAN)", "Internet-Recherche (Mobilfunk / WLAN)"),
-                    fontWeight = FontWeight.Bold, color = CockpitColors.header, fontSize = 12.sp)
+                Divider(color = CockpitColors.line, thickness = 2.dp)
 
-                val query = "${vehicle.brand} ${vehicle.model} $code"
+                // v3.2.0: Çözüm Bul (Veri & Video) Bölümü
+                Text("🌐 ANINDA ÇÖZÜM ARAMASI",
+                    fontWeight = FontWeight.Black, color = Color(0xFF4A148C), fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 4.dp))
+                
+                Text("Mobil Veri (4G/5G) veya Wi-Fi üzerinden internete bağlıyken çalışır.",
+                    color = CockpitColors.sub, fontSize = 10.sp)
+
+                val searchQuery = getSearchQuery(vehicle.brand, vehicle.model, code)
+                
+                // 🌐 Web'de Teknik Çözüm Ara (Google)
                 Button(
                     onClick = {
                         openUrl("https://www.google.com/search?q=" + URLEncoder.encode(
-                            "$query OBD2 arıza kodu açıklaması çözüm $code", "UTF-8"))
+                            "$searchQuery OBD2 arıza kodu açıklama tamir çözüm", "UTF-8"))
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0))
-                ) { Text(T.searchWeb.get(), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2)),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("🌐", fontSize = 16.sp)
+                        Spacer(Modifier.width(6.dp))
+                        Column {
+                            Text("Web'de Teknik Çözüm Ara (Google)",
+                                fontWeight = FontWeight.Black,
+                                fontSize = 12.sp)
+                            Text("Tüm teknik makaleler ve çözümler",
+                                fontSize = 9.sp)
+                        }
+                    }
+                }
 
+                // ▶️ YouTube Tamir Videosu Ara
                 Button(
                     onClick = {
                         openUrl("https://www.youtube.com/results?search_query=" + URLEncoder.encode(
-                            "$query tamir sensör arıza $code", "UTF-8"))
+                            "$searchQuery fix repair tamir videosu how to", "UTF-8"))
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))
-                ) { Text(T.searchYoutube.get(), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("▶️", fontSize = 16.sp)
+                        Spacer(Modifier.width(6.dp))
+                        Column {
+                            Text("YouTube Tamir Videosu Ara",
+                                fontWeight = FontWeight.Black,
+                                fontSize = 12.sp)
+                            Text("Görsel tamir rehberleri ve videolar",
+                                fontSize = 9.sp)
+                        }
+                    }
+                }
 
+                // Çevrimiçi DTC Açıklama
                 Button(
                     onClick = {
                         loading = true
                         onlineMsg = ""
                         if (!DtcOnline.isOnline(context)) {
                             loading = false
-                            onlineMsg = T.onlineFail.get()
+                            onlineMsg = "İnternet bağlantısı yok"
                             return@Button
                         }
                         scope.launch {
@@ -403,34 +589,60 @@ private fun DtcDetailDialog(code: String, onDismiss: () -> Unit) {
                             if (res != null) {
                                 onlineText = res
                             } else {
-                                onlineMsg = T.onlineFail.get()
+                                onlineMsg = "Çevrimiçi bilgi alınamadı"
                             }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.header)
-                ) { Text(T.fetchOnline.get(), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
+                    colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.header),
+                    contentPadding = PaddingValues(vertical = 10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("📡", fontSize = 16.sp)
+                        Spacer(Modifier.width(6.dp))
+                        Column {
+                            Text("Çevrimiçi DTC Açıklama Çek",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp)
+                        }
+                    }
+                }
 
                 if (loading) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp,
                             color = CockpitColors.header)
                         Spacer(Modifier.width(8.dp))
-                        Text(T.onlineFetching.get(), color = CockpitColors.sub, fontSize = 11.sp)
+                        Text("Çevrimiçi bilgi alınıyor...", color = CockpitColors.sub, fontSize = 11.sp)
                     }
                 }
                 if (onlineMsg.isNotEmpty()) {
-                    Text(onlineMsg, color = CockpitColors.acc, fontSize = 11.sp)
+                    Text(onlineMsg, color = CockpitColors.acc, fontSize = 11.sp,
+                         fontWeight = FontWeight.Bold)
                 }
                 onlineText?.let {
-                    Text(T.onlineResult.get(), fontWeight = FontWeight.Bold,
-                        color = CockpitColors.green, fontSize = 12.sp)
-                    Text(it, color = CockpitColors.txt, fontSize = 12.sp)
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E8)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text("✅ Çevrimiçi Sonuç", fontWeight = FontWeight.Bold,
+                                color = CockpitColors.green, fontSize = 12.sp)
+                            Spacer(Modifier.height(4.dp))
+                            Text(it, color = CockpitColors.txt, fontSize = 12.sp)
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(T.back.get()) }
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF757575)),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)
+            ) {
+                Text("✕ Ekranı Kapat", fontWeight = FontWeight.Bold)
+            }
         }
     )
 }
