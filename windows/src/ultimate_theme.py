@@ -49,17 +49,17 @@ class CockpitTheme:
     
     # GÜNDÜZ GÜNEŞ IŞIĞI MODU
     DAYLIGHT_BRIGHT = {
-        'background': '#F5F5F5',
+        'background': '#F1F5F9',
         'surface': '#FFFFFF',
-        'surface_variant': '#F0F0F0',
+        'surface_variant': '#E2E8F0',
         'primary': '#1976D2',
         'secondary': '#0288D1',
         'accent': '#00BCD4',
-        'text_primary': '#212121',
-        'text_secondary': '#757575',
+        'text_primary': '#0F172A',
+        'text_secondary': '#475569',
         'warning': '#E53935',
         'success': '#43A047',
-        'border': '#E0E0E0',
+        'border': '#CBD5E1',
         'border_glow': 'rgba(25, 118, 210, 0.25)'
     }
     

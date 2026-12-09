@@ -134,6 +134,115 @@ fun getThemeColors(theme: CockpitTheme) = when (theme) {
     CockpitTheme.HUD_MIRROR -> UltimateColors.HudMirror
 }
 
+/**
+ * v2.7.1 — Tüm ekranların tek kaynaktan okuduğu tema paleti.
+ */
+data class ThemePalette(
+    val background: Color,
+    val surface: Color,
+    val surfaceVariant: Color,
+    val primary: Color,
+    val secondary: Color,
+    val accent: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val warning: Color,
+    val success: Color,
+    val border: Color,
+    val borderGlow: Color,
+    val header: Color,
+    val onHeader: Color,
+)
+
+fun paletteFor(theme: CockpitTheme): ThemePalette = when (theme) {
+    CockpitTheme.CARBON_AMBER -> ThemePalette(
+        background = Color(0xFF0A0E17),
+        surface = Color(0xFF141B29),
+        surfaceVariant = Color(0xFF1A2332),
+        primary = Color(0xFFFF9F1C),
+        secondary = Color(0xFF00E5FF),
+        accent = Color(0xFF00FFA3),
+        textPrimary = Color(0xFFF0F0F0),
+        textSecondary = Color(0xFFB0B0B0),
+        warning = Color(0xFFFF5722),
+        success = Color(0xFF4CAF50),
+        border = Color(0xFF2A3444),
+        borderGlow = Color(0x40FF9F1C),
+        header = Color(0xFFFF9F1C),
+        onHeader = Color(0xFF0A0E17),
+    )
+    CockpitTheme.SPORT_RED_NIGHT -> ThemePalette(
+        background = Color(0xFF000000),
+        surface = Color(0xFF0D0D0D),
+        surfaceVariant = Color(0xFF1A1A1A),
+        primary = Color(0xFFFF2A55),
+        secondary = Color(0xFFFF6B9D),
+        accent = Color(0xFFFF1744),
+        textPrimary = Color(0xFFFAFAFA),
+        textSecondary = Color(0xFFBDBDBD),
+        warning = Color(0xFFFF5252),
+        success = Color(0xFF69F0AE),
+        border = Color(0xFF2A2A2A),
+        borderGlow = Color(0x40FF2A55),
+        header = Color(0xFFFF2A55),
+        onHeader = Color(0xFFFFFFFF),
+    )
+    CockpitTheme.DAYLIGHT_BRIGHT -> ThemePalette(
+        background = Color(0xFFF1F5F9),
+        surface = Color(0xFFFFFFFF),
+        surfaceVariant = Color(0xFFE2E8F0),
+        primary = Color(0xFF1976D2),
+        secondary = Color(0xFF0288D1),
+        accent = Color(0xFF00BCD4),
+        textPrimary = Color(0xFF0F172A),
+        textSecondary = Color(0xFF475569),
+        warning = Color(0xFFE53935),
+        success = Color(0xFF43A047),
+        border = Color(0xFFCBD5E1),
+        borderGlow = Color(0x401976D2),
+        header = Color(0xFF1976D2),
+        onHeader = Color(0xFFFFFFFF),
+    )
+    CockpitTheme.HUD_MIRROR -> ThemePalette(
+        background = Color(0xFF000000),
+        surface = Color(0xFF0A0A0A),
+        surfaceVariant = Color(0xFF151515),
+        primary = Color(0xFF00E5FF),
+        secondary = Color(0xFF00FFA3),
+        accent = Color(0xFFFF9F1C),
+        textPrimary = Color(0xFFFFFFFF),
+        textSecondary = Color(0xFFB8F7FF),
+        warning = Color(0xFFFF3D00),
+        success = Color(0xFF00E676),
+        border = Color(0xFF1F3A40),
+        borderGlow = Color(0x6000E5FF),
+        header = Color(0xFF00E5FF),
+        onHeader = Color(0xFF000000),
+    )
+}
+
+/**
+ * v2.7.1 — Uygulama genelinde paylaşılan global tema durumu.
+ * Tüm ekranlar `CockpitColors` üzerinden bu state'i okur; tema değişince anında recompose olur.
+ */
+object ThemeState {
+    var current by mutableStateOf(CockpitTheme.CARBON_AMBER)
+        private set
+
+    val palette: ThemePalette get() = paletteFor(current)
+    val isHud: Boolean get() = current == CockpitTheme.HUD_MIRROR
+
+    fun set(theme: CockpitTheme, persist: Boolean = true) {
+        current = theme
+        if (persist) Prefs.saveTheme(theme.name)
+    }
+
+    fun syncFromPrefs() {
+        current = runCatching { CockpitTheme.valueOf(Prefs.themeName) }
+            .getOrDefault(CockpitTheme.CARBON_AMBER)
+    }
+}
+
 // ============================================================================
 // TEMA SEÇİCİ DROPDOWN
 // ============================================================================
@@ -144,29 +253,28 @@ fun ThemeSelector(
     onThemeChange: (CockpitTheme) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = getThemeColors(currentTheme)
+    val colors = ThemeState.palette
     var expanded by remember { mutableStateOf(false) }
-    
+
     Box(modifier = modifier) {
         // Tema butonu
         Surface(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(10.dp))
                 .clickable { expanded = !expanded },
-            color = Color(0xFF141B29),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A3548))
+            color = colors.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, colors.primary)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                // Tema ikonu (renkli daire)
                 Box(
                     modifier = Modifier
-                        .size(16.dp)
+                        .size(12.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFFF9F1C))
+                        .background(colors.primary)
                 )
                 Text(
                     when (currentTheme) {
@@ -175,28 +283,35 @@ fun ThemeSelector(
                         CockpitTheme.DAYLIGHT_BRIGHT -> "☀️"
                         CockpitTheme.HUD_MIRROR -> "🎯"
                     },
-                    fontSize = 16.sp
+                    fontSize = 14.sp
+                )
+                Text(
+                    "Tema",
+                    color = colors.textPrimary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
-        
+
         // Dropdown menü
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(Color(0xFF141B29))
+            modifier = Modifier.background(colors.surface)
         ) {
             CockpitTheme.values().forEach { theme ->
                 DropdownMenuItem(
                     text = {
                         Text(
                             when (theme) {
-                                CockpitTheme.CARBON_AMBER -> "🏎️ Karbon & Kehribar"
-                                CockpitTheme.SPORT_RED_NIGHT -> "🔴 Spor Kırmızı"
-                                CockpitTheme.DAYLIGHT_BRIGHT -> "☀️ Gündüz Modu"
-                                CockpitTheme.HUD_MIRROR -> "🎯 HUD Ayna"
+                                CockpitTheme.CARBON_AMBER -> "🏎️ Karbon & Neon Kehribar"
+                                CockpitTheme.SPORT_RED_NIGHT -> "🔴 Spor Kırmızı Gece"
+                                CockpitTheme.DAYLIGHT_BRIGHT -> "☀️ Gündüz Güneş Işığı"
+                                CockpitTheme.HUD_MIRROR -> "🎯 Ön Cam HUD Ayna"
                             },
-                            color = Color(0xFFF8FAFC)
+                            color = if (theme == currentTheme) colors.primary else colors.textPrimary,
+                            fontWeight = if (theme == currentTheme) FontWeight.Bold else FontWeight.Normal
                         )
                     },
                     onClick = {
@@ -216,32 +331,20 @@ fun ThemeSelector(
 @Composable
 fun PremiumCard(
     modifier: Modifier = Modifier,
-    colors: Any = UltimateColors.CarbonAmber,
+    colors: ThemePalette = ThemeState.palette,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val themeColors = colors as? Any ?: UltimateColors.CarbonAmber
-    val surface = when (themeColors) {
-        is UltimateColors.CarbonAmber -> UltimateColors.CarbonAmber.surface
-        is UltimateColors.SportRedNight -> UltimateColors.SportRedNight.surface
-        is UltimateColors.DaylightBright -> UltimateColors.DaylightBright.surface
-        is UltimateColors.HudMirror -> UltimateColors.HudMirror.surface
-        else -> UltimateColors.CarbonAmber.surface
-    }
-    
     Surface(
         modifier = modifier
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        color = surface,
+        color = colors.surface,
         shape = RoundedCornerShape(16.dp),
         shadowElevation = 4.dp,
         border = androidx.compose.foundation.BorderStroke(
             width = 1.dp,
             brush = Brush.linearGradient(
-                colors = listOf(
-                    UltimateColors.CarbonAmber.borderGlow,
-                    UltimateColors.CarbonAmber.border
-                )
+                colors = listOf(colors.borderGlow, colors.border)
             )
         )
     ) {
@@ -263,12 +366,12 @@ fun RadialGauge(
     max: Float = 100f,
     unit: String = "",
     label: String = "",
-    colors: Any = UltimateColors.CarbonAmber,
+    colors: ThemePalette = ThemeState.palette,
     warningThreshold: Float? = null,
     dangerThreshold: Float? = null,
     modifier: Modifier = Modifier
 ) {
-    val themeColors = getThemeColorsObject(colors)
+    val themeColors = colors
     
     // Animasyonlu değer geçişi
     val animatedValue by animateFloatAsState(
@@ -282,7 +385,7 @@ fun RadialGauge(
         targetValue = when {
             dangerThreshold != null && value >= dangerThreshold -> themeColors.warning
             warningThreshold != null && value >= warningThreshold -> themeColors.accent
-            else -> Color(0xFFFF9F1C)
+            else -> themeColors.primary
         },
         animationSpec = tween(500),
         label = "gauge_color"
@@ -340,7 +443,7 @@ fun RadialGauge(
                 
                 drawLine(
                     brush = Brush.linearGradient(
-                        colors = listOf(Color(0xFFFF9F1C), gaugeColor),
+                        colors = listOf(themeColors.primary, gaugeColor),
                         start = center,
                         end = needleEnd
                     ),
@@ -367,12 +470,12 @@ fun RadialGauge(
                     text = "%.1f".format(animatedValue),
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFF8FAFC)
+                    color = themeColors.textPrimary
                 )
                 Text(
                     text = unit,
                     fontSize = 12.sp,
-                    color = Color(0xFF94A3B8)
+                    color = themeColors.textSecondary
                 )
             }
         }
@@ -383,22 +486,9 @@ fun RadialGauge(
                 text = label,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                color = Color(0xFF94A3B8)
+                color = themeColors.textSecondary
             )
         }
-    }
-}
-
-@Composable
-private fun getThemeColorsObject(colors: Any): UltimateColors.CarbonAmber {
-    return when (colors) {
-        is CockpitTheme -> when (colors) {
-            CockpitTheme.CARBON_AMBER -> UltimateColors.CarbonAmber
-            CockpitTheme.SPORT_RED_NIGHT -> UltimateColors.SportRedNight as UltimateColors.CarbonAmber
-            CockpitTheme.DAYLIGHT_BRIGHT -> UltimateColors.DaylightBright as UltimateColors.CarbonAmber
-            CockpitTheme.HUD_MIRROR -> UltimateColors.HudMirror as UltimateColors.CarbonAmber
-        }
-        else -> UltimateColors.CarbonAmber
     }
 }
 

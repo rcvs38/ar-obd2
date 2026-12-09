@@ -36,21 +36,29 @@ import kotlinx.coroutines.launch
  * • Her kartta 🟢 / 🔴 LED, karta dokun → tam detay penceresi
  * • FLAG_KEEP_SCREEN_ON + kırmızı durumda sesli uyarı (🔊/🔇)
  */
+/**
+ * v2.7.1 — Global tema paletini okuyan dinamik renkler.
+ * Getter'lar ThemeState.current'a bağlı olduğu için tema değiştiğinde
+ * bu renkleri kullanan tüm ekranlar anında yeniden çizilir.
+ */
 object CockpitColors {
-    val bg = Color(0xFFBEEBF2)        // açık turkuaz zemin
-    val bg2 = Color(0xFFCCF2F7)       // ikinci turkuaz ton
-    val panel = Color(0xFFFFE0B2)     // açık turuncu kart
-    val panel2 = Color(0xFFFFD180)    // koyu açık turuncu (kart içi satır)
-    val card = Color(0xFFFFE0B2)      // menü kartı
-    val line = Color(0xFFF57C00)      // turuncu çerçeve
-    val txt = Color(0xFF1A202C)       // yüksek kontrast koyu yazı
-    val sub = Color(0xFF5D4037)       // koyu kahve alt yazı
-    val acc = Color(0xFFD32F2F)       // kırmızı alarm
-    val green = Color(0xFF2E7D32)     // yeşil OK
-    val amber = Color(0xFFEF6C00)     // turuncu uyarı
-    val orange = Color(0xFFFF9800)    // turuncu (Pro Edition)
-    val blue = Color(0xFF177F99)      // petrol turkuazı vurgu
-    val header = Color(0xFF177F99)    // üst bar
+    private val p get() = ThemeState.palette
+
+    val bg get() = p.background
+    val bg2 get() = p.surfaceVariant
+    val panel get() = p.surface
+    val panel2 get() = p.surfaceVariant
+    val card get() = p.surface
+    val line get() = p.border
+    val txt get() = p.textPrimary
+    val sub get() = p.textSecondary
+    val acc get() = p.warning
+    val green get() = p.success
+    val amber get() = p.primary
+    val orange get() = p.primary
+    val blue get() = p.secondary
+    val header get() = p.header
+    val onHeader get() = p.onHeader
 }
 
 data class GaugeValue(val voltage: Double, val current: Double, val soc: Int, val soh: Double,
@@ -232,9 +240,9 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     
-    // v2.7.0 Ultimate Cockpit - Tema yönetimi
-    var currentTheme by remember { mutableStateOf(CockpitTheme.CARBON_AMBER) }
-    val themeColors = getThemeColors(currentTheme)
+    // v2.7.1 — Global tema yönetimi (tüm ekranlarla paylaşılır)
+    val currentTheme = ThemeState.current
+    val themeColors = ThemeState.palette
     
     // Sesli asistan durumu
     var showVoiceAssistant by remember { mutableStateOf(false) }
@@ -291,22 +299,22 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize()) {
             // v2.7.0 Ultimate Cockpit - Üst Bar (Tema Seçici + Sesli Asistan)
-            Surface(color = themeColors.let { androidx.compose.ui.graphics.Color(0xFF141B29) }, tonalElevation = 0.dp) {
+            Surface(color = themeColors.surface, tonalElevation = 0.dp) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, null, tint = themeColors.let { androidx.compose.ui.graphics.Color(0xFFF8FAFC) })
+                        Icon(Icons.Filled.ArrowBack, null, tint = themeColors.textPrimary)
                     }
-                    Text("🏎️ " + T.liveCockpit.get() + " v2.7.0",
-                        color = themeColors.let { androidx.compose.ui.graphics.Color(0xFFF8FAFC) }, fontSize = 13.sp, fontWeight = FontWeight.Black,
+                    Text("🏎️ " + T.liveCockpit.get() + " v2.7.1",
+                        color = themeColors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.weight(1f), maxLines = 2)
                     
                     // Tema Seçici
                     ThemeSelector(
                         currentTheme = currentTheme,
-                        onThemeChange = { currentTheme = it }
+                        onThemeChange = { ThemeState.set(it) }
                     )
                     
                     Spacer(Modifier.width(4.dp))
@@ -337,8 +345,8 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (Prefs.soundAlerts) themeColors.let { androidx.compose.ui.graphics.Color(0xFFFF9F1C) } else Color(0xFFB0BEC5),
-                            contentColor = Color.White)
+                            containerColor = if (Prefs.soundAlerts) themeColors.primary else themeColors.surfaceVariant,
+                            contentColor = if (Prefs.soundAlerts) themeColors.onHeader else themeColors.textSecondary)
                     ) {
                         Text(if (Prefs.soundAlerts) "🔊" else "🔇", fontSize = 13.sp)
                     }

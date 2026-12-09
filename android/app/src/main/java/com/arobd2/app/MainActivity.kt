@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.load(this)
+        ThemeState.syncFromPrefs()
         AppDatabase.load(this)
         Vehicles.load(this)
         Lang.syncFromPrefs()
@@ -130,6 +132,31 @@ fun AROBD2App() {
     var connectMode by remember { mutableStateOf(Prefs.connType) }
     val context = LocalContext.current
 
+    // v2.7.1 — Global tema (tüm ekranlar aynı state'i okur)
+    val theme = ThemeState.current
+    val palette = ThemeState.palette
+
+    // v2.7.1 — Sesli asistan (üst bar mikrofonu)
+    var showVoiceAssistant by remember { mutableStateOf(false) }
+    var voiceListening by remember { mutableStateOf(false) }
+    var lastCommand by remember { mutableStateOf("") }
+    var lastResponse by remember { mutableStateOf("") }
+    val voiceManager = remember {
+        VoiceAssistantManager(context, if (Lang.isDE) "de" else "tr")
+    }
+    DisposableEffect(voiceManager) {
+        voiceManager.onListeningStateChanged = { voiceListening = it }
+        voiceManager.onCommandRecognized = { cmd ->
+            lastCommand = cmd
+            if (cmd.contains("hud", ignoreCase = true) || cmd.contains("head up", ignoreCase = true)) {
+                ThemeState.set(CockpitTheme.HUD_MIRROR)
+            }
+        }
+        voiceManager.onResponse = { lastResponse = it }
+        voiceManager.onError = { lastResponse = it; voiceListening = false }
+        onDispose { voiceManager.destroy() }
+    }
+
     var backPressState by remember { mutableStateOf(0L) }
 
     // Açılışta otomatik güncelleme kontrolü (yönetici ayarına bağlı)
@@ -162,12 +189,37 @@ fun AROBD2App() {
     }
 
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
-        Column(Modifier.fillMaxSize()) {
-            // ===== HER EKRANDA SABİT ARAÇ + DİL ŞERİDİ =====
+        Column(
+            Modifier
+                .fillMaxSize()
+                // HUD AYNA MODU: tüm ekran yatayda aynalanır (ön cam yansıması)
+                .graphicsLayer { scaleX = if (theme == CockpitTheme.HUD_MIRROR) -1f else 1f }
+        ) {
+            // ===== HER EKRANDA SABİT ARAÇ + TEMA + DİL ŞERİDİ =====
             VehicleBanner(
                 onVehicleClick = { screen = Screen.VehicleSelect },
                 onAdminClick = { screen = Screen.Admin },
+                isListening = voiceListening,
+                onMicClick = {
+                    showVoiceAssistant = !showVoiceAssistant
+                    if (showVoiceAssistant) voiceManager.startListening()
+                    else voiceManager.stopListening()
+                },
             )
+
+            // Sesli asistan paneli (mikrofona basınca açılır)
+            if (showVoiceAssistant) {
+                VoiceAssistantPanel(
+                    isListening = voiceListening,
+                    lastCommand = lastCommand,
+                    lastResponse = lastResponse,
+                    onToggleListen = {
+                        if (voiceListening) voiceManager.stopListening()
+                        else voiceManager.startListening()
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(8.dp)
+                )
+            }
 
             Box(Modifier.weight(1f)) {
                 when (screen) {
@@ -241,6 +293,11 @@ fun AROBD2App() {
                     // v2.7.0 Ultimate Cockpit
                     Screen.DrivingSummary -> DrivingSummaryScreen(onBack = { screen = Screen.Menu })
                 }
+
+                // HUD MODU — dev dijital hız/devir/uyarı rakamları
+                if (theme == CockpitTheme.HUD_MIRROR) {
+                    HudMirrorOverlay(Modifier.align(Alignment.BottomCenter))
+                }
             }
         }
 
@@ -269,53 +326,128 @@ fun AROBD2App() {
     }
 }
 
-/** Tüm ekranlarda en üstte sabit araç şeridi + reaktif dil değiştirici. */
+/** Tüm ekranlarda en üstte sabit araç şeridi + tema seçici + mikrofon + reaktif dil. */
 @Composable
-private fun VehicleBanner(onVehicleClick: () -> Unit, onAdminClick: () -> Unit) {
+private fun VehicleBanner(
+    onVehicleClick: () -> Unit,
+    onAdminClick: () -> Unit,
+    isListening: Boolean,
+    onMicClick: () -> Unit,
+) {
     val v = Prefs.selectedVehicle
-    Surface(color = CockpitColors.header, tonalElevation = 0.dp) {
+    val palette = ThemeState.palette
+    Surface(color = palette.header, tonalElevation = 0.dp) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("🚘", fontSize = 18.sp)
-            Spacer(Modifier.width(6.dp))
+            Text("🚘", fontSize = 17.sp)
+            Spacer(Modifier.width(5.dp))
             Column(Modifier.weight(1f)) {
                 val modelClean = v.model.replace(Regex("\\s*\\(.*?\\)"), "").trim()
                 val engineClean = v.engine.replace(Regex("\\s*\\(.*?\\)"), "").trim()
                 Text("${T.selectedVehicle.get()}: ${v.brand} ${modelClean}",
-                    color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black,
+                    color = palette.onHeader, fontSize = 10.sp, fontWeight = FontWeight.Black,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("(${v.year} | ${v.hsnTsn}) $engineClean",
-                    color = Color(0xFFD9F5F8), fontSize = 10.sp,
+                    color = palette.onHeader.copy(alpha = 0.78f), fontSize = 9.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Button(
                 onClick = onVehicleClick,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFFFD180), contentColor = Color(0xFF1A202C))
+                    containerColor = palette.surface, contentColor = palette.primary)
             ) {
-                Text("🚘 " + T.changeVehicle.get(), fontSize = 10.sp, fontWeight = FontWeight.Black,
+                Text("🚘 " + T.changeVehicle.get(), fontSize = 9.sp, fontWeight = FontWeight.Black,
                     maxLines = 1)
             }
-            Spacer(Modifier.width(4.dp))
-            IconButton(onClick = onAdminClick, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Settings, null, tint = Color.White, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(3.dp))
+
+            // v2.7.1 — Tema Değiştir
+            ThemeSelector(
+                currentTheme = ThemeState.current,
+                onThemeChange = { ThemeState.set(it) }
+            )
+            Spacer(Modifier.width(3.dp))
+
+            // v2.7.1 — Sesli Asistan Mikrofonu
+            Surface(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onMicClick),
+                color = if (isListening) palette.primary else palette.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, palette.primary)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("🎤", fontSize = 16.sp)
+                }
+            }
+            Spacer(Modifier.width(3.dp))
+
+            IconButton(onClick = onAdminClick, modifier = Modifier.size(30.dp)) {
+                Icon(Icons.Filled.Settings, null, tint = palette.onHeader, modifier = Modifier.size(18.dp))
             }
             // Reaktif dil değiştirici
             Button(
                 onClick = { Lang.toggle() },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White, contentColor = CockpitColors.header)
+                    containerColor = palette.surface, contentColor = palette.primary)
             ) {
                 Text(if (Lang.isDE) "🇩🇪 DE" else "🇹🇷 TR",
-                    fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    fontSize = 10.sp, fontWeight = FontWeight.Black)
             }
         }
+    }
+}
+
+/**
+ * v2.7.1 — HUD Ayna Modu: ön cama yansıtılmış gibi dev dijital hız/devir/uyarı.
+ */
+@Composable
+private fun HudMirrorOverlay(modifier: Modifier = Modifier) {
+    val palette = ThemeState.palette
+    val warning = when {
+        !LiveRuntime.absOnline -> "⚠ FREN / ABS ARIZASI"
+        LiveRuntime.coolTemp > 105.0 -> "⚠ MOTOR SICAKLIĞI YÜKSEK"
+        LiveRuntime.rpm > 4300 -> "⚠ AŞIRI DEVİR"
+        else -> "✓ SİSTEM NORMAL"
+    }
+    val warningColor = if (warning.startsWith("✓")) palette.success else palette.warning
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(8.dp)
+            .background(palette.background.copy(alpha = 0.78f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${LiveRuntime.speed}", color = palette.primary,
+                    fontSize = 74.sp, fontWeight = FontWeight.Black, lineHeight = 78.sp)
+                Text("km/h", color = palette.textSecondary, fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${LiveRuntime.rpm}", color = palette.secondary,
+                    fontSize = 42.sp, fontWeight = FontWeight.Black, lineHeight = 46.sp)
+                Text("rpm", color = palette.textSecondary, fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(warning, color = warningColor, fontSize = 16.sp,
+            fontWeight = FontWeight.Black, maxLines = 1)
     }
 }
 
@@ -351,6 +483,7 @@ fun MenuScreen(
                 BigMenuButton(
                     text = T.liveCockpit.get(),
                     color = CockpitColors.header,
+                    contentColor = CockpitColors.onHeader,
                     onClick = { onNavigate(Screen.Cockpit) }
                 )
 
@@ -410,7 +543,8 @@ fun MenuScreen(
 
 @Composable
 private fun TurquoiseHeader(elmConnected: Boolean, ecuConnected: Boolean, onNavigate: (Screen) -> Unit) {
-    Surface(color = CockpitColors.header, tonalElevation = 0.dp) {
+    val palette = ThemeState.palette
+    Surface(color = palette.header, tonalElevation = 0.dp) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -423,27 +557,32 @@ private fun TurquoiseHeader(elmConnected: Boolean, ecuConnected: Boolean, onNavi
             )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("AR-OBD2", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                Text("AR-OBD2", color = palette.onHeader, fontSize = 19.sp, fontWeight = FontWeight.Black)
                 Text("ECU ID: 7E8" + if (ecuConnected) "  ●" else "",
-                    color = Color(0xFFD9F5F8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    color = palette.onHeader.copy(alpha = 0.8f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             IconButton(onClick = { onNavigate(Screen.Cockpit) }) {
-                Icon(Icons.Filled.LocalGasStation, null, tint = Color.White)
+                Icon(Icons.Filled.LocalGasStation, null, tint = palette.onHeader)
             }
             IconButton(onClick = { onNavigate(Screen.Admin) }) {
-                Icon(Icons.Filled.Settings, null, tint = Color.White)
+                Icon(Icons.Filled.Settings, null, tint = palette.onHeader)
             }
         }
     }
 }
 
 @Composable
-private fun BigMenuButton(text: String, color: Color, onClick: () -> Unit) {
+private fun BigMenuButton(
+    text: String,
+    color: Color,
+    contentColor: Color = Color.White,
+    onClick: () -> Unit
+) {
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(58.dp),
         shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color)
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contentColor)
     ) {
         Text(text, fontSize = 14.sp, fontWeight = FontWeight.Black,
             textAlign = TextAlign.Center, maxLines = 2)
@@ -501,18 +640,13 @@ private fun androidx.compose.foundation.layout.RowScope.GridMenuButton(item: Men
  */
 @Composable
 private fun ConnectionStatusMainCard(elmConnected: Boolean, ecuConnected: Boolean, onClick: () -> Unit) {
+    val palette = ThemeState.palette
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = if (elmConnected && ecuConnected) 
-                Color(0xFFE8F5E9) 
-            else if (elmConnected) 
-                Color(0xFFFFF3E0) 
-            else 
-                Color(0xFFFFEBEE)
-        ),
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, palette.primary),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Row(
@@ -529,9 +663,9 @@ private fun ConnectionStatusMainCard(elmConnected: Boolean, ecuConnected: Boolea
                         .size(56.dp)
                         .clip(androidx.compose.foundation.shape.CircleShape)
                         .background(
-                            if (elmConnected && ecuConnected) CockpitColors.green
-                            else if (elmConnected) Color(0xFFFF9800)
-                            else Color(0xFFFF5252)
+                            if (elmConnected && ecuConnected) palette.success
+                            else if (elmConnected) palette.primary
+                            else palette.warning
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -550,7 +684,7 @@ private fun ConnectionStatusMainCard(elmConnected: Boolean, ecuConnected: Boolea
                         L8("🔌 BAĞLANTI / VERBINDUNG", "🔌 VERBINDUNG / CONNECTION").get(),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.Gray
+                        color = palette.textSecondary
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -562,15 +696,15 @@ private fun ConnectionStatusMainCard(elmConnected: Boolean, ecuConnected: Boolea
                             L8("✗ Bağlı Değil", "✗ Nicht verbunden").get(),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (elmConnected && ecuConnected) CockpitColors.green
-                        else if (elmConnected) Color(0xFFFF9800)
-                        else Color(0xFFFF5252)
+                        color = if (elmConnected && ecuConnected) palette.success
+                        else if (elmConnected) palette.primary
+                        else palette.warning
                     )
                     if (elmConnected) {
                         Text(
                             "ELM327 · ${Prefs.connType} · 12.8V",
                             fontSize = 11.sp,
-                            color = Color.Gray
+                            color = palette.textSecondary
                         )
                     }
                 }
@@ -578,7 +712,7 @@ private fun ConnectionStatusMainCard(elmConnected: Boolean, ecuConnected: Boolea
             Icon(
                 Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = Color.Gray,
+                tint = palette.textSecondary,
                 modifier = Modifier.size(32.dp)
             )
         }
@@ -609,7 +743,7 @@ private fun BottomBar(
     onModeChange: (String) -> Unit,
     connectMode: String,
 ) {
-    Surface(color = Color.White, tonalElevation = 0.dp) {
+    Surface(color = CockpitColors.card, tonalElevation = 0.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusPill(T.elm.get() + " ",

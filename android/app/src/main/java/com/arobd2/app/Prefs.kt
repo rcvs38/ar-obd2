@@ -33,6 +33,7 @@ object Prefs {
     var soundAlerts by mutableStateOf(true)
     var selectedVehicleId by mutableStateOf("mazda_cx5_22d")
     var autoCaptureEnabled by mutableStateOf(true)
+    var themeName by mutableStateOf("CARBON_AMBER")
 
     fun load(context: Context) {
         if (sp != null) return
@@ -51,6 +52,12 @@ object Prefs {
         soundAlerts = p.getBoolean("sound_alerts", true)
         selectedVehicleId = p.getString("vehicle_id", "mazda_cx5_22d") ?: "mazda_cx5_22d"
         autoCaptureEnabled = p.getBoolean("auto_capture_enabled", true)
+        themeName = p.getString("theme_name", "CARBON_AMBER") ?: "CARBON_AMBER"
+    }
+
+    fun saveTheme(name: String) {
+        themeName = name
+        sp?.edit()?.putString("theme_name", name)?.apply()
     }
 
     fun persistLang(code: String) {

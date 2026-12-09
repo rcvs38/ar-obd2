@@ -30,13 +30,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from PySide6.QtCore import Qt, QTimer, Signal, Slot, QThread
-from PySide6.QtGui import QColor, QFont, QPalette, QPixmap
+from PySide6.QtGui import QColor, QFont, QPalette, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QPushButton, QLabel, QFrame, QScrollArea, QDialog, QTabWidget, QComboBox,
     QLineEdit, QTextEdit, QMessageBox, QProgressBar, QListWidget, QSplitter,
-    QCheckBox, QSpinBox,
+    QCheckBox, QSpinBox, QGraphicsView, QGraphicsScene,
 )
+
+from ultimate_theme import CockpitTheme, ThemeManager
 
 # Windows'a özgü yardımcılar (sesli uyarı + ekranı açık tut)
 try:
@@ -674,6 +676,28 @@ class DtcLiveDialog(QDialog):
         if self.list.count():
             self.list.setCurrentRow(0)
 
+        # v2.7.1 — DTC ekranı global temaya uyum
+        self.apply_theme(getattr(parent, "theme", CockpitTheme.CARBON_AMBER))
+
+    def apply_theme(self, t: dict):
+        self.setStyleSheet(
+            f"QDialog{{background:{t['background']};}}"
+            f"QLabel{{color:{t['text_primary']};}}")
+        if hasattr(self, "list"):
+            self.list.setStyleSheet(
+                f"QListWidget{{background:{t['surface']};border:1px solid {t['primary']};"
+                f"border-radius:8px;font-size:12px;}}"
+                f"QListWidget::item{{padding:8px;color:{t['text_primary']};}}"
+                f"QListWidget::item:selected{{background:{t['primary']};"
+                f"color:{t['background']};}}")
+        if hasattr(self, "detail_box"):
+            self.detail_box.setStyleSheet(
+                f"QTextEdit{{background:{t['surface_variant']};"
+                f"border:1px solid {t['primary']};border-radius:8px;"
+                f"color:{t['text_primary']};font-size:12px;}}")
+        if hasattr(self, "msg"):
+            self.msg.setStyleSheet(f"color:{t['success']};font-weight:700;")
+
     def _code(self) -> str:
         text = self.list.currentItem().text() if self.list.currentItem() else ""
         return text.split()[-1] if text else ""
@@ -964,6 +988,7 @@ class GaugeCard(QFrame):
         self.lay.addWidget(self.title)
         self.rows = QGridLayout()
         self.lay.addLayout(self.rows)
+        self._row_widgets: list[tuple[QLabel, QLabel]] = []
         self.dtl_btn = QPushButton("ℹ️ DETAY / AÇIKLAMA")
         self.dtl_btn.setStyleSheet(
             "QPushButton{background:#177F99;color:white;border:1px solid #0F5F73;"
@@ -977,10 +1002,120 @@ class GaugeCard(QFrame):
         v = QLabel(value); v.setStyleSheet(
             f"color:{color};background:transparent;font-weight:800;font-size:14px")
         self.rows.addWidget(l, r, 0); self.rows.addWidget(v, r, 1)
+        self._row_widgets.append((l, v))
+
+    def apply_theme(self, theme: dict):
+        """v2.7.1 — Kart yüzeyi, kenarlık ve metin renklerini temaya göre güncelle."""
+        surface = theme.get('surface', '#141B29')
+        border = theme.get('border', '#2A3444')
+        primary = theme.get('primary', '#FF9F1C')
+        text = theme.get('text_primary', '#F0F0F0')
+        text2 = theme.get('text_secondary', '#B0B0B0')
+        self.setStyleSheet(
+            f"QFrame{{background:{surface};border:2px solid {border};border-radius:14px}}"
+            f"QLabel{{color:{text};background:transparent}}")
+        self.title.setStyleSheet(f"color:{text};font-weight:800;background:transparent")
+        self.dtl_btn.setStyleSheet(
+            f"QPushButton{{background:{primary};color:{theme.get('background', '#0A0E17')};"
+            f"border:1px solid {border};border-radius:10px;padding:8px;font-weight:800}}")
+        for l, v in self._row_widgets:
+            l.setStyleSheet(f"color:{text2};background:transparent;font-size:12px;font-weight:700")
+            v.setStyleSheet(f"color:{primary};background:transparent;font-weight:800;font-size:14px")
 
     def set_detail(self, key: str, title: str, handler):
         self.dtl_key = key
         self.dtl_btn.clicked.connect(lambda: handler(key, title))
+
+
+# ---------------------------------------------------------------------------
+# v2.7.1 — HUD AYNA PENCERESİ (Ön cam yansıması)
+# ---------------------------------------------------------------------------
+class HudMirrorWindow(QDialog):
+    """Seçili HUD temasında yatayda aynalanmış dev dijital hız/devir/uyarı."""
+
+    def __init__(self, parent):
+        super().__init__(parent, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        self.parent_window = parent
+        self.setAttribute(Qt.WA_DeleteOnClose, False)
+        self.setStyleSheet("background:#000000;")
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+
+        self.scene = QGraphicsScene(self)
+        self.content = QWidget()
+        self.content.setStyleSheet("background:#000000;")
+        lay = QVBoxLayout(self.content)
+        lay.setContentsMargins(30, 20, 30, 20)
+        lay.setSpacing(4)
+
+        self.speed_lbl = QLabel("0")
+        self.speed_lbl.setAlignment(Qt.AlignCenter)
+        self.speed_lbl.setStyleSheet(
+            "color:#00E5FF;font-size:130px;font-weight:900;background:transparent;")
+        self.rpm_lbl = QLabel("0 rpm")
+        self.rpm_lbl.setAlignment(Qt.AlignCenter)
+        self.rpm_lbl.setStyleSheet(
+            "color:#00FFA3;font-size:54px;font-weight:900;background:transparent;")
+        self.warn_lbl = QLabel("✓ SİSTEM NORMAL")
+        self.warn_lbl.setAlignment(Qt.AlignCenter)
+        self.warn_lbl.setStyleSheet(
+            "color:#FF9F1C;font-size:28px;font-weight:900;background:transparent;")
+        lay.addWidget(self.speed_lbl)
+        lay.addWidget(self.rpm_lbl)
+        lay.addWidget(self.warn_lbl)
+
+        self.proxy = self.scene.addWidget(self.content)
+        self.view = QGraphicsView(self.scene)
+        self.view.setStyleSheet("background:#000000;border:none;")
+        self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.view.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.view.setRenderHints(self.view.renderHints())
+        outer.addWidget(self.view)
+        self.resize(1100, 480)
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(400)
+        self._mirror()
+        self._tick()
+
+    def _mirror(self):
+        """scaleX = -1 — ön cam ayna görüntüsü."""
+        br = self.proxy.boundingRect()
+        self.proxy.setTransformOriginPoint(br.center())
+        self.proxy.setTransform(QTransform().scale(-1.0, 1.0))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._mirror()
+
+    def _tick(self):
+        d = getattr(self.parent_window, "data", None)
+        if d is None:
+            return
+        self.speed_lbl.setText(str(d.speed))
+        self.rpm_lbl.setText(f"{d.rpm} rpm")
+        if not getattr(d, "abs_online", True):
+            text, color = "⚠ FREN / ABS ARIZASI", "#FF3D00"
+        elif d.cool > 105:
+            text, color = "⚠ MOTOR SICAKLIĞI YÜKSEK", "#FF3D00"
+        elif d.rpm > 4300:
+            text, color = "⚠ AŞIRI DEVİR", "#FF3D00"
+        else:
+            text, color = "✓ SİSTEM NORMAL", "#00E676"
+        self.warn_lbl.setText(text)
+        self.warn_lbl.setStyleSheet(
+            f"color:{color};font-size:28px;font-weight:900;background:transparent;")
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Escape:
+            self.close()
+        else:
+            super().keyPressEvent(event)
+
+    def closeEvent(self, event):
+        self.timer.stop()
+        super().closeEvent(event)
 
 
 # ---------------------------------------------------------------------------
@@ -1012,6 +1147,7 @@ DEFAULT_CONFIG = {
     "sound_alerts": True,
     "auto_update": True,
     "selected_vehicle": "mazda_cx5_22d",
+    "theme": "CARBON_AMBER",
 }
 
 
@@ -1074,7 +1210,7 @@ def vehicle_display(v: dict) -> str:
 # GitHub OTOMATİK GÜNCELLEME (Windows) — Releases API kontrolü
 # ---------------------------------------------------------------------------
 GITHUB_REPO = "rcvs38/ar-obd2"
-APP_VERSION = "2.7.0"
+APP_VERSION = "2.7.1"
 
 
 def check_github_update(callback) -> None:
@@ -2048,7 +2184,14 @@ class MainWindow(QMainWindow):
         self.card_titles: dict = {}
         self._last_alert_key: str | None = None
         self._keep_awake = False
+        # v2.7.1 — Global tema yöneticisi
+        self.theme_manager = ThemeManager(QApplication.instance())
+        self.theme_name = str(CONFIG.get("theme", "CARBON_AMBER"))
+        if self.theme_name not in ("CARBON_AMBER", "SPORT_RED_NIGHT",
+                                   "DAYLIGHT_BRIGHT", "HUD_MIRROR"):
+            self.theme_name = "CARBON_AMBER"
         self._build_ui()
+        self._apply_theme(self.theme_name, persist=False)
         self._apply_lang()
         self.demo_timer.start(700)
         self.elm_timer.start(1500)
@@ -2091,7 +2234,8 @@ class MainWindow(QMainWindow):
         root.setSpacing(0)
 
         # ============ ÜST BAR (3D logo + turkuaz #177F99) ============
-        header = QFrame(); header.setFixedHeight(64)
+        self.header = QFrame(); header = self.header
+        header.setFixedHeight(64)
         header.setStyleSheet(
             "QFrame{background:#177F99;} QLabel{color:white;background:transparent;}")
         hlay = QHBoxLayout(header); hlay.setContentsMargins(12, 6, 12, 6)
@@ -2160,6 +2304,19 @@ class MainWindow(QMainWindow):
                              "background:#FFD180;color:#1A202C;border-radius:12px;padding:6px 10px}")
         btn_pc.clicked.connect(lambda: PurchaseCheckDialog(self).exec())
         hlay.addWidget(btn_pc)
+        # v2.7.1 — Tema seçici (global: tüm sekmeler + kokpit)
+        self.theme_combo = QComboBox()
+        for label, code in ThemeManager.THEMES.items():
+            self.theme_combo.addItem(label, code)
+        idx = self.theme_combo.findData(self.theme_name)
+        if idx >= 0:
+            self.theme_combo.setCurrentIndex(idx)
+        self.theme_combo.setToolTip("Tema değiştir / Design wechseln")
+        self.theme_combo.setStyleSheet(
+            "QComboBox{background:#0F5F73;color:white;border-radius:12px;"
+            "padding:6px 10px;font-weight:800}")
+        self.theme_combo.currentIndexChanged.connect(self._on_theme_combo)
+        hlay.addWidget(self.theme_combo)
         # TR / DE dil anahtarı
         self.btn_tr = QPushButton("🇹🇷 TR")
         self.btn_de = QPushButton("🇩🇪 DE")
@@ -2172,7 +2329,8 @@ class MainWindow(QMainWindow):
         root.addWidget(header)
 
         # ============ SABİT ARAÇ ŞERİDİ (her sekmede görünür) ============
-        banner = QFrame(); banner.setFixedHeight(30)
+        self.banner = QFrame(); banner = self.banner
+        banner.setFixedHeight(30)
         banner.setStyleSheet("QFrame{background:#0F5F73;} QLabel{color:#E0F7FA;}")
         blay0 = QHBoxLayout(banner); blay0.setContentsMargins(12, 2, 12, 2)
         self.vehicle_banner = QLabel()
@@ -2199,7 +2357,7 @@ class MainWindow(QMainWindow):
         root.addWidget(self.tabs, stretch=1)
 
         # ============ ALT BİLGİ KARTI (Car Scanner) ============
-        info = QFrame()
+        self.info_bar = QFrame(); info = self.info_bar
         info.setStyleSheet(
             "QFrame{background:#FFFFFF;border:1px solid #B2EBF2;border-radius:10px;}"
             "QLabel{color:#006064;font-size:12px;}")
@@ -2217,7 +2375,8 @@ class MainWindow(QMainWindow):
         root.addWidget(info)
 
         # ============ EN ALT SABİT BAĞLANTI ÇUBUĞU ============
-        bottom = QFrame(); bottom.setFixedHeight(58)
+        self.bottom_bar = QFrame(); bottom = self.bottom_bar
+        bottom.setFixedHeight(58)
         bottom.setStyleSheet("QFrame{background:#FFFFFF;border-top:1px solid #B2EBF2;}"
                              "QLabel{color:#004D40;font-weight:700;}")
         blay = QHBoxLayout(bottom); blay.setContentsMargins(10, 6, 10, 6)
@@ -2270,8 +2429,10 @@ class MainWindow(QMainWindow):
             ("🧾", "purchase", "Ekspertiz / Satın Alma Kontrolü", "Fahrzeug-Check vor dem Kauf", "purchase"),
         ]
         grid = QGridLayout(); grid.setSpacing(8)
+        self.menu_grid_buttons = []
         for i, (icon, key, tr, de, action) in enumerate(self.menu_buttons):
             b = QPushButton(f"{icon}  {tr}\n{de}")
+            self.menu_grid_buttons.append(b)
             b.setStyleSheet(
                 "QPushButton{background:#FFE0B2;color:#1A202C;border:1px solid #F57C00;"
                 "border-radius:12px;padding:10px;font-weight:800;font-size:12px;text-align:left;}"
@@ -2415,8 +2576,10 @@ class MainWindow(QMainWindow):
             "accel_menu", "fuel_trip", "log_menu", "vin_menu", "settings_menu",
         ]
         g = QGridLayout()
+        self.tool_grid_buttons = []
         for i, key in enumerate(self.tool_buttons):
             b = QPushButton(self._t(key))
+            self.tool_grid_buttons.append(b)
             b.setStyleSheet(
                 "QPushButton{background:#FFFFFF;color:#006064;border:1px solid #B2EBF2;"
                 "border-radius:12px;padding:14px;font-weight:700;text-align:left;}")
@@ -2459,8 +2622,8 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(6, 6, 6, 6)
         lay.setSpacing(6)
         
-        # ÜSTTE: AKTİF ARAÇ SEÇİCİ (turkuaz #177F99 banner)
-        banner = QFrame()
+        # ÜSTTE: AKTİF ARAÇ SEÇİCİ (tema renkli banner)
+        self.live_banner = QFrame(); banner = self.live_banner
         banner.setStyleSheet("QFrame{background:#177F99;border-radius:8px;}"
                              "QLabel{color:white;font-weight:bold;}")
         banner_lay = QHBoxLayout(banner)
@@ -2470,7 +2633,8 @@ class MainWindow(QMainWindow):
         self.cockpit_vehicle_label.setStyleSheet("font-size:13px;padding:6px;")
         banner_lay.addWidget(self.cockpit_vehicle_label, 1)
         
-        change_btn = QPushButton("🚘 Araba Seç / Değiştir ▼")
+        self.live_change_btn = QPushButton("🚘 Araba Seç / Değiştir ▼")
+        change_btn = self.live_change_btn
         change_btn.setStyleSheet("QPushButton{background:#FFD180;color:#1A202C;border-radius:6px;"
                                  "padding:6px 12px;font-weight:800;}"
                                  "QPushButton:hover{background:#FFE0B2;}")
@@ -2554,9 +2718,11 @@ class MainWindow(QMainWindow):
         lay.setSpacing(2)
         
         # Başlık + LED göstergesi
+        t = getattr(self, "theme", CockpitTheme.CARBON_AMBER)
         top = QHBoxLayout()
         title_label = QLabel(f"{icon} {title}")
-        title_label.setStyleSheet("font-weight:900;font-size:11px;color:#1A202C;background:transparent;")
+        title_label.setStyleSheet(
+            f"font-weight:900;font-size:11px;color:{t['text_primary']};background:transparent;")
         title_label.setWordWrap(True)
         top.addWidget(title_label, 1)
         led_label = QLabel("🟢")
@@ -2571,9 +2737,11 @@ class MainWindow(QMainWindow):
             if value:
                 val_label = QLabel(value)
                 if i == 0:
-                    val_label.setStyleSheet("font-size:16px;font-weight:900;color:#177F99;background:transparent;")
+                    val_label.setStyleSheet(
+                        f"font-size:16px;font-weight:900;color:{t['secondary']};background:transparent;")
                 else:
-                    val_label.setStyleSheet("font-size:11px;font-weight:600;color:#5D4037;background:transparent;")
+                    val_label.setStyleSheet(
+                        f"font-size:11px;font-weight:600;color:{t['text_secondary']};background:transparent;")
                 val_label.setAlignment(Qt.AlignCenter)
                 lay.addWidget(val_label)
                 value_labels.append(val_label)
@@ -2589,11 +2757,14 @@ class MainWindow(QMainWindow):
         return card
 
     def _gauge_style(self, key: str, red: bool) -> str:
-        border = "#D32F2F" if red else "#F57C00"
-        bg = "#FFD180" if red else "#FFE0B2"
+        t = getattr(self, "theme", CockpitTheme.CARBON_AMBER)
+        border = t['warning'] if red else t['primary']
+        bg = t['surface']
+        hover = t['surface_variant']
         return (f"QFrame{{background:{bg};border:2px solid {border};border-radius:10px;}}"
-                f"QFrame:hover{{background:#FFCC80;border-color:#EF6C00;}}"
-                f"QLabel{{font-family:'Segoe UI',Arial,sans-serif;background:transparent;}}")
+                f"QFrame:hover{{background:{hover};border-color:{t['secondary']};}}"
+                f"QLabel{{font-family:'Segoe UI',Arial,sans-serif;background:transparent;"
+                f"color:{t['text_primary']};}}")
     
     def _refresh_live_cockpit(self):
         d = self.data
@@ -2751,6 +2922,173 @@ class MainWindow(QMainWindow):
     # ---- DİL / MOD / BAĞLANTI ----
     def _t(self, key: str) -> str:
         return TEXT.get(self.lang, TEXT["tr"]).get(key, key)
+
+    # ---- v2.7.1 GLOBAL TEMA ----
+    def _on_theme_combo(self, idx: int):
+        code = self.theme_combo.itemData(idx) if hasattr(self, "theme_combo") else None
+        self._apply_theme(code or "CARBON_AMBER")
+
+    def _apply_theme(self, theme_name: str | None = None, persist: bool = True):
+        """Seçilen temayı ana pencere, kokpit, DTC/servis pencereleri ve tüm alt
+        bileşenlere anında uygular."""
+        if not theme_name:
+            theme_name = getattr(self, "theme_name", "CARBON_AMBER")
+        if theme_name not in ("CARBON_AMBER", "SPORT_RED_NIGHT",
+                              "DAYLIGHT_BRIGHT", "HUD_MIRROR"):
+            theme_name = "CARBON_AMBER"
+        self.theme_name = theme_name
+        self.theme = getattr(CockpitTheme, theme_name, CockpitTheme.CARBON_AMBER)
+        self.theme_manager.apply_theme(theme_name)
+        if persist:
+            CONFIG.set("theme", theme_name)
+
+        # Combo'yu geri besleme döngüsü olmadan senkronize et
+        if hasattr(self, "theme_combo"):
+            self.theme_combo.blockSignals(True)
+            i = self.theme_combo.findData(theme_name)
+            if i >= 0:
+                self.theme_combo.setCurrentIndex(i)
+            self.theme_combo.blockSignals(False)
+
+        t = self.theme
+        bg = t['background']; surface = t['surface']; variant = t['surface_variant']
+        primary = t['primary']; secondary = t['secondary']
+        text = t['text_primary']; text2 = t['text_secondary']; border = t['border']
+        on_header = {
+            "CARBON_AMBER": "#0A0E17",
+            "SPORT_RED_NIGHT": "#FFFFFF",
+            "DAYLIGHT_BRIGHT": "#FFFFFF",
+            "HUD_MIRROR": "#000000",
+        }.get(theme_name, text)
+
+        # QPalette (yeni açılan diyaloglar için)
+        try:
+            pal = self.theme_manager.app.palette()
+            pal.setColor(QPalette.Window, QColor(bg))
+            pal.setColor(QPalette.WindowText, QColor(text))
+            pal.setColor(QPalette.Base, QColor(surface))
+            pal.setColor(QPalette.AlternateBase, QColor(variant))
+            pal.setColor(QPalette.Text, QColor(text))
+            pal.setColor(QPalette.Button, QColor(surface))
+            pal.setColor(QPalette.ButtonText, QColor(text))
+            pal.setColor(QPalette.Highlight, QColor(primary))
+            pal.setColor(QPalette.HighlightedText, QColor(on_header))
+            self.theme_manager.app.setPalette(pal)
+        except Exception:
+            pass
+
+        if self.centralWidget():
+            self.centralWidget().setStyleSheet(f"QWidget{{background:{bg};}}")
+
+        # ÜST BAR
+        if hasattr(self, "header"):
+            self.header.setStyleSheet(
+                f"QFrame{{background:{primary};}} QLabel{{color:{on_header};background:transparent;}}")
+            for b in self.header.findChildren(QPushButton):
+                b.setStyleSheet(
+                    f"QPushButton{{background:{surface};color:{primary};border:1px solid {primary};"
+                    f"border-radius:10px;padding:6px 10px;font-weight:800}}"
+                    f"QPushButton:hover{{background:{variant};border-color:{secondary}}}")
+            for c in self.header.findChildren(QComboBox):
+                c.setStyleSheet(
+                    f"QComboBox{{background:{surface};color:{primary};border:1px solid {primary};"
+                    f"border-radius:10px;padding:6px 10px;font-weight:800}}"
+                    f"QComboBox QAbstractItemView{{background:{surface};color:{text};"
+                    f"selection-background-color:{primary};}}")
+            if hasattr(self, "ecu_id_lbl"):
+                self.ecu_id_lbl.setStyleSheet(
+                    f"color:{on_header};background:transparent;font-weight:800")
+
+        # ARAÇ ŞERİDİ
+        if hasattr(self, "banner"):
+            self.banner.setStyleSheet(
+                f"QFrame{{background:{variant};}} QLabel{{color:{text};background:transparent;}}")
+            if hasattr(self, "vehicle_banner"):
+                self.vehicle_banner.setStyleSheet(
+                    f"font-size:12px;font-weight:800;color:{text};")
+
+        # SEKMELER
+        if hasattr(self, "tabs"):
+            self.tabs.setStyleSheet(
+                f"QTabWidget::pane{{border:1px solid {border};border-radius:10px;background:{bg};}}"
+                f"QTabBar::tab{{background:{surface};color:{text2};padding:9px 14px;"
+                f"border-radius:8px 8px 0 0;font-weight:700;border:1px solid {border};}}"
+                f"QTabBar::tab:selected{{background:{primary};color:{on_header};}}"
+                f"QTabBar::tab:hover{{background:{variant};}}")
+
+        # ANA MENÜ + ARAÇLAR butonları
+        for btn in getattr(self, "menu_grid_buttons", []):
+            btn.setStyleSheet(
+                f"QPushButton{{background:{surface};color:{text};border:1px solid {primary};"
+                f"border-radius:12px;padding:10px;font-weight:800;font-size:12px;text-align:left;}}"
+                f"QPushButton:hover{{background:{variant};border-color:{secondary};}}")
+        for btn in getattr(self, "tool_grid_buttons", []):
+            btn.setStyleSheet(
+                f"QPushButton{{background:{surface};color:{text};border:1px solid {border};"
+                f"border-radius:12px;padding:14px;font-weight:700;text-align:left;}}"
+                f"QPushButton:hover{{background:{variant};border-color:{primary};}}")
+
+        # ALT BİLGİ + BAĞLANTI ÇUBUĞU
+        if hasattr(self, "info_bar"):
+            self.info_bar.setStyleSheet(
+                f"QFrame{{background:{surface};border:1px solid {border};border-radius:10px;}}"
+                f"QLabel{{color:{text};font-size:12px;}}")
+        if hasattr(self, "bottom_bar"):
+            self.bottom_bar.setStyleSheet(
+                f"QFrame{{background:{surface};border-top:1px solid {border};}}"
+                f"QLabel{{color:{text};font-weight:700;}}")
+        for lbl in (getattr(self, "elm_lbl", None), getattr(self, "ecu_lbl", None)):
+            if lbl is not None:
+                lbl.setStyleSheet(
+                    f"background:{variant};color:{primary};border-radius:12px;padding:6px 12px;")
+
+        # CANLI KOKPİT (Ana ekranın modern karbon & neon görünümü)
+        if hasattr(self, "live_cockpit_widget"):
+            self.live_cockpit_widget.setStyleSheet(f"QWidget{{background:{bg};}}")
+        if hasattr(self, "live_banner"):
+            self.live_banner.setStyleSheet(
+                f"QFrame{{background:{primary};border-radius:8px;}}"
+                f"QLabel{{color:{on_header};font-weight:bold;}}")
+        if hasattr(self, "cockpit_vehicle_label"):
+            self.cockpit_vehicle_label.setStyleSheet(
+                f"font-size:13px;padding:6px;color:{on_header};")
+        if hasattr(self, "live_change_btn"):
+            self.live_change_btn.setStyleSheet(
+                f"QPushButton{{background:{surface};color:{primary};border-radius:6px;"
+                f"padding:6px 12px;font-weight:800;border:1px solid {primary};}}"
+                f"QPushButton:hover{{background:{variant};}}")
+        if hasattr(self, "sound_btn"):
+            self.sound_btn.setStyleSheet(
+                f"QPushButton{{background:{surface};color:{primary};border-radius:6px;"
+                f"padding:6px 10px;font-weight:900;border:1px solid {primary};}}")
+
+        # Kokpit kartları (11 gösterge)
+        for card in getattr(self, "cards", {}).values():
+            card.apply_theme(t)
+        if getattr(self, "live_cards", None):
+            self._refresh_live_cockpit()
+
+        # Dil/bağlantı metinleri + bağlantı butonu rengi
+        self._apply_lang()
+        for card in getattr(self, "cards", {}).values():
+            card.apply_theme(t)
+
+        # HUD Ayna modu → aynalı dev dijital pencere
+        self._update_hud_window(theme_name)
+
+    def _update_hud_window(self, theme_name: str):
+        if theme_name == "HUD_MIRROR":
+            if getattr(self, "hud_window", None) is None:
+                self.hud_window = HudMirrorWindow(self)
+                self.hud_window.show()
+            else:
+                self.hud_window.show()
+                self.hud_window.raise_()
+        else:
+            win = getattr(self, "hud_window", None)
+            if win is not None:
+                win.close()
+                self.hud_window = None
 
     def _set_lang(self, lang: str):
         self.lang = lang
@@ -3013,6 +3351,7 @@ def _clear_rows(self: GaugeCard):
         it = self.rows.takeAt(0)
         if it.widget():
             it.widget().deleteLater()
+    self._row_widgets.clear()
 
 
 GaugeCard._clear_rows = _clear_rows

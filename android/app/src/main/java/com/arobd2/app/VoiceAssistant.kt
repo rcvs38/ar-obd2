@@ -66,6 +66,7 @@ class VoiceAssistantManager(
     var onCommandRecognized: ((String) -> Unit)? = null
     var onListeningStateChanged: ((Boolean) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
+    var onResponse: ((String) -> Unit)? = null
     
     init {
         initializeSpeechRecognizer()
@@ -248,6 +249,7 @@ class VoiceAssistantManager(
             }
         }
         
+        onResponse?.invoke(response)
         speak(response)
     }
     
@@ -315,25 +317,27 @@ fun VoiceAssistantPanel(
     colors: Any? = null,
     modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier
 ) {
+    val palette = ThemeState.palette
     androidx.compose.material3.Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().clickable(onClick = onToggleListen),
         colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = androidx.compose.ui.graphics.Color(0xFF141B29)
-        )
+            containerColor = palette.surface
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, palette.primary)
     ) {
         androidx.compose.foundation.layout.Column(
             modifier = androidx.compose.ui.Modifier.padding(16.dp)
         ) {
             androidx.compose.material3.Text(
-                text = if (isListening) "Dinleniyor... / Höre zu..." else "Sesli Sürüş Asistanı / Sprachassistent",
+                text = if (isListening) "🎤 Dinleniyor... / Höre zu..." else "🎤 Sesli Sürüş Asistanı / Sprachassistent",
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                color = androidx.compose.ui.graphics.Color(0xFFF8FAFC)
+                color = palette.textPrimary
             )
             if (lastCommand.isNotBlank()) {
                 androidx.compose.material3.Text(
                     text = "\"$lastCommand\"",
                     fontSize = 12.sp,
-                    color = androidx.compose.ui.graphics.Color(0xFF94A3B8),
+                    color = palette.textSecondary,
                     modifier = androidx.compose.ui.Modifier.padding(top = 4.dp)
                 )
             }
@@ -341,15 +345,22 @@ fun VoiceAssistantPanel(
                 androidx.compose.material3.Text(
                     text = lastResponse,
                     fontSize = 13.sp,
-                    color = androidx.compose.ui.graphics.Color(0xFF00E5FF),
+                    color = palette.secondary,
                     modifier = androidx.compose.ui.Modifier.padding(top = 6.dp)
                 )
             }
             androidx.compose.material3.Text(
                 text = "Örnek: \"Motor sıcaklığı kaç?\" / \"Arıza kodu var mı?\" — Beispiel: \"Motortemperatur?\"",
                 fontSize = 11.sp,
-                color = androidx.compose.ui.graphics.Color(0xFF94A3B8),
+                color = palette.textSecondary,
                 modifier = androidx.compose.ui.Modifier.padding(top = 8.dp)
+            )
+            androidx.compose.material3.Text(
+                text = if (isListening) "Dokun → dinlemeyi durdur" else "Dokun → mikrofonu aç",
+                fontSize = 11.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                color = palette.primary,
+                modifier = androidx.compose.ui.Modifier.padding(top = 6.dp)
             )
         }
     }
