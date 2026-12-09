@@ -143,7 +143,7 @@ fun DrivingSummaryScreen(
             EnvironmentalImpactCard(
                 fuelUsed = (summaryData.distanceKm * summaryData.avgFuelConsumption) / 100,
                 co2Kg = ((summaryData.distanceKm * summaryData.avgFuelConsumption) / 100) * 2.31f, // Yakıt -> CO2
-                colors = themeColors
+        colors = UltimateColors.CarbonAmber,
             )
             
             // Öneriler
