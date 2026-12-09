@@ -19,16 +19,30 @@ import kotlinx.coroutines.*
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
+import java.util.Locale
 import java.util.UUID
 
 /**
- * Elm327ConnectionManager.kt — 3'lü bağlantı motoru (USB / Bluetooth / Wi-Fi) + Demo.
- * ELM327 başlatma dizisi: ATZ -> ATE0 -> ATL0 -> ATS0 -> ATH1 -> ATSP6 -> ATCAF1 -> ATAT1
- * Sorgular arası 40ms tampon koruması, 7F 22 31 hata yanıtında otomatik alt_pid geçişi.
+ * Elm327ConnectionManager.kt — GERÇEK ELM327 bağlantı motoru (USB / Bluetooth / Wi-Fi).
+ *
+ * v2.8.0:
+ *  • Demo veri üreticisi tamamen kaldırıldı. Demo seçilirse bağlantı reddedilir.
+ *  • Gerçek başlatma dizisi: ATZ, ATE0, ATL0, ATS0, ATH1, ATSP0
+ *  • ISO-TP / CAN yanıt çözümlemesi: 7E8 04 41 0C 1F 40 → RPM = 2000
+ *  • Mode 01/03/07/0A/09, Mode 22 UDS, ATRV, ATI, ATDP, ATSH desteği
+ *  • Sensör desteklenmiyorsa Double.NaN döner; ekran "Veri Yok / N/A" gösterir.
  */
 enum class ConnectMode { USB, BLUETOOTH, WIFI, DEMO }
 
 data class PidReading(val id: String, val value: Double, val raw: String)
+
+data class ObdResponse(
+    val service: Int,
+    val pid: String,
+    val data: List<Int>,
+    val raw: String,
+    val noData: Boolean,
+)
 
 class Elm327ConnectionManager(
     private val context: Context,
@@ -38,7 +52,7 @@ class Elm327ConnectionManager(
 ) {
     companion object {
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-        val INIT_SEQ = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH1", "ATSP6", "ATCAF1", "ATAT1")
+        val INIT_SEQ = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH1", "ATSP0")
     }
 
     private var scope: CoroutineScope? = null
@@ -48,28 +62,29 @@ class Elm327ConnectionManager(
     private var bluetoothSocket: BluetoothSocket? = null
     private var tcpSocket: Socket? = null
     private var bleLink: BleLink? = null
-    private var running = false
+    @Volatile private var running = false
 
     var wifiHost: String = "192.168.0.10"
     var wifiPort: Int = 35000
-    var btAddress: String = "" // "00:1A:7D:DA:71:13"
+    var btAddress: String = ""
     var btIsBle: Boolean = false
-    var usbBaud: Int = 0          // 0 = otomatik (38400 -> 115200)
-    var usbDeviceId: Int = -1     // seçilen USB cihazı
-    var probeOnly: Boolean = false // true: bağlantı testi; canlı okuma döngüsü çalışmaz
+    var usbBaud: Int = 0
+    var usbDeviceId: Int = -1
+    var probeOnly: Boolean = false
     @Volatile var lastError: String = ""
+    @Volatile var initDone: Boolean = false
+    @Volatile var adapterIdentity: String = ""
+    @Volatile var protocolString: String = ""
+    @Volatile var ecuOnline: Boolean = false
+    @Volatile var lastVoltage: Double = Double.NaN
+    @Volatile var pollingPaused: Boolean = false
 
     fun start() {
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         running = true
         scope?.launch {
             try {
-                when (mode) {
-                    ConnectMode.DEMO -> { onStatus(true, true, "Demo modu başlatıldı"); demoLoop() }
-                    ConnectMode.USB -> connectUsb()
-                    ConnectMode.BLUETOOTH -> connectBluetooth()
-                    ConnectMode.WIFI -> connectWifi()
-                }
+                connectNow()
             } catch (e: Exception) {
                 lastError = e.message ?: e.javaClass.simpleName
                 onStatus(false, false, "Bağlantı hatası: $lastError")
@@ -77,16 +92,26 @@ class Elm327ConnectionManager(
         }
     }
 
-    private suspend fun demoLoop() {
-        while (running) {
-            val wave = (System.currentTimeMillis() % 4000) / 4000.0
-            onData(PidReading("SPEED", (60 + 60 * wave), ""))
-            onData(PidReading("RPM", 850 + 2200 * wave, ""))
-            onData(PidReading("COOLANT_TEMP", 86 + (4 * wave), ""))
-            onData(PidReading("BATT_VOLT", 12.6 + 0.3 * kotlin.math.sin(System.currentTimeMillis() / 9000.0), ""))
-            onData(PidReading("BATT_CURR", -3 + (13 * wave) - 3, ""))
-            onData(PidReading("MAF", 2 + 22 * wave, ""))
-            delay(700)
+    /** Runtime tarafından doğrudan çağrılır; bağlantı + ELM başlatma tamamlanınca döner. */
+    suspend fun connectNow(): Boolean {
+        if (mode == ConnectMode.DEMO) {
+            lastError = "Demo modu devre dışı. Gerçek ELM327 adaptörü bağlayın."
+            onStatus(false, false, lastError)
+            return false
+        }
+        running = true
+        return try {
+            when (mode) {
+                ConnectMode.USB -> connectUsb()
+                ConnectMode.BLUETOOTH -> connectBluetooth()
+                ConnectMode.WIFI -> connectWifi()
+                ConnectMode.DEMO -> return false
+            }
+            true
+        } catch (e: Exception) {
+            lastError = e.message ?: e.javaClass.simpleName
+            onStatus(false, false, "Bağlantı hatası: $lastError")
+            false
         }
     }
 
@@ -105,10 +130,12 @@ class Elm327ConnectionManager(
         var last: Exception? = null
         for (baud in bauds) {
             try {
-                port.setParameters(baud, 8, com.hoho.android.usbserial.driver.UsbSerialPort.STOPBITS_1,
-                    com.hoho.android.usbserial.driver.UsbSerialPort.PARITY_NONE)
+                port.setParameters(
+                    baud, 8, com.hoho.android.usbserial.driver.UsbSerialPort.STOPBITS_1,
+                    com.hoho.android.usbserial.driver.UsbSerialPort.PARITY_NONE
+                )
                 opened = true
-                onStatus(true, false, "USB açıldı · ${driver.device.deviceName} · $baud baud")
+                onStatus(false, false, "USB açıldı · ${driver.device.deviceName} · $baud baud")
                 break
             } catch (e: Exception) {
                 last = e
@@ -117,7 +144,7 @@ class Elm327ConnectionManager(
         if (!opened) throw IllegalStateException("USB port açılamadı: ${last?.message}")
         usbPort = port
         initElm()
-        if (!probeOnly) runReadLoop()
+        if (!probeOnly) scope?.launch { runReadLoop() }
     }
 
     // ----------------------- Bluetooth SPP + BLE -----------------------
@@ -139,16 +166,16 @@ class Elm327ConnectionManager(
             if (!link.awaitConnected(10_000)) {
                 throw IllegalStateException("BLE bağlantısı kurulamadı (FFE0/FFE1). ${link.lastError}")
             }
-            onStatus(true, false, "BLE bağlı · ${device.name ?: device.address}")
+            onStatus(false, false, "BLE bağlı · ${device.name ?: device.address}")
         } else {
             bluetoothSocket = device.createRfcommSocketToServiceRecord(SPP_UUID)
             bluetoothSocket?.connect()
             input = bluetoothSocket?.inputStream
             output = bluetoothSocket?.outputStream
-            onStatus(true, false, "Bluetooth SPP bağlı · ${device.name ?: device.address}")
+            onStatus(false, false, "Bluetooth SPP bağlı · ${device.name ?: device.address}")
         }
         initElm()
-        if (!probeOnly) runReadLoop()
+        if (!probeOnly) scope?.launch { runReadLoop() }
     }
 
     // ----------------------- Wi-Fi / WLAN -----------------------
@@ -158,72 +185,301 @@ class Elm327ConnectionManager(
         tcpSocket?.soTimeout = 3000
         input = tcpSocket?.getInputStream()
         output = tcpSocket?.getOutputStream()
-        onStatus(true, false, "Wi-Fi bağlı · $wifiHost:$wifiPort")
+        onStatus(false, false, "Wi-Fi bağlı · $wifiHost:$wifiPort")
         initElm()
-        if (!probeOnly) runReadLoop()
+        if (!probeOnly) scope?.launch { runReadLoop() }
     }
 
     // ----------------------- ELM327 başlatma ---------------
     private suspend fun initElm() {
-        for (cmd in INIT_SEQ) {
+        initDone = false
+        ecuOnline = false
+        write("ATZ")
+        delay(1200)
+        readUntil(1200)
+        for (cmd in INIT_SEQ.drop(1)) {
             write(cmd)
-            delay(40) // 40ms tampon koruması
+            delay(120)
+            readUntil(350)
         }
-        write("ATRV")
-        delay(80)
-        val v = readUntil()
-        onStatus(true, false, "ELM32xx bağlandı · $v")
-        // ECU pingi (0100): 7E8 / 41 00 yanıtı beklenir
-        write("0100")
-        delay(120)
-        val ping = readUntil()
-        if (ping.contains("7E8") || ping.contains("41 00")) {
-            onStatus(true, true, "ECU bağlı (PCM 7E8)")
-        } else {
-            onStatus(true, false, "ECU yanıt vermiyor")
-        }
+        write("ATI")
+        delay(180)
+        adapterIdentity = cleanLine(readUntil(900))
+        write("ATDP")
+        delay(180)
+        protocolString = cleanLine(readUntil(900))
+        lastVoltage = readVoltage()
+        // ECU pingi: 0100 gerçek yanıtı (41 00) veya 7E8 başlığı
+        val ping = queryRaw("0100", 1400)
+        ecuOnline = ping.contains("41 00", true) || ping.contains("41 0", true) ||
+            Regex("\\b7E[89A-F]\\b", RegexOption.IGNORE_CASE).containsMatchIn(ping)
+        initDone = true
+        val volt = if (lastVoltage.isNaN()) "N/A" else "%.1f V".format(lastVoltage)
+        onStatus(true, ecuOnline,
+            "ELM: ${adapterIdentity.ifBlank { "?" }} · Protokol: ${protocolString.ifBlank { "?" }} · $volt")
     }
+
+    private fun cleanLine(raw: String): String =
+        raw.replace(">", "").replace(Regex("[\\r\\n]+"), " ").replace(Regex("\\s+"), " ").trim()
 
     // ----------------------- PID okuma -------------------------
     suspend fun readPid(def: PidDef): PidReading {
         if (mode == ConnectMode.DEMO) return PidReading(def.id, Double.NaN, "")
-        write("ATSH ${def.header}")
-        delay(40)
+        val resp = queryObd(def.mode, def.pid, def.header)
+        var value = parsePid(def, resp)
+        if (value.isNaN() && def.altPid != null) {
+            val alt = queryObd("22", def.altPid, def.header)
+            value = parsePid(def, alt)
+        }
+        return PidReading(def.id, value, resp.raw)
+    }
+
+    suspend fun readPidById(id: String, header: String = "7E0"): PidReading {
+        val def = AppDatabase.pids.firstOrNull { it.id == id }
+            ?: return PidReading(id, Double.NaN, "")
+        val copy = if (header.isBlank()) def else def.copy(header = header)
+        return readPid(copy)
+    }
+
+    private fun parsePid(def: PidDef, resp: ObdResponse): Double {
+        if (resp.noData || resp.data.isEmpty()) return Double.NaN
+        val d = resp.data
+        fun byte(i: Int): Int = if (i < d.size) d[i] else 0
+        val a = byte(0); val b = byte(1); val c = byte(2); val dd = byte(3)
+        val v = FormulaEngine.evaluate(def.formula, a, b, c, dd)
+        return if (v.isFinite()) v else Double.NaN
+    }
+
+    /**
+     * Ham ELM yanıtından gerçek veri baytlarını çıkarır.
+     * Örn: "7E8 04 41 0C 1F 40" → service=0x41, pid="0C", data=[0x1F,0x40]
+     * Çok satırlı ve ISO-TP çoklu çerçeve yanıtlarını da tarar.
+     */
+    fun parseObdResponse(raw: String, mode: String, pid: String): ObdResponse {
+        val noData = raw.isBlank() || raw.contains("NO DATA", true) ||
+            raw.contains("UNABLE TO CONNECT", true) || raw.contains("ERROR", true) ||
+            raw.contains("STOPPED", true) || raw.contains("?", false)
+        val lines = raw.replace(">", "").split(Regex("[\\r\\n]+"))
+        val all = mutableListOf<Int>()
+        for (line in lines) {
+            val toks = line.trim().split(Regex("\\s+")).mapNotNull { t ->
+                t.trim().toIntOrNull(16)
+            }
+            if (toks.isEmpty()) continue
+            var start = 0
+            // CAN başlığını at: 7E8, 7E0, 7DF, 18DAF110 gibi
+            val first = toks[0]
+            if (first in 0x700..0x7FF || first in 0x18DA0000..0x18DAFFFF) start = 1
+            all.addAll(toks.subList(start, toks.size))
+        }
+        val m = mode.trim().uppercase(Locale.ROOT)
+        val service = when (m) {
+            "01" -> 0x41
+            "02" -> 0x42
+            "03" -> 0x43
+            "04" -> 0x44
+            "06" -> 0x46
+            "07" -> 0x47
+            "09" -> 0x49
+            "0A" -> 0x4A
+            "22" -> 0x62
+            else -> -1
+        }
+        if (service < 0) {
+            return ObdResponse(-1, pid, emptyList(), raw, noData)
+        }
+        val pidBytes = pid.replace(" ", "").chunked(2).mapNotNull { it.toIntOrNull(16) }
+        var dataFound: List<Int> = emptyList()
+        // Birden fazla ECU yanıtı olabilir; her hizmet eşleşmesini tara.
+        for (i in all.indices) {
+            if (all[i] != service) continue
+            var j = i + 1
+            var ok = true
+            for (pb in pidBytes) {
+                if (j >= all.size || all[j] != pb) { ok = false; break }
+                j++
+            }
+            if (!ok) continue
+            // Mode 09 cevaplarında PID'den sonra "01" bilgi tipi ve VIN verisi gelir.
+            dataFound = all.subList(j, all.size)
+            break
+        }
+        if (dataFound.isEmpty() && (m == "03" || m == "07" || m == "0A")) {
+            // DTC yanıtlarında PID yoktur; servis kodundan sonraki tüm baytlar DTC'dir.
+            val idx = all.indexOf(service)
+            if (idx >= 0) dataFound = all.subList(idx + 1, all.size)
+        }
+        return ObdResponse(service, pid, dataFound, raw, noData || dataFound.isEmpty())
+    }
+
+    suspend fun queryObd(mode: String, pid: String, header: String = ""): ObdResponse {
+        if (header.isNotBlank()) {
+            write("ATSH $header")
+            delay(50)
+            readUntil(200)
+        }
         val cmd = when {
-            def.mode == "01" && def.pid.length == 1 -> "01${def.pid}"
-            def.mode == "01" -> "01 ${def.pid}"
-            def.mode == "22" -> "22 ${def.pid.take(2)} ${def.pid.drop(2)}"
-            else -> "${def.mode} ${def.pid}"
+            mode == "01" -> "01${pid.replace(" ", "")}"
+            mode == "22" -> "22 ${pid.replace(" ", "").chunked(2).joinToString(" ")}"
+            mode in listOf("03", "04", "06", "07", "0A") ->
+                if (pid.isBlank()) mode else "$mode ${pid.replace(" ", "")}"
+            else -> if (pid.isBlank()) mode else "$mode ${pid.replace(" ", "")}"
         }
         write(cmd)
-        delay(80)
-        val raw = readUntil()
-        // 7F 22 31 / 7F 22 12 hatalı yanıt: otomatik alt_pid'e geç
-        if ((raw.contains("7F 22") || raw.contains("7F 03")) && def.altPid != null) {
-            val alt = "22 ${def.altPid.take(2)} ${def.altPid.drop(2)}"
-            write(alt)
-            delay(80)
-            readUntil().also { return parsePid(def, it, altPid = true) }
+        delay(120)
+        val raw = readUntil(if (mode == "09") 2600 else 1400)
+        return parseObdResponse(raw, mode, pid)
+    }
+
+    /** ATRV ile gerçek akü/alternatör voltajı. */
+    suspend fun readVoltage(): Double {
+        val raw = queryRaw("ATRV", 1000)
+        val m = Regex("([0-9]+[.,][0-9]+)").find(raw)
+        lastVoltage = m?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull() ?: Double.NaN
+        return lastVoltage
+    }
+
+    /** Mode 09 PID 02 (VIN) veya UDS 22 F1 90. */
+    suspend fun readVin(): String? {
+        val r1 = queryRaw("09 02", 2600)
+        extractVin(r1)?.let { return it }
+        val r2 = queryRaw("22 F1 90", 2200)
+        return extractVin(r2)
+    }
+
+    suspend fun readCalibrationId(): String? {
+        val r = queryRaw("09 04", 2200)
+        canBytes(r).let { b ->
+            val i = indexOf(b, listOf(0x49, 0x04))
+            if (i >= 0) {
+                val sb = StringBuilder()
+                var j = i + 2
+                // Bazı adaptörler 01 (CAL ID sayısı) baytı ekler.
+                if (j < b.size && b[j] in 0x01..0x03) j++
+                while (j < b.size && b[j] in 0x20..0x7E && sb.length < 32) {
+                    sb.append(b[j].toChar()); j++
+                }
+                if (sb.length >= 4) return sb.toString().trim()
+            }
         }
-        return parsePid(def, raw)
+        return null
     }
 
-    private fun parsePid(def: PidDef, raw: String, altPid: Boolean = false): PidReading {
-        val data = parseHexBytes(raw)
-        if (data.size < 5) return PidReading(def.id, Double.NaN, raw)
-        val a = data[data.size - 4]
-        val b = data[data.size - 3]
-        val c = data[data.size - 2]
-        val d = data[data.size - 1]
-        val v = FormulaEngine.evaluate(def.formula, a, b, c, d)
-        return PidReading(def.id, v, raw)
+    /** Mode 03 / 07 / 0A gerçek DTC taraması. */
+    suspend fun readDtcCodes(mode: String): List<String> {
+        val header = "7DF"
+        var raw = queryObd(mode, "", header).raw
+        if (raw.isBlank() || raw.contains("NO DATA", true)) {
+            raw = queryObd(mode, "", "7E0").raw
+        }
+        write("ATSH 7E0")
+        delay(40)
+        return parseDtcCodes(raw)
     }
 
-    /** Ham yanıttan hex baytları çıkarır: '7E8 04 41 0C 1F 40' için [0x7e,0x04,0x41,0x0c,0x1f,0x40] */
-    private fun parseHexBytes(raw: String): List<Int> {
-        val tokens = raw.replace(Regex("[^0-9a-fA-F\\s]"), " ").trim().split(Regex("\\s+"))
-        return tokens.mapNotNull { it.toIntOrNull(16) }
+    fun parseDtcCodes(raw: String): List<String> {
+        if (raw.isBlank() || raw.contains("NO DATA", true)) return emptyList()
+        val out = linkedSetOf<String>()
+        val bytes = canBytes(raw)
+        var i = 0
+        while (i < bytes.size - 1) {
+            if (bytes[i] !in listOf(0x43, 0x47, 0x4A)) { i++; continue }
+            var j = i + 1
+            // CAN/KWP yanıtlarında servis baytından sonra DTC sayısı gelir.
+            if (j < bytes.size) {
+                val count = bytes[j]
+                if (count * 2 <= (bytes.size - j - 1)) j++
+            }
+            while (j + 1 < bytes.size) {
+                val hi = bytes[j]
+                val lo = bytes[j + 1]
+                if (hi != 0 || lo != 0) {
+                    val letterIdx = (hi shr 6) and 0x3
+                    val digit1 = (hi shr 4) and 0x3
+                    val digit2 = hi and 0xF
+                    val digit3 = (lo shr 4) and 0xF
+                    val digit4 = lo and 0xF
+                    val letter = "PCBU"[letterIdx]
+                    val code = "%c%X%X%X%X".format(letter, digit1, digit2, digit3, digit4)
+                    if (code[1].isDigit() && code[2].isDigit() &&
+                        code[3].isDigit() && code[4].isDigit())
+                        out.add(code)
+                }
+                j += 2
+            }
+            break
+        }
+        return out.toList()
     }
+
+    /** Multi-ECU taraması: header yönlendirmesi ile modül var mı? */
+    suspend fun probeModule(requestHeader: String, responseHeader: String): Boolean {
+        write("ATSH $requestHeader")
+        delay(50)
+        readUntil(120)
+        write("0100")
+        delay(120)
+        val raw = readUntil(900)
+        val up = raw.uppercase(Locale.ROOT)
+        val responded = up.contains(responseHeader.uppercase(Locale.ROOT)) ||
+            up.contains("41 00") || up.contains("50 01") || up.contains("62 F1") ||
+            (!up.contains("NO DATA") && !up.contains("UNABLE") && up.contains(Regex("[0-9A-F]{2}")))
+        write("ATSH 7E0")
+        delay(40)
+        return responded && !up.contains("NO DATA")
+    }
+
+    fun extractVin(raw: String): String? {
+        val bytes = canBytes(raw)
+        for (marker in listOf(listOf(0x49, 0x02, 0x01), listOf(0x62, 0xF1, 0x90))) {
+            val i = indexOf(bytes, marker)
+            if (i >= 0) {
+                var j = i + marker.size
+                // Mode 09 çoklu çerçevede VIN sayısı (01) baytı bulunabilir.
+                if (j < bytes.size && bytes[j] in 0x01..0x02 && j + 17 < bytes.size) j++
+                val sb = StringBuilder()
+                var k = j
+                while (k < bytes.size && sb.length < 17) {
+                    val c = bytes[k].toChar()
+                    if (c.isLetterOrDigit()) sb.append(c) else break
+                    k++
+                }
+                if (isVin(sb.toString())) return sb.toString()
+            }
+        }
+        // ASCII VIN fallback (bazı adaptörler ASCII döndürür)
+        Regex("[A-HJ-NPR-Z0-9]{17}").find(raw.uppercase(Locale.ROOT))?.let { m ->
+            if (isVin(m.value)) return m.value
+        }
+        return null
+    }
+
+    /** Tüm yanıt satırlarından başlık ve ISO-TP çerçeve baytlarını ayıklar. */
+    private fun canBytes(raw: String): List<Int> {
+        val out = ArrayList<Int>()
+        val lines = raw.replace(">", "").split(Regex("[\\r\\n]+"))
+        for (line in lines) {
+            var toks = line.trim().split(Regex("\\s+")).mapNotNull { it.toIntOrNull(16) }
+            if (toks.isEmpty()) continue
+            if (toks[0] in 0x700..0x7FF || toks[0] in 0x18DA0000..0x18DAFFFF) toks = toks.drop(1)
+            if (toks.size >= 2 && toks[0] in 0x10..0x1F) toks = toks.drop(2)
+            else if (toks.size >= 1 && toks[0] in 0x20..0x2F) toks = toks.drop(1)
+            out.addAll(toks)
+        }
+        return out
+    }
+
+    private fun indexOf(haystack: List<Int>, needle: List<Int>): Int {
+        if (needle.isEmpty() || haystack.size < needle.size) return -1
+        for (i in 0..haystack.size - needle.size) {
+            if (needle.indices.all { haystack[i + it] == needle[it] }) return i
+        }
+        return -1
+    }
+
+    private fun isVin(s: String): Boolean =
+        s.length == 17 && s.all { it.isLetterOrDigit() } &&
+            s.count { it.isDigit() } >= 6 && s.none { it in "IOQioq" }
 
     // ----------------------- IO temel -------------------------
     private suspend fun write(cmd: String) {
@@ -248,10 +504,9 @@ class Elm327ConnectionManager(
         }
     }
 
-    /** Ham ELM komutu gönderir ve yanıtı döndürür (VIN okuma gibi özel sorgular için). */
     suspend fun queryRaw(cmd: String, timeoutMs: Long = 1600): String {
         write(cmd)
-        kotlinx.coroutines.delay(120)
+        delay(120)
         return readUntil(timeoutMs)
     }
 
@@ -259,9 +514,7 @@ class Elm327ConnectionManager(
         val ble = bleLink
         if (ble != null) return ble.readBuffer(timeoutMs)
         val port = usbPort
-        if (port != null) {
-            return readUntilUsb(port, timeoutMs)
-        }
+        if (port != null) return readUntilUsb(port, timeoutMs)
         val inp = input ?: return ""
         val sb = StringBuilder()
         val start = System.currentTimeMillis()
@@ -280,16 +533,17 @@ class Elm327ConnectionManager(
         return sb.toString().replace(">", "").replace("\r", "\n").trim()
     }
 
-    private fun readUntilUsb(port: com.hoho.android.usbserial.driver.UsbSerialPort,
-                             timeoutMs: Long): String {
+    private fun readUntilUsb(
+        port: com.hoho.android.usbserial.driver.UsbSerialPort,
+        timeoutMs: Long,
+    ): String {
         val sb = StringBuilder()
         val start = System.currentTimeMillis()
         val buf = ByteArray(512)
         try {
             while (System.currentTimeMillis() - start < timeoutMs) {
                 val n = port.read(buf, 100)
-                if (n > 0) sb.append(String(buf, 0, n))
-                else Thread.sleep(20)
+                if (n > 0) sb.append(String(buf, 0, n)) else Thread.sleep(20)
             }
         } catch (_: Exception) {}
         return sb.toString().replace(">", "").replace("\r", "\n").trim()
@@ -297,19 +551,23 @@ class Elm327ConnectionManager(
 
     private suspend fun runReadLoop() {
         while (running) {
-            // Ana menüdeki canlı akış: ana PID'ler
-            val ids = listOf("SPEED", "RPM", "MAF", "COOLANT_TEMP", "BATT_VOLT", "BATT_CURR")
+            if (pollingPaused) { delay(200); continue }
+            val ids = listOf(
+                "RPM", "SPEED", "COOLANT_TEMP", "MAP", "THROTTLE",
+                "ENGINE_LOAD", "INTAKE_TEMP", "FUEL_LEVEL", "OBD_VOLT"
+            )
             for (id in ids) {
                 val def = AppDatabase.pids.firstOrNull { it.id == id } ?: continue
-                val r = readPid(def)
-                onData(r)
-                delay(60)
+                onData(readPid(def))
+                delay(50)
             }
-            delay(100)
+            lastVoltage = readVoltage()
+            onData(PidReading("AT_VOLT", lastVoltage, ""))
+            delay(120)
         }
     }
 
-    /** Bağlantı merkezi için canlı AT testi: her adımın sonucunu döndürür. */
+    /** Bağlantı merkezi için canlı AT testi: her adımın gerçek sonucu. */
     suspend fun runAtTest(): List<Pair<String, String>> {
         val steps = mutableListOf<Pair<String, String>>()
         for (cmd in listOf("ATZ", "ATI", "ATE0", "ATSP0", "ATDP", "ATRV")) {
@@ -324,6 +582,7 @@ class Elm327ConnectionManager(
 
     fun stop() {
         running = false
+        initDone = false
         try { input?.close() } catch (_: Exception) {}
         try { output?.close() } catch (_: Exception) {}
         try { usbPort?.close() } catch (_: Exception) {}
@@ -343,7 +602,6 @@ class Elm327ConnectionManager(
 
 /**
  * BLE ELM327 taşıyıcısı — yaygın FFE0 servisi / FFE1 karakteristiği.
- * GATT bildirimlerini tamponlar; ELM327 komutları \r ile gönderilir.
  */
 @SuppressLint("MissingPermission")
 class BleLink(

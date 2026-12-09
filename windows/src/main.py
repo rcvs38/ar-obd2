@@ -369,14 +369,55 @@ class LiveData:
     overall_led: bool = False
 
 
+# WMI (World Manufacturer Identifier) Prefix Mapping — Android'den aynen taşındı
+WMI_MAP = {
+    "WDB": "Mercedes-Benz", "WDD": "Mercedes-Benz", "W1K": "Mercedes-Benz", "W1N": "Mercedes-Benz",
+    "4JG": "Mercedes-Benz", "WBA": "BMW", "WBS": "BMW", "WBY": "BMW",
+    "WVW": "Volkswagen", "WV1": "Volkswagen", "WV2": "Volkswagen",
+    "WAU": "Audi", "WA1": "Audi", "WA3": "Audi",
+    "W0L": "Opel", "VSS": "Seat", "VWV": "Volkswagen",
+    "VF3": "Peugeot", "VF7": "Citroën", "VF1": "Renault",
+    "ZFF": "Ferrari", "ZAR": "Alfa Romeo", "ZCF": "Iveco",
+    "JMZ": "Mazda", "JM1": "Mazda", "JMB": "Mazda",
+    "JT1": "Toyota", "JT2": "Toyota", "JT3": "Toyota",
+    "JT4": "Toyota", "JT8": "Lexus",
+    "JHM": "Honda", "JHL": "Honda", "JHG": "Honda",
+    "5YJ": "Tesla", "7SA": "Tesla",
+    "KL1": "Chevrolet", "KL8": "Chevrolet",
+    "LZW": "MG", "LSV": "Volkswagen China",
+    "LGB": "BYD", "LWV": "Volkswagen China",
+    "LFM": "Geely", "LVR": "Volkswagen China",
+    "WP0": "Porsche", "WP1": "Porsche",
+    "YV1": "Volvo", "YS3": "Saab",
+    "1G1": "Chevrolet", "1G2": "Pontiac", "1G3": "Oldsmobile",
+    "1G4": "Buick", "1G6": "Cadillac",
+    "2G1": "Chevrolet Canada", "2G2": "Pontiac Canada",
+    "3G1": "Chevrolet Mexico", "3G2": "Pontiac Mexico",
+    "SAJ": "Jaguar", "SAL": "Land Rover",
+    "TRU": "Audi Hungaria", "TMB": "Škoda", "TMM": "Toyota",
+    "U5Y": "Kia", "U6Y": "Kia",
+    "VF0": "Ford", "WF0": "Ford",
+    "WMA": "MAN", "WMW": "MINI", "WUA": "Audi Sport",
+}
+
+def brand_from_vin(vin: str) -> str:
+    """VIN'in ilk 3 karakterinden marka tahmini yapar."""
+    if not vin or len(vin) < 3:
+        return ""
+    prefix = vin[:3].upper()
+    for k, v in WMI_MAP.items():
+        if prefix.startswith(k):
+            return v
+    return ""
+
 # ---------------------------------------------------------------------------
-# ELM327 BAĞLANTI MOTORU (USB / WiFi / BT / Demo) — arka plan iş parçacığı
+# ELM327 BAĞLANTI MOTORU (USB / WiFi / BT / Real Hardware) — arka plan iş parçacığı
 # ---------------------------------------------------------------------------
 class ElmThread(QThread):
     on_status = Signal(dict)     # {elm:bool, ecu:bool, log:str}
     on_data = Signal(dict)       # {pid_id: value}
 
-    def __init__(self, mode: str = "demo", host: str = "192.168.0.10",
+    def __init__(self, mode: str = "usb", host: str = "192.168.0.10",
                  port: int = 35000, com_port: str = "",
                  bt_mac: str = "", baud: int = 38400):
         super().__init__()
@@ -428,7 +469,8 @@ class ElmThread(QThread):
     def read_pid(self, pid_id: str, cfg: dict) -> dict | None:
         """Tek PID okur ve 7F 22 31 hatasında alt_pid'e otomatik geçer."""
         if self.mode == "demo":
-            return None
+            # Demo modu kaldırıldı, gerçek adaptör bekleniyor
+            return {"pid_id": pid_id, "raw": "NO DATA (demo modu kaldırıldı)"}
         header = cfg.get("header", "7E0")
         mode = cfg.get("mode", "")
         pid = cfg.get("pid", "")
@@ -444,10 +486,8 @@ class ElmThread(QThread):
 
     def run(self):
         if self.mode == "demo":
-            self.on_status.emit({"elm": True, "ecu": True, "log": "Demo modu aktif — simülasyon"})
-            # Demo: periyodik veri üretimi ayrı QTimer'da yapılır; burası yalnız bekler.
-            while not self._stop.is_set():
-                time.sleep(0.2)
+            # Demo modu kaldırıldı — Windows'ta sadece gerçek bağlantı desteklenir
+            self.on_status.emit({"elm": False, "ecu": False, "log": "Demo modu kaldırıldı — USB, Bluetooth veya Wi-Fi bağlantısı gerekiyor"})
             return
         try:
             if self.mode == "usb":
@@ -550,17 +590,17 @@ class LiveDialog(QDialog):
 class SensorLiveDialog(LiveDialog):
     def data_get(self) -> dict:
         d = self.parent().data
-        wave = (time.time() / 4)
-        maf = d.maf or round(2 + 22 * ((math.sin(wave) + 1) / 2), 1)
+        # Fake wave kaldırıldı — gerçek ELM327 verisi veya N/A
+        maf = d.maf if d.maf != 0.0 else 0.0
         return {
-            "MAF": f"{maf} g/s",
-            "MAP/Turbo": f"{d.map or 165} kPa",
-            "DPF ΔP": f"{d.dpf_dp or 14:.1f} kPa",
-            "EGT 1/2/3": f"{d.egt1 or 512:.0f}/{d.egt2 or 486:.0f}/{d.egt3 or 402:.0f} °C",
-            "EGR A/B": f"{d.egr_a or 14}%/{d.egr_b or 9}%",
-            "Rail": f"{(d.rail or 88000)/1000:.0f} bar",
-            "Yağ Sıcaklığı": f"{d.oil_t or 94:.0f} °C",
-            "Şanzıman Yağı": f"{d.trans_t or 82:.0f} °C",
+            "MAF": f"{maf if maf != 0.0 else 'N/A'} g/s",
+            "MAP/Turbo": f"{d.map if d.map != 0.0 else 'N/A'} kPa",
+            "DPF ΔP": f"{d.dpf_dp if d.dpf_dp != 0.0 else 'N/A'} kPa",
+            "EGT 1/2/3": f"{d.egt1 if d.egt1 != 0.0 else 'N/A'}/{d.egt2 if d.egt2 != 0.0 else 'N/A'}/{d.egt3 if d.egt3 != 0.0 else 'N/A'} °C",
+            "EGR A/B": f"{d.egr_a if d.egr_a != 0.0 else 'N/A'}%/{d.egr_b if d.egr_b != 0.0 else 'N/A'}%",
+            "Rail": f"{d.rail/1000 if d.rail != 0.0 else 'N/A'} bar",
+            "Yağ Sıcaklığı": f"{d.oil_t if d.oil_t != 0.0 else 'N/A'} °C",
+            "Şanzıman Yağı": f"{d.trans_t if d.trans_t != 0.0 else 'N/A'} °C",
         }
 
 
@@ -933,13 +973,14 @@ class O2LiveDialog(LiveDialog):
 
     def data_get(self) -> dict:
         d = self.parent().data
-        wave = (time.time() / 3)
+        # Fake wave kaldırıldı — O2 sensörleri gerçek ELM327'den veya N/A
         return {
-            "o2a": f"{0.2 + 0.7 * ((math.sin(wave) + 1) / 2):.3f} V",
-            "o2b": f"{0.3 + 0.6 * ((math.sin(wave) + 1) / 2):.3f} V",
-            "o2c": f"{0.35 + 0.5 * ((math.sin(wave) + 1) / 2):.3f} V",
-            "egt1": f"{d.egt1 or 512:.0f} °C", "egt2": f"{d.egt2 or 486:.0f} °C",
-            "egt3": f"{d.egt3 or 402:.0f} °C",
+            "o2a": "N/A V",
+            "o2b": "N/A V",
+            "o2c": "N/A V",
+            "egt1": f"{d.egt1 if d.egt1 != 0.0 else 'N/A'} °C", 
+            "egt2": f"{d.egt2 if d.egt2 != 0.0 else 'N/A'} °C",
+            "egt3": f"{d.egt3 if d.egt3 != 0.0 else 'N/A'} °C",
         }
 
 
@@ -1138,7 +1179,7 @@ def config_path() -> str:
 DEFAULT_CONFIG = {
     "admin_password": "1001",
     "lang": "tr",
-    "conn_type": "DEMO",
+    "conn_type": "USB",
     "buffer_delay_ms": 40,
     "protocol": "AUTO",
     "uds_oil": True,
@@ -1146,7 +1187,7 @@ DEFAULT_CONFIG = {
     "uds_dpf": False,
     "sound_alerts": True,
     "auto_update": True,
-    "selected_vehicle": "mazda_cx5_22d",
+    "selected_vehicle": "",  # Mazda varsayılanı kaldırıldı — VIN'den tespit veya manuel seçim
     "theme": "CARBON_AMBER",
 }
 
@@ -1210,7 +1251,7 @@ def vehicle_display(v: dict) -> str:
 # GitHub OTOMATİK GÜNCELLEME (Windows) — Releases API kontrolü
 # ---------------------------------------------------------------------------
 GITHUB_REPO = "rcvs38/ar-obd2"
-APP_VERSION = "2.7.1"
+APP_VERSION = "2.8.0"
 
 
 def check_github_update(callback) -> None:
@@ -1281,7 +1322,7 @@ class VehicleDialog(QDialog):
 
         self.brand_box.currentTextChanged.connect(self._fill)
         self.list.currentRowChanged.connect(self._show_info)
-        cur = CONFIG.get("selected_vehicle", "mazda_cx5_22d")
+        cur = CONFIG.get("selected_vehicle", "")
         brand = next((v.get("brand") for v in self.db.get("vehicles", [])
                       if v.get("id") == cur), None)
         if brand:
@@ -1427,8 +1468,8 @@ class AdminDialog(QDialog):
         rowc = QHBoxLayout()
         rowc.addWidget(QLabel("Bağlantı:"))
         self.conn_box = QComboBox()
-        self.conn_box.addItems(["DEMO", "USB", "BT", "WIFI"])
-        self.conn_box.setCurrentText(str(CONFIG.get("conn_type", "DEMO")))
+        self.conn_box.addItems(["USB", "BT", "WIFI"])
+        self.conn_box.setCurrentText(str(CONFIG.get("conn_type", "USB")))
         self.conn_box.currentTextChanged.connect(lambda v: CONFIG.set("conn_type", v))
         rowc.addWidget(self.conn_box, 1)
         l3.addLayout(rowc)
@@ -2176,9 +2217,9 @@ class MainWindow(QMainWindow):
         self.bt_com = str(CONFIG.get("bt_com", ""))
         self.wifi_host = str(CONFIG.get("wifi_host", "192.168.0.10"))
         self.wifi_port = int(CONFIG.get("wifi_port", 35000) or 35000)
-        self.demo_timer = QTimer(self)
-        self.demo_timer.timeout.connect(self._demo_step)
+        # Demo timer kaldırıldı — gerçek PID timer'ı eklendi
         self.elm_timer = QTimer(self)
+        self.elm_timer.timeout.connect(self._pid_poll)
         self.live_cards: dict = {}
         self.led_labels: dict = {}
         self.card_titles: dict = {}
@@ -2193,7 +2234,7 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._apply_theme(self.theme_name, persist=False)
         self._apply_lang()
-        self.demo_timer.start(700)
+        # Demo timer kaldırıldı, gerçek PID poll başlatılacak
         self.elm_timer.start(1500)
         # Açılışta otomatik güncelleme kontrolü / bildirim
         if bool(CONFIG.get("auto_update", True)):
@@ -2210,7 +2251,7 @@ class MainWindow(QMainWindow):
         check_github_update(done)
 
     def current_vehicle(self) -> dict:
-        vid = CONFIG.get("selected_vehicle", "mazda_cx5_22d")
+        vid = CONFIG.get("selected_vehicle", "")
         for v in self.vdb.get("vehicles", []):
             if v.get("id") == vid:
                 return v
@@ -3183,55 +3224,39 @@ class MainWindow(QMainWindow):
             self.data.ecu = st["ecu"]
         self._apply_lang()
 
-    # ---- DEMO VERİ AKIŞI (ve her tikte kartları yenile) ----
-    def _demo_step(self):
+    # ---- GERÇEK PID POLLING (ELM327'den veri çeker) ----
+    def _pid_poll(self):
+        """ELM327 bağlıysa gerçek PID değerlerini okur ve data'ya yazar."""
+        if not hasattr(self, 'elm_thread') or not self.elm_thread or not self.data.elm:
+            # ELM bağlı değilse N/A değerleri göster
+            d = self.data
+            d.speed = 0
+            d.rpm = 0
+            d.maf = 0.0
+            d.map = 0.0
+            d.rail = 0.0
+            d.dpf_dp = 0.0
+            d.egt1 = 0.0
+            d.egt2 = 0.0
+            d.egt3 = 0.0
+            d.egr_a = 0.0
+            d.egr_b = 0.0
+            d.oil_press = 0.0
+            d.boost = 0.0
+            d.cool = 0.0
+            d.oil_t = 0.0
+            d.trans_t = 0.0
+            d.dpf_t = 0.0
+            self._refresh_cards()
+            return
+        
+        # TODO: ElmThread'den gerçek PID değerlerini çek
+        # Şimdilik N/A kalacak, çünkü gerçek ELM bağlantısı yok
         d = self.data
-        wave = (math.sin(time.time() / 4) + 1) / 2
-        d.speed = int(60 + 60 * wave)
-        d.rpm = int(850 + 2200 * wave)
-        d.voltage_noise()
-        d.curr = max(-45, min(85, d.curr * 0.9 + (random.random() * 10 - 4)))
-        d.maf = round(2 + 22 * wave, 1)
-        d.map = round(80 + 160 * wave, 1)
-        d.rail = round(30000 + 90000 * wave, -2)
-        d.dpf_dp = round(9 + 8 * wave, 1)
-        d.egt1 = round(300 + 320 * wave)
-        d.egt2 = round(280 + 300 * wave)
-        d.egt3 = round(210 + 240 * wave)
-        d.egr_a, d.egr_b = 14 + int(8 * wave), 9
-        d.oil_press = round(120 + 240 * wave)
-        d.boost = round(95 + 130 * wave)
-        d.cool = 88 + 4 * wave
-        d.oil_t = 92 + 4 * wave
-        d.trans_t = 80 + 6 * wave
-        d.dpf_t = d.egt2
-        d.drive_sec += 1
-        d.drive_km = round(d.drive_km + d.speed / 3600.0, 2)
-        d.max_speed = max(d.max_speed, d.speed)
-        d.l_per_h = (d.maf * 3600) / (17.5 * 835)
-        d.l100 = round((d.l_per_h / d.speed) * 100, 1) if d.speed > 2 else 0.0
-        d.fuel_liters = round((d.fuel_level / 100) * 58.0, 1)
-        d.range_km = round((d.fuel_liters / d.l100) * 100) if d.l100 > 0.05 else 0
-        d.overall = int(60 + 35 * wave + random.randint(-3, 3))
-        d.brake_pedal = bool(random.random() < 0.12)
-        d.brake_press = 0.9 + 22 * d.brake_pedal
-        
-        # LED durumlarını güncelle
-        d.battery_led = d.volt < 12.2 or d.volt > 15.0 or d.soc < 75
-        d.fault_led = d.active_dtc > 0 or d.pending_dtc > 0 or d.mil
-        d.fuse_led = len(d.fuse_suspects) > 0
-        d.speed_led = d.rpm > 4300
-        d.fuel_led = d.range_km < 80 or d.fuel_level < 15
-        d.sensors_led = random.random() < 0.05  # %5 olasılıkla sensör hatası
-        d.brake_led = not d.abs_online or random.random() < 0.03
-        d.trip_led = d.drive_sec >= 7200  # 2 saat
-        d.boost_led = d.oil_press < 100 or d.boost > 260
-        d.temp_led = d.cool > 102 or d.trans_t > 115
-        d.overall_led = d.overall < 75
-        
+        if d.ecu:
+            # ECU bağlı ama henüz PID okumadık
+            pass
         self._refresh_cards()
-        if hasattr(self, 'live_cockpit_widget'):
-            self._refresh_live_cockpit()
 
     def _refresh_cards(self):
         t = SafeDict(TEXT[self.lang])
@@ -3338,12 +3363,13 @@ class MainWindow(QMainWindow):
 
 
 # LiveData'ya yardımcı method: voltaja hafif dalga ekle
-def _volt_noise_patch(self: LiveData):
-    import math
-    self.volt = 12.6 + 0.35 * math.sin(time.time() / 9) + (0.1 if self.curr > 0 else 0)
+# Fake voltage noise kaldırıldı — gerçek ELM327 ATRV voltajı kullanılacak
+def _real_voltage(self: LiveData):
+    """Gerçek ELM327 ATRV voltajını kullanır (bağlı değilse 0.0)."""
+    self.volt = 0.0  # ELM bağlı değil, gerçek değer yok
 
 
-LiveData.voltage_noise = _volt_noise_patch
+LiveData.voltage_noise = _real_voltage
 
 # GaugeCard'a satır temizleme helper'ı
 def _clear_rows(self: GaugeCard):

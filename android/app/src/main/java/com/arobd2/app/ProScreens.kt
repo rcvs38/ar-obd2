@@ -28,8 +28,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
 
@@ -75,16 +77,23 @@ fun PurchaseCheckScreen(onBack: () -> Unit) {
                         scanMsg = ""
                         scope.launch {
                             val defs = PurchaseCheckRepo.load(context)
-                            val real = if (Prefs.connType.uppercase() == "DEMO") null
-                            else PurchaseCheckRepo.runReal(context, defs)
-                            results = real ?: PurchaseCheckRepo.demo(defs)
-                            realScan = real != null
+                            if (!ObdRuntime.isConnected) {
+                                results = emptyList()
+                                scanned = false
+                                scanning = false
+                                scanMsg = l("Adaptör bağlı değil. Kontrol için önce ELM327 bağlayın (Bağlantı Merkezi). / N/A",
+                                    "Adapter nicht verbunden. Zuerst ELM327 verbinden (Verbindungszentrale). / N/A")
+                                return@launch
+                            }
+                            val real = withContext(Dispatchers.IO) {
+                                PurchaseCheckRepo.runRealWithQuery(defs) { cmd ->
+                                    ObdRuntime.queryRaw(cmd, 2400)
+                                }
+                            }
+                            results = real
+                            realScan = true
                             scanning = false
                             scanned = true
-                            if (real == null && Prefs.connType.uppercase() != "DEMO") {
-                                scanMsg = l("Adaptör bağlanamadı — demo değerleri gösteriliyor.",
-                                    "Adapter nicht verbunden — Demo-Werte werden angezeigt.")
-                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp),
@@ -112,8 +121,7 @@ fun PurchaseCheckScreen(onBack: () -> Unit) {
                                 "$passed / ${results.size} Tests bestanden"),
                                 color = Color.White, fontSize = 11.sp)
                             Text(
-                                if (realScan) l("Gerçek adaptör taraması", "Echte Adapter-Prüfung")
-                                else l("Demo değerleri (adaptör bağlı değil)", "Demo-Werte (Adapter nicht verbunden)"),
+                                l("Gerçek adaptör taraması", "Echte Adapter-Prüfung"),
                                 color = Color(0xFFE0F7FA), fontSize = 10.sp)
                         }
                     }
@@ -148,23 +156,14 @@ private fun l8s(tr: String, de: String) = if (Lang.isDE) de else tr
 @Composable
 fun NightHudScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var speed by remember { mutableStateOf(0) }
-    var rpm by remember { mutableStateOf(0) }
-    var cool by remember { mutableStateOf(88.0) }
+    val speed = LiveRuntime.speed
+    val rpm = LiveRuntime.rpm
+    val cool = LiveRuntime.coolTemp
 
     DisposableEffect(Unit) {
         val window = (context as? Activity)?.window
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(500)
-            val wave = (System.currentTimeMillis() % 7000) / 7000.0
-            speed = (60 + 80 * wave).toInt()
-            rpm = (900 + 2600 * wave).toInt()
-            cool = 88 + 4 * wave
-        }
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF000000))) {
@@ -175,14 +174,16 @@ fun NightHudScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("$speed", color = Color(0xFF00E5FF), fontSize = 96.sp,
+            Text(if (speed.isFinite()) "${speed.toInt()}" else "N/A", color = Color(0xFF00E5FF), fontSize = 96.sp,
                 fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
             Text("km/h", color = Color(0xFF69F0AE), fontSize = 20.sp,
                 fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
             Spacer(Modifier.height(18.dp))
-            Text("$rpm rpm", color = Color(0xFFFFD740), fontSize = 34.sp,
+            Text(if (rpm.isFinite()) "${rpm.toInt()} rpm" else "N/A rpm",
+                color = Color(0xFFFFD740), fontSize = 34.sp,
                 fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
-            Text("%.0f °C".format(cool), color = Color(0xFFFF5252), fontSize = 26.sp,
+            Text(if (cool.isFinite()) "%.0f °C".format(cool) else "N/A",
+                color = Color(0xFFFF5252), fontSize = 26.sp,
                 fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
         }
         // Kapatma butonu (aynalanmaz)
@@ -421,7 +422,7 @@ fun ReportExportScreen(onBack: () -> Unit) {
         add("Akü voltajı: %.2f V · SOC %d · Akü yaşı %d gün".format(12.7, 80, 410))
         add("Hız: ${LiveRuntime.speed} km/h · Devir: ${LiveRuntime.rpm} rpm")
         add("Soğutma: %.0f °C".format(LiveRuntime.coolTemp))
-        add("ABS/DSC (760): ${if (LiveRuntime.absOnline) "✓ online" else "✗ offline"}")
+        add("ABS/DSC (760): ${if (LiveRuntime.absOnline == true) "✓ online" else "✗ offline"}")
         add("")
         add("— ARIZA KODLARI / FEHLERCODES —")
         add("Aktif (Mode 03): P242F, P0299")

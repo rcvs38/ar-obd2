@@ -18,8 +18,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 
 /**
@@ -33,38 +35,50 @@ import androidx.compose.ui.platform.LocalContext
 // ===========================================================================
 @Composable
 fun DashboardScreen(onBack: () -> Unit) {
-    var speed by remember { mutableStateOf(0) }
-    var rpm by remember { mutableStateOf(0) }
-    var minSpeed by remember { mutableStateOf(0) }
-    var maxSpeed by remember { mutableStateOf(0) }
-    var minRpm by remember { mutableStateOf(0) }
-    var maxRpm by remember { mutableStateOf(0) }
+    var minSpeed by remember { mutableStateOf(Double.NaN) }
+    var maxSpeed by remember { mutableStateOf(Double.NaN) }
+    var minRpm by remember { mutableStateOf(Double.NaN) }
+    var maxRpm by remember { mutableStateOf(Double.NaN) }
     val history = remember { mutableStateListOf<Float>() }
 
     LaunchedEffect(Unit) {
         while (true) {
             delay(250)
-            val wave = (System.currentTimeMillis() % 4000) / 4000.0
-            speed = (60 + 100 * wave).toInt()
-            rpm = (900 + 3600 * wave).toInt()
-            minSpeed = minOf(minSpeed, speed); maxSpeed = maxOf(maxSpeed, speed)
-            minRpm = minOf(minRpm, rpm); maxRpm = maxOf(maxRpm, rpm)
-            if (history.size >= 60) history.removeAt(0)
-            history.add(speed.toFloat())
+            val s = LiveRuntime.speed
+            val r = LiveRuntime.rpm
+            if (s.isFinite()) {
+                minSpeed = if (minSpeed.isFinite()) minOf(minSpeed, s) else s
+                maxSpeed = if (maxSpeed.isFinite()) maxOf(maxSpeed, s) else s
+                if (history.size >= 60) history.removeAt(0)
+                history.add(s.toFloat())
+            }
+            if (r.isFinite()) {
+                minRpm = if (minRpm.isFinite()) minOf(minRpm, r) else r
+                maxRpm = if (maxRpm.isFinite()) maxOf(maxRpm, r) else r
+            }
         }
     }
 
+    fun f(v: Double, digits: Int = 0): String =
+        if (v.isFinite()) (if (digits <= 0) "%.0f" else "%.${digits}f").format(v) else "N/A"
+
+    val speed = LiveRuntime.speed
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             HeaderBar(T.customizeDash.get(), onBack)
+            if (!ObdRuntime.isConnected) {
+                Text(l("Gerçek kadran verisi için ELM327 bağlayın.", "Für echte Daten ELM327 verbinden."),
+                    color = CockpitColors.amber, fontSize = 11.sp)
+            }
             Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Speedometer(speed = speed, max = 240, modifier = Modifier.size(170.dp))
+                    Speedometer(speed = if (speed.isFinite()) speed.toInt() else 0, max = 240,
+                        modifier = Modifier.size(170.dp))
                     Spacer(Modifier.height(8.dp))
-                    Text("${speed} km/h", color = CockpitColors.blue,
-                        fontSize = 34.sp, fontWeight = FontWeight.Black)
-                    Text("${rpm} rpm", color = CockpitColors.amber,
-                        fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(if (speed.isFinite()) "${speed.toInt()} km/h" else "N/A",
+                        color = CockpitColors.blue, fontSize = 34.sp, fontWeight = FontWeight.Black)
+                    Text(if (LiveRuntime.rpm.isFinite()) "${LiveRuntime.rpm.toInt()} rpm" else "N/A",
+                        color = CockpitColors.amber, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -73,18 +87,24 @@ fun DashboardScreen(onBack: () -> Unit) {
                     Text(L8("Min / Max Hafıza", "Min / Max Speicher").get(),
                         fontWeight = FontWeight.Bold, color = CockpitColors.txt)
                     Row(Modifier.fillMaxWidth()) {
-                        StatBox(L8("Hız Min", "Geschw. Min"), "$minSpeed km/h", CockpitColors.blue, Modifier.weight(1f))
+                        StatBox(L8("Hız Min", "Geschw. Min"), f(minSpeed) + " km/h", CockpitColors.blue, Modifier.weight(1f))
                         Spacer(Modifier.width(8.dp))
-                        StatBox(L8("Hız Max", "Geschw. Max"), "$maxSpeed km/h", CockpitColors.green, Modifier.weight(1f))
+                        StatBox(L8("Hız Max", "Geschw. Max"), f(maxSpeed) + " km/h", CockpitColors.green, Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth()) {
-                        StatBox(L8("Devir Min", "Drehzahl Min"), "$minRpm", CockpitColors.amber, Modifier.weight(1f))
+                        StatBox(L8("Devir Min", "Drehzahl Min"), f(minRpm), CockpitColors.amber, Modifier.weight(1f))
                         Spacer(Modifier.width(8.dp))
-                        StatBox(L8("Devir Max", "Drehzahl Max"), "$maxRpm", CockpitColors.acc, Modifier.weight(1f))
+                        StatBox(L8("Devir Max", "Drehzahl Max"), f(maxRpm), CockpitColors.acc, Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(10.dp))
-                    MiniChart(history, Modifier.fillMaxWidth().height(70.dp))
+                    if (history.isEmpty()) {
+                        Text(L8("Veri Yok / N/A", "Keine Daten / N/A").get(),
+                            color = CockpitColors.sub, fontSize = 12.sp,
+                            modifier = Modifier.fillMaxWidth().height(70.dp))
+                    } else {
+                        MiniChart(history, Modifier.fillMaxWidth().height(70.dp))
+                    }
                 }
             }
         }
@@ -138,47 +158,26 @@ private fun Canvas2D(data: List<Float>, modifier: Modifier) {
 // ===========================================================================
 @Composable
 fun SensorsScreen(onBack: () -> Unit) {
-    val pidValues = remember { mutableStateMapOf<String, Double>() }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(600)
-            val wave = (System.currentTimeMillis() % 4000) / 4000.0
-            pidValues["MAF"] = 2 + 22 * wave
-            pidValues["MAP/BOSST_PRESS"] = 80 + 160 * wave
-            pidValues["DPF_DIFF_PRESS"] = 9 + 8 * wave
-            pidValues["EGT_PRE_TURBO"] = 300 + 300 * wave
-            pidValues["EGT_DPF_IN"] = 280 + 280 * wave
-            pidValues["EGT_DPF_OUT"] = 210 + 220 * wave
-            pidValues["EGR_A_POS"] = 14 + 8 * wave
-            pidValues["EGR_B_POS"] = 8.0
-            pidValues["FRP"] = 30000 + 90000 * wave
-            pidValues["COOLANT_TEMP"] = 88 + 4 * wave
-            pidValues["EOT"] = 92 + 3 * wave
-            pidValues["TFT"] = 80 + 6 * wave
-            pidValues["OIL_PRESS"] = 120 + 240 * wave
-            pidValues["BATT_VOLT"] = 12.6 + 0.3 * kotlin.math.sin(System.currentTimeMillis() / 9000.0)
-            pidValues["BATT_SOC"] = 78.0
-            pidValues["BATT_CURR"] = (-4 + 12 * wave).toDouble()
-            pidValues["FUEL_LEVEL"] = 56.0
-            pidValues["SPEED"] = (60 + 100 * wave).toDouble()
-            pidValues["RPM"] = (900 + 3000 * wave).toDouble()
-        }
-    }
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             HeaderBar(T.allSensors.get(), onBack)
+            if (!ObdRuntime.isConnected) {
+                Text(l("Gerçek sensör verisi için ELM327 bağlayın.", "Für echte Sensordaten ELM327 verbinden."),
+                    color = CockpitColors.amber, fontSize = 11.sp,
+                    modifier = Modifier.padding(bottom = 6.dp))
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(AppDatabase.pids) { _, pid ->
-                    val v = pidValues[pid.id]
+                    val v = LiveRuntime.readings[pid.id]
                     Row(Modifier.fillMaxWidth().background(CockpitColors.panel, RoundedCornerShape(8.dp))
                         .padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(pid.id, color = CockpitColors.blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text(if (Lang.isDE) pid.de else pid.tr, color = CockpitColors.txt, fontSize = 12.sp)
                         }
-                        Text(if (v == null) T.noData.get()
+                        Text(if (v == null || !v.isFinite()) T.noData.get()
                         else "%.1f".format(v) + " " + pid.unit,
-                            color = if (v == null) CockpitColors.sub else CockpitColors.txt,
+                            color = if (v == null || !v.isFinite()) CockpitColors.sub else CockpitColors.txt,
                             fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
@@ -192,25 +191,43 @@ fun SensorsScreen(onBack: () -> Unit) {
 // ===========================================================================
 @Composable
 fun FreezeFrameScreen(onBack: () -> Unit) {
+    var raw by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    suspend fun read() {
+        busy = true
+        raw = withContext(Dispatchers.IO) { ObdRuntime.queryRaw("02 02 00", 2600) }
+        busy = false
+    }
+    LaunchedEffect(Unit) { if (ObdRuntime.isConnected) read() }
+    fun f(v: Double, unit: String, digits: Int = 1): String =
+        if (v.isFinite()) (if (digits <= 0) "%.0f" else "%.${digits}f").format(v) + unit else "N/A"
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             HeaderBar(T.freezeFrame.get(), onBack)
+            Button(onClick = { scope.launch { read() } }, enabled = !busy && ObdRuntime.isConnected,
+                colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.header)) {
+                Text(if (busy) "…" else l("Mode 02 02 Oku", "Mode 02 02 lesen"),
+                    fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(8.dp))
             Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("P242F — " + L8("DPF Kül Birikimi (02 02)", "DPF-Asche (02 02)").get(),
-                        color = CockpitColors.acc, fontWeight = FontWeight.Bold)
+                    Text("Mode 02 PID 02 — " + L8("Dondurulmuş Veri", "Standbilddaten").get(),
+                        color = CockpitColors.header, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
-                    FreezeRow("Engine Load", "42 %")
-                    FreezeRow("Coolant", "92 °C")
-                    FreezeRow("RPM", "2450 rpm")
-                    FreezeRow("Speed", "118 km/h")
-                    FreezeRow("MAF", "47.2 g/s")
-                    FreezeRow("Rail Pressure", "142000 kPa")
-                    FreezeRow("EGT DPF IN", "612 °C")
+                    FreezeRow("Engine Load", f(LiveRuntime.engineLoad, " %", 0))
+                    FreezeRow("Coolant", f(LiveRuntime.coolTemp, " °C", 0))
+                    FreezeRow("RPM", if (LiveRuntime.rpm.isFinite()) "${LiveRuntime.rpm.toInt()} rpm" else "N/A")
+                    FreezeRow("Speed", if (LiveRuntime.speed.isFinite()) "${LiveRuntime.speed.toInt()} km/h" else "N/A")
+                    FreezeRow("MAF", f(LiveRuntime.maf, " g/s"))
+                    FreezeRow("Map", f(LiveRuntime.map, " kPa", 0))
+                    FreezeRow("Fuel Level", f(LiveRuntime.fuelLevel, " %", 0))
                     Spacer(Modifier.height(8.dp))
-                    Text(L8("Mode 02 PID 02 ile dondurulmuş veri — kaza anı eşikleri.", 
-                        "Standbild Mode 02 PID 02 — Schwellenwerte.").get(),
-                        color = CockpitColors.sub, fontSize = 12.sp)
+                    Text(L8("Ham yanıt:", "Rohantwort:").get(), color = CockpitColors.sub,
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(raw.ifBlank { "NO DATA / N/A" }, color = CockpitColors.green,
+                        fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 }
             }
         }
@@ -230,46 +247,61 @@ private fun FreezeRow(k: Any, v: String) {
 // ===========================================================================
 @Composable
 fun BatteryTestScreen(onBack: () -> Unit) {
-    var volt by remember { mutableStateOf(12.6) }
-    var curr by remember { mutableStateOf(-1.5) }
-    var soc by remember { mutableStateOf(78) }
-    var temp by remember { mutableStateOf(24.0) }
-    var istop by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        if (!ObdRuntime.isConnected) return@LaunchedEffect
+        val ids = listOf("BATT_VOLT", "BATT_CURR", "BATT_SOC", "BATT_TEMP", "BATT_DAYS", "ISTOP_READY")
         while (true) {
-            delay(800)
-            val wave = (System.currentTimeMillis() % 5000) / 5000.0
-            volt = 12.4 + 2.0 * wave
-            curr = -4 + 14 * wave
-            soc = (70 + 25 * wave).toInt()
-            temp = 18 + 20 * wave
-            istop = soc >= 75 && temp in 5.0..55.0
+            withContext(Dispatchers.IO) {
+                ids.forEach { id -> runCatching { ObdRuntime.readPidNow(id) } }
+                ObdRuntime.readVoltageNow()
+            }
+            delay(2500)
         }
     }
-    val soh = (100.0 - 410.0 / FormulaEngine.EFB_LIFETIME_DAYS * 100.0)
+    val volt = LiveRuntime.readings["BATT_VOLT"]?.takeIf { it.isFinite() } ?: LiveRuntime.voltage
+    val curr = LiveRuntime.readings["BATT_CURR"] ?: Double.NaN
+    val soc = LiveRuntime.readings["BATT_SOC"] ?: Double.NaN
+    val temp = LiveRuntime.readings["BATT_TEMP"] ?: Double.NaN
+    val days = LiveRuntime.readings["BATT_DAYS"] ?: Double.NaN
+    val istop = LiveRuntime.readings["ISTOP_READY"] ?: Double.NaN
+    val soh = if (days.isFinite()) (100.0 - days / FormulaEngine.EFB_LIFETIME_DAYS * 100.0) else Double.NaN
+    val istopReady = istop.isFinite() && istop > 0
+    fun f(v: Double, unit: String, digits: Int = 1): String =
+        if (v.isFinite()) (if (digits <= 0) "%.0f" else "%.${digits}f").format(v) + unit else "N/A"
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             HeaderBar(T.batteryTest.get(), onBack)
+            if (!ObdRuntime.isConnected) {
+                Text(l("Gerçek akü verisi için ELM327 bağlayın.", "Für echte Batteriedaten ELM327 verbinden."),
+                    color = CockpitColors.amber, fontSize = 11.sp,
+                    modifier = Modifier.padding(bottom = 6.dp))
+            }
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BigStat(L8("Akü Voltajı", "Batteriespannung"), "%.2f V".format(volt),
-                    if (volt in 12.4..14.8) CockpitColors.green else CockpitColors.acc)
-                BigStat(L8("Şarj/Deşarj Akımı", "Lade-/Entladestrom"), "%+.1f A".format(curr),
-                    if (curr >= 0) CockpitColors.green else CockpitColors.acc)
-                BigStat(L8("Doluluk SOC", "Ladezustand SOC"), "%d %%".format(soc), CockpitColors.blue)
-                BigStat(L8("Elektrolit Sıcaklığı", "Elektrolyttemperatur"), "%.1f °C".format(temp),
-                    if (temp in 5.0..55.0) CockpitColors.green else CockpitColors.amber)
-                BigStat(L8("SOH (Kalan Sağlık)", "SOH (Gesundheit)"), "%.0f %%".format(soh), CockpitColors.green)
+                BigStat(L8("Akü Voltajı", "Batteriespannung"), f(volt, " V", 2),
+                    if (volt.isFinite() && volt in 12.4..14.8) CockpitColors.green else CockpitColors.acc)
+                BigStat(L8("Şarj/Deşarj Akımı", "Lade-/Entladestrom"), f(curr, " A", 1),
+                    if (curr.isFinite() && curr >= 0) CockpitColors.green else CockpitColors.acc)
+                BigStat(L8("Doluluk SOC", "Ladezustand SOC"), if (soc.isFinite()) "%.0f %%".format(soc) else "N/A", CockpitColors.blue)
+                BigStat(L8("Elektrolit Sıcaklığı", "Elektrolyttemperatur"), f(temp, " °C", 1),
+                    if (temp.isFinite() && temp in 5.0..55.0) CockpitColors.green else CockpitColors.amber)
+                BigStat(L8("SOH (Kalan Sağlık)", "SOH (Gesundheit)"),
+                    if (soh.isFinite()) "%.0f %%".format(soh) else "N/A", CockpitColors.green)
                 Spacer(Modifier.height(4.dp))
                 Card(colors = CardDefaults.cardColors(containerColor =
-                    if (istop) Color(0xFF12261A) else Color(0xFF2A2313))) {
+                    if (istopReady) Color(0xFF12261A) else Color(0xFF2A2313))) {
                     Column(Modifier.padding(14.dp)) {
                         Text(L8("🚦 i-stop Durumu", "🚦 i-stop Status").get(),
                             fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text(if (istop) L8("✓ i-stop HAZIR — SOC ≥ %75 ve sıcaklık 5–55°C",
-                            "✓ i-stop BEREIT — SOC ≥ 75 % und 5–55°C").get()
-                        else L8("✗ i-stop DEVRE DIŞI — şartlar sağlanmıyor (SOC ≥ %75 gerekli)",
-                            "✗ i-stop AUS — Bedingungen nicht erfüllt (SOC ≥ 75 %)").get(),
-                            color = if (istop) CockpitColors.green else CockpitColors.amber,
+                        Text(
+                            when {
+                                !istop.isFinite() -> L8("Veri Yok / Sensör Desteklenmiyor (N/A)",
+                                    "Keine Daten / Sensor nicht unterstützt (N/A)").get()
+                                istopReady -> L8("✓ i-stop HAZIR — araç hazırlık biti aktif",
+                                    "✓ i-stop BEREIT — Fahrzeug-Bereitschaftsbit aktiv").get()
+                                else -> L8("✗ i-stop DEVRE DIŞI — şartlar sağlanmıyor",
+                                    "✗ i-stop AUS — Bedingungen nicht erfüllt").get()
+                            },
+                            color = if (istopReady) CockpitColors.green else CockpitColors.amber,
                             fontSize = 13.sp)
                     }
                 }
@@ -339,25 +371,62 @@ fun DpfServiceScreen(onBack: () -> Unit) {
 // ===========================================================================
 @Composable
 fun ImReadinessScreen(onBack: () -> Unit) {
-    val monitors = listOf(
-        "Misfire Monitoring" to 0, "Fuel System" to 0, "Components" to 0,
-        "Catalyst" to 1, "Heated Catalyst" to 0, "Evap System" to 0,
-        "O2 Sensor" to 1, "EGR/VVT System" to 0,
-    )
+    var readiness by remember { mutableStateOf<ReadinessResult?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    suspend fun scan() {
+        scanning = true
+        error = ""
+        readiness = withContext(Dispatchers.IO) { ObdRuntime.readReadiness() }
+        if (readiness == null) error = l("Hazırlık verisi yok / N/A", "Keine Bereitschaftsdaten / N/A")
+        scanning = false
+    }
+    LaunchedEffect(Unit) { if (ObdRuntime.isConnected) scan() }
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             HeaderBar(T.imReadiness.get(), onBack)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { scope.launch { scan() } }, enabled = !scanning,
+                    colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.header)) {
+                    Text(if (scanning) l("Taranıyor…", "Scannen…") else l("Mode 01 01 Oku", "Mode 01 01 lesen"),
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(8.dp))
+                if (readiness != null) Text(
+                    "MIL ${if (readiness!!.mil) "AÇIK" else "kapalı"} · DTC ${readiness!!.dtcCount}",
+                    color = if (readiness!!.mil) CockpitColors.acc else CockpitColors.green,
+                    fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            if (error.isNotEmpty()) Text(error, color = CockpitColors.amber, fontSize = 11.sp)
+            Spacer(Modifier.height(8.dp))
             Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
                 Column(Modifier.padding(12.dp)) {
                     Text("Mode 01 PID 01 — " + L8("TÜV Hazırlık", "TÜV-Bereitschaft").get(),
                         fontWeight = FontWeight.Bold)
-                    monitors.forEach { (name, ready) ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                            Text(name, color = CockpitColors.txt, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                            Text(if (ready == 0) "✓ " + L8("Hazır", "Bereit").get()
-                            else L8("⚠ Hazır Değil", "⚠ Nicht bereit").get(),
-                                color = if (ready == 0) CockpitColors.green else CockpitColors.amber,
-                                fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    val monitors = readiness?.monitors ?: emptyList()
+                    if (monitors.isEmpty()) {
+                        Text(L8("Veri Yok / Sensör Desteklenmiyor (N/A)",
+                            "Keine Daten / Sensor nicht unterstützt (N/A)").get(),
+                            color = CockpitColors.sub, fontSize = 12.sp)
+                    } else {
+                        monitors.forEach { m ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                Text(if (Lang.isDE) m.de else m.tr, color = CockpitColors.txt,
+                                    fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                Text(
+                                    when {
+                                        !m.supported -> "N/A"
+                                        m.complete -> "✓ " + L8("Hazır", "Bereit").get()
+                                        else -> "⚠ " + L8("Hazır Değil", "Nicht bereit").get()
+                                    },
+                                    color = when {
+                                        !m.supported -> CockpitColors.sub
+                                        m.complete -> CockpitColors.green
+                                        else -> CockpitColors.amber
+                                    },
+                                    fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
                         }
                     }
                 }
@@ -368,28 +437,47 @@ fun ImReadinessScreen(onBack: () -> Unit) {
 
 @Composable
 fun O2TestScreen(onBack: () -> Unit) {
-    var o2a by remember { mutableStateOf(0.0) }  // Pre-Turbo
-    var o2b by remember { mutableStateOf(0.0) }  // DPF In
-    var o2c by remember { mutableStateOf(0.0) }  // DPF Out
+    var o2a by remember { mutableStateOf(Double.NaN) }
+    var o2b by remember { mutableStateOf(Double.NaN) }
+    var o2c by remember { mutableStateOf(Double.NaN) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(700)
-            val wave = (System.currentTimeMillis() % 3000) / 3000.0
-            o2a = 0.2 + 0.7 * wave
-            o2b = 0.3 + 0.6 * wave
-            o2c = 0.35 + 0.5 * wave
+            if (ObdRuntime.isConnected) {
+                withContext(Dispatchers.IO) {
+                    o2a = readO2Voltage("14")
+                    o2b = readO2Voltage("15")
+                    o2c = readO2Voltage("16")
+                }
+            }
+            delay(1500)
         }
     }
+    fun f(v: Double): String = if (v.isFinite()) "%.3f V".format(v) else "N/A"
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             HeaderBar(T.o2Test.get(), onBack)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BigStat(L8("Pre-Turbo O2", "O2 vor Turbo"), "%.3f V".format(o2a), CockpitColors.blue)
-                BigStat(L8("DPF Giriş O2", "O2 DPF-Eingang"), "%.3f V".format(o2b), CockpitColors.green)
-                BigStat(L8("DPF Çıkış O2", "O2 DPF-Ausgang"), "%.3f V".format(o2c), CockpitColors.amber)
+                BigStat(L8("O2 Sensör 1 (01 14)", "O2-Sensor 1 (01 14)"), f(o2a), CockpitColors.blue)
+                BigStat(L8("O2 Sensör 2 (01 15)", "O2-Sensor 2 (01 15)"), f(o2b), CockpitColors.green)
+                BigStat(L8("O2 Sensör 3 (01 16)", "O2-Sensor 3 (01 16)"), f(o2c), CockpitColors.amber)
+                if (!ObdRuntime.isConnected) Text(
+                    L8("Veri Yok / Sensör Desteklenmiyor (N/A)", "Keine Daten / Sensor nicht unterstützt (N/A)").get(),
+                    color = CockpitColors.sub, fontSize = 12.sp)
             }
         }
     }
+}
+
+private suspend fun readO2Voltage(pid: String): Double = withContext(Dispatchers.IO) {
+    val raw = ObdRuntime.queryRaw("01 $pid", 1400)
+    if (raw.isBlank() || raw.contains("NO DATA", true)) return@withContext Double.NaN
+    val toks = raw.replace(">", "").split(Regex("[\\r\\n]+"))
+        .flatMap { it.trim().split(Regex("\\s+")).mapNotNull { t -> t.toIntOrNull(16) } }
+    val idx = toks.indexOfFirst { it == 0x41 }
+    if (idx >= 0 && idx + 2 < toks.size) {
+        val a = toks[idx + 2]
+        a / 200.0
+    } else Double.NaN
 }
 
 // ===========================================================================
@@ -403,20 +491,37 @@ fun AccelerationScreen(onBack: () -> Unit) {
     var message by remember { mutableStateOf(L8("Test: güvenli, düz ve boş yolda yapın.",
         "Test: sichere, ebene und freie Strecke.").get()) }
     var currentSpeed by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
 
     suspend fun runTest(speedTarget: Int) {
         running = true
-        val start = System.currentTimeMillis()
-        var s = 0
-        while (s < speedTarget && running) {
-            delay(50)
-            s = (s + 4).coerceAtLeast((s * 1.08).toInt())
-            s = minOf(s + 5, speedTarget)
-            currentSpeed = s
+        message = l("Gerçek OBD hızı bekleniyor…", "Echte OBD-Geschwindigkeit wird erwartet…")
+        var start = 0L
+        var baseSpeed = 0.0
+        if (speedTarget == 120) {
+            message = l("80 km/h üzerine çıkın…", "Über 80 km/h fahren…")
+            while (running && (LiveRuntime.speed.isFinite().not() || LiveRuntime.speed < 80)) {
+                delay(100)
+                currentSpeed = if (LiveRuntime.speed.isFinite()) LiveRuntime.speed.toInt() else 0
+            }
+            baseSpeed = 80.0
         }
-        time = (System.currentTimeMillis() - start) / 1000.0
-        message = String.format("%s: %.2f s (0…%d km/h)", 
-            if (Lang.isDE) "Beschleunigung" else "Hızlanma", time, speedTarget)
+        start = System.currentTimeMillis()
+        while (running) {
+            delay(50)
+            val s = LiveRuntime.speed
+            if (!s.isFinite()) {
+                message = l("Hız verisi yok / N/A", "Keine Geschwindigkeitsdaten / N/A")
+                continue
+            }
+            currentSpeed = s.toInt()
+            if (s >= speedTarget) break
+        }
+        if (running) {
+            time = (System.currentTimeMillis() - start) / 1000.0
+            message = String.format("%s: %.2f s (%.0f…%d km/h)",
+                if (Lang.isDE) "Beschleunigung" else "Hızlanma", time, baseSpeed, speedTarget)
+        }
         running = false
     }
 
@@ -426,8 +531,8 @@ fun AccelerationScreen(onBack: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
                     Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$currentSpeed km/h", color = CockpitColors.txt, fontSize = 40.sp,
-                            fontWeight = FontWeight.Black)
+                        Text(if (LiveRuntime.speed.isFinite()) "$currentSpeed km/h" else "N/A",
+                            color = CockpitColors.txt, fontSize = 40.sp, fontWeight = FontWeight.Black)
                         Text(message, color = CockpitColors.sub, fontSize = 13.sp)
                     }
                 }
@@ -445,10 +550,10 @@ fun AccelerationScreen(onBack: () -> Unit) {
                 Button(onClick = {
                     if (running) {
                         running = false
+                    } else if (!ObdRuntime.isConnected) {
+                        message = l("Adaptör bağlı değil / N/A", "Adapter nicht verbunden / N/A")
                     } else {
-                        // asıl başlatma
-                        currentSpeed = 0
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate).launch { runTest(target) }
+                        scope.launch { runTest(target) }
                     }
                 }, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.acc)) {
@@ -473,8 +578,10 @@ fun DataLoggerScreen(onBack: () -> Unit) {
             while (logging) {
                 delay(1000)
                 val ts = java.text.SimpleDateFormat("HH:mm:ss").format(java.util.Date())
-                val line = "$ts;${(60 + 100 * (System.currentTimeMillis() % 4000) / 4000.0).toInt()}" +
-                    ";${(900 + 3000 * (System.currentTimeMillis() % 4000) / 4000.0).toInt()}"
+                val line = "$ts;${if (LiveRuntime.speed.isFinite()) LiveRuntime.speed.toInt() else ""}" +
+                    ";${if (LiveRuntime.rpm.isFinite()) LiveRuntime.rpm.toInt() else ""}" +
+                    ";${if (LiveRuntime.coolTemp.isFinite()) "%.1f".format(LiveRuntime.coolTemp) else ""}" +
+                    ";${if (LiveRuntime.voltage.isFinite()) "%.2f".format(LiveRuntime.voltage) else ""}"
                 rows.add(0, line)
                 count++
                 if (rows.size > 200) rows.removeLast()
@@ -540,9 +647,9 @@ fun VehicleInfoScreen(onBack: () -> Unit) {
                 AppDatabase.ecuAddresses.forEach { (name, rx, tx) ->
                     InfoRow(name, "$rx → $tx")
                 }
-                Text("VIN: " + L8("(Mode 09 PID 02 ile okunur / wird gelesen)", "(Mode 09 PID 02)").get(),
+                Text("VIN: " + ObdRuntime.vin.ifBlank { Prefs.vehicleVin.ifBlank { "N/A" } },
                     color = CockpitColors.sub, fontSize = 12.sp)
-                Text("CVN: " + L8("(Mode 09 PID 04 ile okunur / wird gelesen)", "(Mode 09 PID 04)").get(),
+                Text("CVN / Calibration: " + ObdRuntime.calibrationId.ifBlank { "N/A" },
                     color = CockpitColors.sub, fontSize = 12.sp)
             }
         }
@@ -567,7 +674,9 @@ fun SettingsScreen(onBack: () -> Unit) {
     var hexCmd by remember { mutableStateOf("22 4027") }
     var hexOut by remember { mutableStateOf("") }
     var updateMsg by remember { mutableStateOf("") }
+    var hexBusy by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             HeaderBar(T.settings.get(), onBack)
@@ -581,10 +690,23 @@ fun SettingsScreen(onBack: () -> Unit) {
                             label = { Text("ELM komutu") },
                             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = CockpitColors.blue))
                         Button(onClick = {
-                            hexOut = L8("Demo: ", "Demo: ").get() + hexCmd + " → OK (7E8 yanıtı)"
-                        }, colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.blue),
+                            val cmd = hexCmd.trim()
+                            if (cmd.isEmpty()) return@Button
+                            hexBusy = true
+                            hexOut = l("Gönderiliyor…", "Wird gesendet…")
+                            scope.launch {
+                                val raw = withContext(Dispatchers.IO) { ObdRuntime.queryRaw(cmd, 2600) }
+                                hexOut = "> $cmd\n" + raw.ifBlank { "NO DATA / N/A" }
+                                hexBusy = false
+                            }
+                        }, enabled = !hexBusy && ObdRuntime.isConnected,
+                            colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.blue),
                             modifier = Modifier.fillMaxWidth()) {
-                            Text(L8("Gönder", "Senden").get())
+                            Text(if (hexBusy) "…" else L8("Gönder", "Senden").get())
+                        }
+                        if (!ObdRuntime.isConnected) {
+                            Text(l("Adaptör bağlı değil.", "Adapter nicht verbunden."),
+                                color = CockpitColors.amber, fontSize = 11.sp)
                         }
                         if (hexOut.isNotEmpty()) {
                             Text(hexOut, color = CockpitColors.green,
@@ -650,14 +772,16 @@ fun HeaderBar(title: String, onBack: () -> Unit) {
 @Composable
 fun LiveDataGraphScreen(onBack: () -> Unit) {
     val history = remember { mutableStateListOf<Float>() }
-    var current by remember { mutableStateOf(0f) }
+    var current by remember { mutableStateOf(Float.NaN) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(400)
-            val v = (60 + 100 * (System.currentTimeMillis() % 4000) / 4000.0)
-            current = v.toFloat()
-            if (history.size >= 80) history.removeAt(0)
-            history.add(current)
+            delay(500)
+            val v = LiveRuntime.speed
+            if (v.isFinite()) {
+                current = v.toFloat()
+                if (history.size >= 80) history.removeAt(0)
+                history.add(current)
+            }
         }
     }
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
@@ -665,15 +789,22 @@ fun LiveDataGraphScreen(onBack: () -> Unit) {
             HeaderBar(L8("📈 Canlı Veri & Grafik", "📈 Live-Daten & Diagramm").get(), onBack)
             Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                 Column(Modifier.padding(14.dp).fillMaxWidth()) {
-                    Text("SPEED  %.0f km/h  ·  RPM  %.0f".format(current, current * 33),
+                    Text("SPEED  ${LiveRuntime.speedText()} km/h  ·  RPM  ${LiveRuntime.rpmText()}",
                         color = CockpitColors.sub, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     Spacer(Modifier.height(8.dp))
-                    MiniChart(history, Modifier.fillMaxWidth().height(140.dp))
+                    if (history.isEmpty()) {
+                        Text(L8("Veri Yok / Sensör Desteklenmiyor (N/A)",
+                            "Keine Daten / Sensor nicht unterstützt (N/A)").get(),
+                            color = CockpitColors.sub, fontSize = 13.sp,
+                            modifier = Modifier.height(140.dp).fillMaxWidth())
+                    } else {
+                        MiniChart(history, Modifier.fillMaxWidth().height(140.dp))
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text(L8("Canlı MAF/MAP/EGT/Rail akışı — her 400ms örneklenir (Demo veri).",
-                "Live MAF/MAP/EGT/Rail — 400ms Abtastung (Demo).").get(),
+            Text(L8("Gerçek OBD2 hız verisi — her 500 ms örneklenir. Grafik yalnızca araç verisi geldiğinde oluşur.",
+                "Echte OBD2-Geschwindigkeit — 500-ms-Abtastung. Diagramm nur bei echten Fahrzeugdaten.").get(),
                 color = CockpitColors.sub, fontSize = 12.sp)
         }
     }
@@ -684,34 +815,21 @@ fun LiveDataGraphScreen(onBack: () -> Unit) {
 // ===========================================================================
 @Composable
 fun MonitorsScreen(onBack: () -> Unit) {
-    val monitors = listOf(
-        L8("Misfire Monitoring", "Fehlzündung").tr to "100%",
-        L8("Fuel System", "Kraftstoffsystem").tr to "100%",
-        L8("Components", "Komponenten").tr to "100%",
-        L8("Catalyst", "Katalysator").tr to "✓",
-        L8("EGR/VVT", "AGR/VVT").tr to "✓",
-        L8("O2 Sensor", "O2-Sensor").tr to "✓",
-    )
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             HeaderBar(L8("🔬 Sürekli Olmayan İzleyiciler (Mode 06)", "🔬 Nicht-kontinuierliche Monitore").get(), onBack)
             Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("Mode 06 — On-Board System Testleri (PID 00C0)", fontWeight = FontWeight.Bold,
+                    Text("Mode 06 — On-Board System Testleri", fontWeight = FontWeight.Bold,
                         color = CockpitColors.sub)
-                    monitors.forEach { (n, v) ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                            Text(n, color = CockpitColors.sub, modifier = Modifier.weight(1f))
-                            Text(v, color = if (v == "✓") CockpitColors.green else CockpitColors.blue,
-                                fontWeight = FontWeight.Bold)
-                        }
-                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(L8("Bu araç/adaptör kombinasyonu için Mode 06 verisi okunamadı veya desteklenmiyor (N/A).\n" +
+                        "TÜV hazırlığı için 'I/M Hazırlık' ekranındaki gerçek Mode 01 PID 01 sonucunu kullanın.",
+                        "Mode-06-Daten für diese Fahrzeug-/Adapter-Kombination nicht lesbar oder nicht unterstützt (N/A).\n" +
+                        "Für die TÜV-Bereitschaft das echte Mode 01 PID 01 Ergebnis im Bildschirm 'I/M Bereitschaft' nutzen.").get(),
+                        color = CockpitColors.sub, fontSize = 12.sp)
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Text(L8("Sürekli olmayan izleyiciler sürüş döngüsünde TÜV hazırlığını belirler.",
-                "Nicht-kontinuierliche Monitore bestimmen die TÜV-Bereitschaft.").get(),
-                color = CockpitColors.sub, fontSize = 12.sp)
         }
     }
 }
@@ -721,36 +839,43 @@ fun MonitorsScreen(onBack: () -> Unit) {
 // ===========================================================================
 @Composable
 fun FuelTripScreen(onBack: () -> Unit) {
-    var speed by remember { mutableStateOf(0) }
-    var lph by remember { mutableStateOf(0.0) }
-    var l100 by remember { mutableStateOf(0.0) }
     var dist by remember { mutableStateOf(0.0) }
-    var restMin by remember { mutableStateOf(120) }
+    val started = remember { System.currentTimeMillis() }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(800)
-            val wave = (System.currentTimeMillis() % 5000) / 5000.0
-            speed = (60 + 100 * wave).toInt()
-            lph = 0.8 + 2.6 * wave
-            l100 = if (speed > 2) (lph / speed) * 100 else 0.0
-            dist += speed / 3600.0
-            restMin = (120 - (System.currentTimeMillis() / 60000)).toInt().coerceAtLeast(0)
+            delay(1000)
+            val s = LiveRuntime.speed
+            if (s.isFinite()) dist += s / 3600.0
         }
     }
+    val speed = LiveRuntime.speed
+    val maf = LiveRuntime.readings["MAF"] ?: Double.NaN
+    val lph = if (maf.isFinite() && maf > 0) (maf * 3600.0) / (14.5 * 835.0) else Double.NaN
+    val l100 = if (lph.isFinite() && speed.isFinite() && speed > 2) lph / speed * 100.0 else Double.NaN
+    val tank = Prefs.selectedVehicle.tankL.takeIf { it > 0 } ?: 58.0
+    val fuel = LiveRuntime.readings["FUEL_LEVEL"] ?: Double.NaN
+    val liters = if (fuel.isFinite()) tank * fuel / 100.0 else Double.NaN
+    val range = if (liters.isFinite() && l100.isFinite() && l100 > 0.05) liters / l100 * 100.0 else Double.NaN
+    val driveMin = ((System.currentTimeMillis() - started) / 60000L).toInt()
+    fun f(v: Double, unit: String, digits: Int = 1): String =
+        if (v.isFinite()) (if (digits <= 0) "%.0f" else "%.${digits}f").format(v) + unit else "N/A"
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             HeaderBar(L8("⛽ Yakıt & Yolculuk Analizi", "⛽ Kraftstoff & Fahrt-Analyse").get(), onBack)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BigStat(L8("Anlık Tüketim", "Verbrauch"),
-                    if (speed > 2) "%.1f L/100km".format(l100) else "%.2f L/h".format(lph),
+                    if (speed.isFinite() && speed > 2) f(l100, " L/100km") else f(lph, " L/h", 2),
                     CockpitColors.green)
-                BigStat(L8("Depodaki Kalan (58L)", "Tankinhalt"), "%d L · %d%%".format((58 * 0.58).toInt(), 58),
-                    CockpitColors.blue)
-                BigStat(L8("Kalan Menzil", "Reichweite"),
-                    if (l100 > 0.05) "%.0f km".format(33.6 / l100 * 100) else "—", CockpitColors.blue)
-                BigStat(L8("Yolculuk Mesafesi", "Fahrtstrecke"), "%.1f km".format(dist), CockpitColors.sub)
-                BigStat(L8("Mola Geri Sayım", "Pause Countdown"), "%d dk".format(restMin),
-                    if (restMin < 30) CockpitColors.acc else CockpitColors.green)
+                BigStat(L8("Depodaki Kalan", "Tankinhalt"),
+                    if (liters.isFinite() && fuel.isFinite())
+                        "%.0f L · %.0f%%".format(liters, fuel) else "N/A", CockpitColors.blue)
+                BigStat(L8("Kalan Menzil", "Reichweite"), f(range, " km", 0), CockpitColors.blue)
+                BigStat(L8("Yolculuk Mesafesi", "Fahrtstrecke"), f(dist, " km"), CockpitColors.sub)
+                BigStat(L8("Sürüş Süresi", "Fahrzeit"), "%d dk".format(driveMin),
+                    if (driveMin >= 120) CockpitColors.acc else CockpitColors.green)
+                if (!ObdRuntime.isConnected) Text(
+                    L8("Veri Yok / Sensör Desteklenmiyor (N/A)", "Keine Daten / Sensor nicht unterstützt (N/A)").get(),
+                    color = CockpitColors.sub, fontSize = 12.sp)
             }
         }
     }
@@ -763,6 +888,8 @@ fun FuelTripScreen(onBack: () -> Unit) {
 fun TerminalScreen(onBack: () -> Unit) {
     var cmd by remember { mutableStateOf("010C") }
     var log by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             HeaderBar(L8("🖥️ OBD2 / Hex Terminali", "🖥️ OBD2 / Hex-Terminal").get(), onBack)
@@ -774,13 +901,22 @@ fun TerminalScreen(onBack: () -> Unit) {
                     cursorColor = CockpitColors.blue))
             Spacer(Modifier.height(6.dp))
             Button(onClick = {
-                log = "${if (Lang.isDE) "> Befehl" else "> Komut"}: $cmd\n" +
-                    L8("7E8 04 41 0C 1F 40  →  yanıt (demo)\n> 7F 22 31 12 → alt_pid geçişi (demo)",
-                        "7E8 04 41 0C 1F 40  →  (demo)\n> 7F 22 31 12 → alt_pid (demo)").get() + "\n" + log
-            }, colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.blue),
+                val c = cmd.trim()
+                if (c.isEmpty()) return@Button
+                busy = true
+                scope.launch {
+                    val answer = withContext(Dispatchers.IO) { ObdRuntime.queryRaw(c, 2500) }
+                    log = "${if (Lang.isDE) "> Befehl" else "> Komut"}: $c\n" +
+                        answer.ifBlank { "NO DATA / N/A" } + "\n" + log
+                    busy = false
+                }
+            }, enabled = !busy && ObdRuntime.isConnected,
+                colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.blue),
                 modifier = Modifier.fillMaxWidth()) {
-                Text(L8("Gönder", "Senden").get(), fontWeight = FontWeight.Bold)
+                Text(if (busy) "…" else L8("Gönder", "Senden").get(), fontWeight = FontWeight.Bold)
             }
+            if (!ObdRuntime.isConnected) Text(l("Adaptör bağlı değil.", "Adapter nicht verbunden."),
+                color = CockpitColors.amber, fontSize = 11.sp)
             Spacer(Modifier.height(8.dp))
             Text(log, color = CockpitColors.green, fontSize = 12.sp,
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,

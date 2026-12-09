@@ -23,24 +23,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Canlı sürüş verilerinin DTC ekranıyla paylaşıldığı hafif çalışma zamanı durumu. */
-object LiveRuntime {
-    var rpm by mutableStateOf(0)
-    var speed by mutableStateOf(0)
-    var coolTemp by mutableStateOf(88.0)
-    var absOnline by mutableStateOf(true)
-    val engineOn: Boolean get() = rpm > 0
-}
-
 /**
  * DtcScreen.kt — "Arıza Bul & Sil"
- *  • Mode 03 / 07 / 0A listesi
+ *  • Mode 03 / 07 / 0A listesi (gerçek ELM327 taraması; demo liste yok)
  *  • Koda dokun → çevrimdışı açıklama + olası sebepler + sigorta
  *  • 3 canlı internet butonu (Google / YouTube / çevrimiçi DTC açıklaması)
  *  • Mode 04 silme öncesi akıllı güvenlik uyarısı (motor çalışıyor / kritik DTC)
@@ -61,13 +53,34 @@ private fun isCritical(code: String): Boolean {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DtcScreen(onBack: () -> Unit) {
-    val dtcActive = remember { mutableStateListOf("P242F", "P0299") }
-    val dtcPending = remember { mutableStateListOf("P2463") }
-    val dtcPermanent = remember { mutableStateListOf("P0401") }
+    val dtcActive = remember { mutableStateListOf<String>() }
+    val dtcPending = remember { mutableStateListOf<String>() }
+    val dtcPermanent = remember { mutableStateListOf<String>() }
     var selectedCode by remember { mutableStateOf<String?>(null) }
     var showEraseDialog by remember { mutableStateOf(false) }
     var actionMsg by remember { mutableStateOf("") }
+    var scanning by remember { mutableStateOf(false) }
+    var scanError by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    suspend fun refresh() {
+        scanning = true
+        scanError = ""
+        val res = withContext(Dispatchers.IO) { ObdRuntime.scanDtcs() }
+        dtcActive.clear(); dtcActive.addAll(res.active)
+        dtcPending.clear(); dtcPending.addAll(res.pending)
+        dtcPermanent.clear(); dtcPermanent.addAll(res.permanent)
+        scanError = res.error
+        scanning = false
+        if (res.total == 0 && res.error.isBlank()) {
+            actionMsg = l("Tarama tamam: hata kodu yok.", "Scan fertig: keine Fehlercodes.")
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (ObdRuntime.isConnected) refresh()
+    }
 
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(10.dp)) {
@@ -77,9 +90,25 @@ fun DtcScreen(onBack: () -> Unit) {
                 }
                 Text("🔴 " + T.dtcMenu.get(), color = CockpitColors.txt,
                     fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                Button(
+                    onClick = { scope.launch { refresh() } },
+                    enabled = !scanning,
+                    colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.header),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                ) {
+                    Text(if (scanning) "…" else l("Tara", "Scannen"), fontSize = 10.sp,
+                        fontWeight = FontWeight.Black)
+                }
             }
             Text(T.tapForDetail.get(), color = CockpitColors.sub, fontSize = 11.sp,
                 modifier = Modifier.padding(bottom = 6.dp))
+            if (scanError.isNotBlank()) {
+                Text("⚠ $scanError", color = CockpitColors.amber, fontSize = 11.sp)
+            } else if (!ObdRuntime.isConnected) {
+                Text(l("Gerçek tarama için önce ELM327 adaptörünü bağlayın (Bağlantı Merkezi).",
+                    "Für echte Scan-Funktion zuerst ELM327-Adapter verbinden (Verbindungszentrale)."),
+                    color = CockpitColors.amber, fontSize = 11.sp)
+            }
 
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 SectionTitle("${T.dtcActive.get()} · ${dtcActive.size}", CockpitColors.acc)
@@ -103,15 +132,15 @@ fun DtcScreen(onBack: () -> Unit) {
                 }
 
                 Spacer(Modifier.height(14.dp))
-                // Motor çalışma durumu bilgisi
+                // Motor çalışma durumu bilgisi (gerçek PID'lerden)
                 Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.card),
                     border = androidx.compose.foundation.BorderStroke(1.dp, CockpitColors.line)) {
                     Column(Modifier.padding(10.dp)) {
                         Text(l("Canlı motor durumu", "Live-Motorstatus"),
                             fontWeight = FontWeight.Bold, color = CockpitColors.txt, fontSize = 12.sp)
                         Text(
-                            l("RPM: ${LiveRuntime.rpm} · Hız: ${LiveRuntime.speed} km/h · Soğutma: %.0f°C".format(LiveRuntime.coolTemp),
-                                "Drehzahl: ${LiveRuntime.rpm} · Tempo: ${LiveRuntime.speed} km/h · Kühlung: %.0f°C".format(LiveRuntime.coolTemp)),
+                            l("RPM: ${LiveRuntime.rpmText()} · Hız: ${LiveRuntime.speedText()} km/h · Soğutma: ${LiveRuntime.coolText()}",
+                                "Drehzahl: ${LiveRuntime.rpmText()} · Tempo: ${LiveRuntime.speedText()} km/h · Kühlung: ${LiveRuntime.coolText()}"),
                             color = CockpitColors.sub, fontSize = 11.sp)
                     }
                 }
@@ -119,6 +148,7 @@ fun DtcScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Button(
                     onClick = { showEraseDialog = true },
+                    enabled = ObdRuntime.isConnected && !scanning,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.acc)
@@ -176,11 +206,22 @@ fun DtcScreen(onBack: () -> Unit) {
             confirmButton = {
                 Button(
                     onClick = {
-                        dtcActive.clear()
-                        dtcPending.clear()
-                        dtcPermanent.clear()
-                        actionMsg = T.eraseDone.get()
                         showEraseDialog = false
+                        actionMsg = l("Mode 04 gönderiliyor…", "Mode 04 wird gesendet…")
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                ObdRuntime.queryRaw("ATSH 7E0", 300)
+                                val a = ObdRuntime.queryRaw("04", 3000)
+                                ObdRuntime.queryRaw("ATSH 7DF", 300)
+                                val b = ObdRuntime.queryRaw("04", 3000)
+                                a + "\n" + b
+                            }
+                            actionMsg = if (res.contains("44", true) || !res.contains("NO DATA", true))
+                                T.eraseDone.get()
+                            else l("Silme yanıtı yok / N/A", "Keine Löschantwort / N/A")
+                            delay(600)
+                            refresh()
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.acc)
                 ) { Text(T.confirmErase.get(), fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 2) }

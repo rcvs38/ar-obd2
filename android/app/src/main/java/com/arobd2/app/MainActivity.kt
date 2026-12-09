@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.launch
 
 /**
  * MainActivity.kt — AR-OBD2 v2.0.0 ana kabuk.
@@ -119,6 +120,8 @@ sealed class Screen {
     data object SasCalibration : Screen()
     // v2.7.0 Ultimate Cockpit Edition
     data object DrivingSummary : Screen()
+    // v2.8.0 Real Hardware
+    data object FullCheckIn : Screen()
 }
 
 /** Ana menü tanımı (emoji, anahtar, TR, DE, hedef ekran). */
@@ -127,10 +130,38 @@ data class MenuItem(val icon: String, val key: String, val tr: String, val de: S
 @Composable
 fun AROBD2App() {
     var screen by remember { mutableStateOf<Screen>(Screen.Menu) }
-    var elmConnected by remember { mutableStateOf(false) }
-    var ecuConnected by remember { mutableStateOf(false) }
-    var connectMode by remember { mutableStateOf(Prefs.connType) }
+    val elmConnected = ObdRuntime.elmConnected
+    val ecuConnected = ObdRuntime.ecuConnected
+    var connectMode by remember {
+        mutableStateOf(if (Prefs.connType.uppercase() == "DEMO") "USB" else Prefs.connType)
+    }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun connectModeOf(value: String): ConnectMode = when (value.uppercase()) {
+        "BT", "BLUETOOTH" -> ConnectMode.BLUETOOTH
+        "WIFI", "WLAN" -> ConnectMode.WIFI
+        else -> ConnectMode.USB
+    }
+
+    fun connectNow() {
+        val mode = connectModeOf(connectMode)
+        scope.launch {
+            val ok = ObdRuntime.connect(
+                context, mode,
+                btAddress = Prefs.btAddress,
+                btIsBle = Prefs.btIsBle,
+                wifiHost = Prefs.wifiHost,
+                wifiPort = Prefs.wifiPort,
+                usbDeviceId = Prefs.usbDeviceId,
+                usbBaud = Prefs.usbBaud,
+            )
+            Toast.makeText(context, ObdRuntime.status, Toast.LENGTH_LONG).show()
+            if (ok) {
+                ObdRuntime.readVinNow()
+            }
+        }
+    }
 
     // v2.7.1 — Global tema (tüm ekranlar aynı state'i okur)
     val theme = ThemeState.current
@@ -227,14 +258,7 @@ fun AROBD2App() {
                         elmConnected = elmConnected,
                         ecuConnected = ecuConnected,
                         onConnectToggle = {
-                            if (elmConnected) {
-                                elmConnected = false; ecuConnected = false
-                            } else {
-                                elmConnected = true; ecuConnected = true
-                                Toast.makeText(context,
-                                    L8("Bağlandı (" + connectMode + ")", "Verbunden (" + connectMode + ")").get(),
-                                    Toast.LENGTH_SHORT).show()
-                            }
+                            if (elmConnected) ObdRuntime.disconnect() else connectNow()
                         },
                         onModeChange = { m -> connectMode = m; Prefs.saveConnType(m) },
                         connectMode = connectMode,
@@ -261,6 +285,7 @@ fun AROBD2App() {
                     Screen.Admin -> AdminScreen(onBack = { screen = Screen.Menu })
                     Screen.VehicleSelect -> VehicleSelectScreen(onBack = { screen = Screen.Menu })
                     Screen.PurchaseCheck -> PurchaseCheckScreen(onBack = { screen = Screen.Menu })
+                    Screen.FullCheckIn -> FullCheckInScreen(onBack = { screen = Screen.Menu })
                     Screen.NightHud -> NightHudScreen(onBack = { screen = Screen.Menu })
                     Screen.ServiceBook -> ServiceBookScreen(onBack = { screen = Screen.Menu })
                     Screen.AdapterTest -> AdapterTestScreen(onBack = { screen = Screen.Menu })
@@ -412,10 +437,11 @@ private fun VehicleBanner(
 private fun HudMirrorOverlay(modifier: Modifier = Modifier) {
     val palette = ThemeState.palette
     val warning = when {
-        !LiveRuntime.absOnline -> "⚠ FREN / ABS ARIZASI"
-        LiveRuntime.coolTemp > 105.0 -> "⚠ MOTOR SICAKLIĞI YÜKSEK"
-        LiveRuntime.rpm > 4300 -> "⚠ AŞIRI DEVİR"
-        else -> "✓ SİSTEM NORMAL"
+        LiveRuntime.absOnline == false -> "⚠ FREN / ABS ARIZASI"
+        LiveRuntime.coolTemp.isFinite() && LiveRuntime.coolTemp > 105.0 -> "⚠ MOTOR SICAKLIĞI YÜKSEK"
+        LiveRuntime.rpm.isFinite() && LiveRuntime.rpm > 4300 -> "⚠ AŞIRI DEVİR"
+        LiveRuntime.rpm.isFinite() -> "✓ SİSTEM NORMAL"
+        else -> "— VERİ YOK / N/A"
     }
     val warningColor = if (warning.startsWith("✓")) palette.success else palette.warning
 
@@ -433,13 +459,13 @@ private fun HudMirrorOverlay(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.Bottom
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${LiveRuntime.speed}", color = palette.primary,
+                Text(LiveRuntime.speedText(), color = palette.primary,
                     fontSize = 74.sp, fontWeight = FontWeight.Black, lineHeight = 78.sp)
                 Text("km/h", color = palette.textSecondary, fontSize = 15.sp,
                     fontWeight = FontWeight.Bold)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${LiveRuntime.rpm}", color = palette.secondary,
+                Text(LiveRuntime.rpmText(), color = palette.secondary,
                     fontSize = 42.sp, fontWeight = FontWeight.Black, lineHeight = 46.sp)
                 Text("rpm", color = palette.textSecondary, fontSize = 13.sp,
                     fontWeight = FontWeight.Bold)
@@ -500,6 +526,7 @@ fun MenuScreen(
                     add(MenuItem("⚙️", "admin", T.settings.tr, T.settings.de, Screen.Admin))
                     add(MenuItem("🚘", "car", T.vehicleSelect.tr, T.vehicleSelect.de, Screen.VehicleSelect))
                     add(MenuItem("🔍", "buy", T.purchaseCheck.tr, T.purchaseCheck.de, Screen.PurchaseCheck))
+                    add(MenuItem("✅", "checkin", "Tam Araç Check-In", "Komplett-Fahrzeug-Check-In", Screen.FullCheckIn))
                     add(MenuItem("🌙", "hud", T.nightHud.tr, T.nightHud.de, Screen.NightHud))
                     add(MenuItem("📒", "book", T.serviceBook.tr, T.serviceBook.de, Screen.ServiceBook))
                     add(MenuItem("🔌", "connection", "Bağlantı Merkezi (BT/WLAN/USB)", "Verbindungszentrale (BT/WLAN/USB)", Screen.ConnectionCenter))
@@ -702,7 +729,7 @@ private fun ConnectionStatusMainCard(elmConnected: Boolean, ecuConnected: Boolea
                     )
                     if (elmConnected) {
                         Text(
-                            "ELM327 · ${Prefs.connType} · 12.8V",
+                            "ELM327 · ${Prefs.connType} · ${LiveRuntime.voltText()}",
                             fontSize = 11.sp,
                             color = palette.textSecondary
                         )
@@ -721,15 +748,15 @@ private fun ConnectionStatusMainCard(elmConnected: Boolean, ecuConnected: Boolea
 
 @Composable
 private fun VehicleInfoCard() {
-    val v = AppDatabase.vehicle
+    val v = Prefs.selectedVehicle
     Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.card),
         border = androidx.compose.foundation.BorderStroke(1.dp, CockpitColors.line)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("OBD2 protocol: ${v.getString("protocol")}",
+            Text("OBD2 protocol: ${ObdRuntime.protocolName.ifBlank { v.protocol.ifBlank { "N/A" } }}",
                 color = CockpitColors.txt, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text("VIN: ${v.getString("make")} ${v.getString("model")} · " + v.getString("hsn_tsn"),
+            Text("VIN: ${ObdRuntime.vin.ifBlank { Prefs.vehicleVin.ifBlank { "N/A" } }}",
                 color = CockpitColors.txt, fontSize = 12.sp)
-            Text("Calibration Id: SH-VPTS-2.2D-175AWD",
+            Text("Calibration Id: ${ObdRuntime.calibrationId.ifBlank { "N/A" }}",
                 color = CockpitColors.txt, fontSize = 12.sp)
         }
     }
@@ -754,7 +781,7 @@ private fun BottomBar(
                     if (ecuConnected) T.connected.get() else T.notConnected.get(),
                     if (ecuConnected) CockpitColors.green else CockpitColors.acc)
                 Spacer(Modifier.weight(1f))
-                val modes = listOf("DEMO", "USB", "BT", "WIFI")
+                val modes = listOf("USB", "BT", "WIFI")
                 var modeIdx by remember { mutableStateOf(modes.indexOf(connectMode).coerceAtLeast(0)) }
                 TextButton(onClick = {
                     modeIdx = (modeIdx + 1) % modes.size

@@ -31,10 +31,13 @@ import kotlinx.coroutines.withContext
 @Composable
 fun VehicleSelectScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var selectedBrand by remember { mutableStateOf(Prefs.selectedVehicle.brand) }
+    var selectedBrand by remember {
+        mutableStateOf(Prefs.selectedVehicle.brand.takeIf { it != "—" } ?: Prefs.lastBrand
+            .takeIf { it.isNotBlank() } ?: Vehicles.brands.firstOrNull() ?: "")
+    }
     var selectedGeneration by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
-    var vin by remember { mutableStateOf("") }
+    var vin by remember { mutableStateOf(Prefs.vehicleVin) }
     var vinMsg by remember { mutableStateOf("") }
     var reading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -43,35 +46,24 @@ fun VehicleSelectScreen(onBack: () -> Unit) {
 
     /** Gerçek bağlı adaptörden VIN okur: Mode 09 PID 02, olmazsa 22 F1 90. */
     suspend fun readVin(): String? = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (ObdRuntime.isConnected) return@withContext ObdRuntime.readVinNow()
         val mode = when (Prefs.connType.uppercase()) {
             "USB" -> ConnectMode.USB
             "BT" -> ConnectMode.BLUETOOTH
             "WIFI" -> ConnectMode.WIFI
-            else -> ConnectMode.DEMO
+            else -> return@withContext null
         }
-        if (mode == ConnectMode.DEMO) return@withContext null
         val mgr = Elm327ConnectionManager(context, mode, { _, _, _ -> }, { })
+        mgr.probeOnly = true
+        mgr.btAddress = Prefs.btAddress
+        mgr.btIsBle = Prefs.btIsBle
+        mgr.wifiHost = Prefs.wifiHost
+        mgr.wifiPort = Prefs.wifiPort
+        mgr.usbDeviceId = Prefs.usbDeviceId
+        mgr.usbBaud = Prefs.usbBaud
         try {
-            mgr.start()
-            kotlinx.coroutines.delay(2200)
-            val responses = mutableListOf(
-                mgr.queryRaw("09 02", 2000),
-                mgr.queryRaw("22 F1 90", 2000),
-            )
-            for (raw in responses) {
-                val hex = raw.replace(Regex("[^0-9A-Fa-f]"), "")
-                // VIN: 17 ASCII karakter (0x30-0x5A aralığı) olarak hex içinde ara
-                for (start in 0..(hex.length - 34).coerceAtLeast(0)) {
-                    val candidate = runCatching {
-                        (0 until 17).map { i ->
-                            hex.substring(start + i * 2, start + i * 2 + 2).toInt(16).toChar()
-                        }.joinToString("")
-                    }.getOrNull() ?: continue
-                    if (candidate.length == 17 && candidate.all { it.isLetterOrDigit() } &&
-                        candidate.count { it.isDigit() } >= 6) return@withContext candidate
-                }
-            }
-            null
+            val ok = mgr.connectNow()
+            if (!ok || !mgr.initDone) null else mgr.readVin()
         } catch (_: Exception) {
             null
         } finally {
@@ -143,24 +135,40 @@ fun VehicleSelectScreen(onBack: () -> Unit) {
                                 reading = true
                                 vinMsg = ""
                                 scope.launch {
-                                    val detected = readVin() ?: vin.ifBlank { "JMZKE123456789012" }
-                                    val brand = Vehicles.brandFromVin(detected)
+                                    val manual = vin.trim().uppercase()
+                                    val detected = manual.ifBlank { readVin() ?: "" }
                                     reading = false
-                                    if (brand != null) {
-                                        selectedBrand = brand
-                                        vin = detected
-                                        vinMsg = "✓ " + T.vinDetected.get() + brand + " · VIN: $detected"
-                                        Prefs.setVehicle(Vehicles.byBrand(brand).firstOrNull()?.id
-                                            ?: Prefs.selectedVehicleId)
-                                        Toast.makeText(context, "$brand ✓", Toast.LENGTH_SHORT).show()
+                                    if (detected.isBlank()) {
+                                        vinMsg = l("VIN okunamadı. Seçili marka/model korunuyor. VIN'i elle girin.",
+                                            "VIN nicht lesbar. Marke/Modell bleibt erhalten. VIN manuell eingeben.")
+                                        Toast.makeText(context,
+                                            l("VIN okunamadı / N/A", "VIN nicht lesbar / N/A"),
+                                            Toast.LENGTH_SHORT).show()
                                     } else {
-                                        vinMsg = T.vinNotFound.get()
+                                        vin = detected
+                                        Prefs.persistVehicleVin(detected)
+                                        val brand = Vehicles.brandFromVin(detected)
+                                        if (brand != null && Vehicles.brands.contains(brand)) {
+                                            selectedBrand = brand
+                                            Prefs.persistLastBrand(brand)
+                                            val cur = Prefs.selectedVehicle
+                                            if (cur.brand != brand || cur.id.isBlank()) {
+                                                Vehicles.byBrand(brand).firstOrNull()?.let { Prefs.setVehicle(it.id) }
+                                            }
+                                            vinMsg = "✓ " + T.vinDetected.get() + brand + " · VIN: $detected"
+                                            Toast.makeText(context, "$brand ✓", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            // WMI çözülemedi: kullanıcının seçili markası/modeli ASLA değiştirilmez.
+                                            vinMsg = l("VIN okundu: $detected · Marka WMI'den çözülemedi; seçili marka korunuyor.",
+                                                "VIN gelesen: $detected · Marke aus WMI nicht erkannt; gewählte Marke bleibt erhalten.")
+                                        }
                                     }
                                 }
                             },
                             enabled = !reading,
                             colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.header)
-                        ) { Text(T.vinRead.get(), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                        ) { Text(if (vin.isBlank()) T.vinRead.get() else l("VIN Uygula", "VIN anwenden"),
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                     }
                     if (vinMsg.isNotEmpty()) {
                         Text(vinMsg, color = if (vinMsg.startsWith("✓") || vinMsg.contains("Algılanan") || vinMsg.contains("Erkannte"))

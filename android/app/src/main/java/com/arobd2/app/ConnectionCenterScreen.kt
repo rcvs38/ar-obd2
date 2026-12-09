@@ -68,21 +68,36 @@ fun ConnectionCenterScreen(onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var connectedMsg by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    var manager by remember { mutableStateOf<Elm327ConnectionManager?>(null) }
 
     fun addLog(s: String) {
         log = (log + s).takeLast(40)
     }
 
-    suspend fun testManager(mgr: Elm327ConnectionManager, label: String) {
+    suspend fun testRuntime(
+        mode: ConnectMode,
+        label: String,
+        btAddress: String = "",
+        btIsBle: Boolean = false,
+        wifiHost: String = "",
+        wifiPort: Int = 35000,
+        usbDeviceId: Int = -1,
+        usbBaud: Int = 0,
+    ) {
         busy = true
         connectedMsg = ""
         addLog("▶ $label başlatılıyor…")
         try {
-            withContext(Dispatchers.IO) { mgr.start() }
-            delay(2600)
+            val ok = ObdRuntime.connect(
+                context, mode, btAddress, btIsBle, wifiHost, wifiPort, usbDeviceId, usbBaud
+            )
+            if (!ok) {
+                connectedMsg = "❌ $label · ${ObdRuntime.lastError.ifBlank { "ELM327 yanıt vermedi" }}"
+                addLog(connectedMsg)
+                return
+            }
+            ObdRuntime.readVinNow()
             addLog("• Bağlantı kuruldu, AT dizisi test ediliyor…")
-            val steps = withContext(Dispatchers.IO) { mgr.runAtTest() }
+            val steps = withContext(Dispatchers.IO) { ObdRuntime.runAtTest() }
             steps.forEach { (cmd, answer) ->
                 addLog("  $cmd → ${answer.take(110)}")
             }
@@ -97,46 +112,25 @@ fun ConnectionCenterScreen(onBack: () -> Unit) {
     }
 
     fun connectBluetooth(item: AdapterItem) {
-        if (manager != null) {
-            runCatching { manager?.stop() }
-        }
-        val mgr = Elm327ConnectionManager(context, ConnectMode.BLUETOOTH,
-            { elm, ecu, msg -> addLog("  [$elm/$ecu] $msg") }, { })
-        mgr.btAddress = item.address
-        mgr.btIsBle = item.isBle
-        mgr.probeOnly = true
-        manager = mgr
+        Prefs.setBluetooth(item.address, item.isBle)
         Prefs.saveConnType("BT")
-        scope.launch { testManager(mgr, "BT ${item.name}") }
+        scope.launch {
+            testRuntime(ConnectMode.BLUETOOTH, "BT ${item.name}", btAddress = item.address, btIsBle = item.isBle)
+        }
     }
 
     fun connectWifi(host: String, port: Int) {
-        if (manager != null) runCatching { manager?.stop() }
-        val mgr = Elm327ConnectionManager(context, ConnectMode.WIFI,
-            { elm, ecu, msg -> addLog("  [$elm/$ecu] $msg") }, { })
-        mgr.wifiHost = host
-        mgr.wifiPort = port
-        mgr.probeOnly = true
-        manager = mgr
+        Prefs.setWifi(host, port)
         Prefs.saveConnType("WIFI")
-        scope.launch { testManager(mgr, "WiFi $host:$port") }
+        scope.launch { testRuntime(ConnectMode.WIFI, "WiFi $host:$port", wifiHost = host, wifiPort = port) }
     }
 
     fun connectUsb(deviceId: Int, baud: Int, label: String) {
-        if (manager != null) runCatching { manager?.stop() }
-        val mgr = Elm327ConnectionManager(context, ConnectMode.USB,
-            { elm, ecu, msg -> addLog("  [$elm/$ecu] $msg") }, { })
-        mgr.usbDeviceId = deviceId
-        mgr.usbBaud = baud
-        mgr.probeOnly = true
-        manager = mgr
+        Prefs.setUsb(deviceId, baud)
         Prefs.saveConnType("USB")
-        scope.launch { testManager(mgr, "USB $label") }
+        scope.launch { testRuntime(ConnectMode.USB, "USB $label", usbDeviceId = deviceId, usbBaud = baud) }
     }
 
-    DisposableEffect(Unit) {
-        onDispose { runCatching { manager?.stop() } }
-    }
 
     Box(Modifier.fillMaxSize().background(CockpitColors.bg)) {
         Column(Modifier.fillMaxSize().padding(10.dp)) {

@@ -101,9 +101,39 @@ object PurchaseCheckRepo {
     }
 
     /**
-     * Gerçek adaptörden okuma. Bağlantı kurulamazsa `null` döner; çağıran demo
-     * sonuçlarına geri düşer. `probeOnly=true` olduğu için canlı okuma döngüsü
-     * çalışmaz, yalnız sorgular yürütülür.
+     * Gerçek adaptör sorgusuyla kontrol listesini çalıştırır. `readRaw` gerçek
+     * ELM327 yanıtını döndürür (ortak ObdRuntime bağlantısı kullanılır).
+     */
+    suspend fun runRealWithQuery(
+        defs: List<PurchaseCheckDef>,
+        readRaw: suspend (String) -> String,
+    ): List<PurchaseCheckResult> {
+        val out = ArrayList<PurchaseCheckResult>(defs.size)
+        val vinCache = HashMap<String, String>()
+        for (d in defs) {
+            val res = when (d.eval) {
+                "local_nonempty" -> {
+                    val n = Prefs.serviceBook().size
+                    PurchaseCheckResult(d.id, d.category, d.tr, d.de, n > 0,
+                        if (n > 0) "$n bakım kaydı bulundu." else "Servis defterinde kayıt yok.",
+                        if (n > 0) "$n Wartungseinträge gefunden." else "Keine Servicebucheinträge.")
+                }
+                "local_true" -> {
+                    val v = Prefs.selectedVehicle
+                    PurchaseCheckResult(d.id, d.category, d.tr, d.de, true,
+                        "VIN ile ${v.brand} ${v.model} · HSN/TSN ${v.hsnTsn} uyumlu.",
+                        "VIN passt zu ${v.brand} ${v.model} · HSN/TSN ${v.hsnTsn}.")
+                }
+                else -> evaluate(readRaw, d, vinCache)
+            }
+            out.add(res)
+        }
+        return out
+    }
+
+    /**
+     * Gerçek adaptörden okuma. Bağlantı kurulamazsa `null` döner. `probeOnly=true`
+     * olduğu için canlı okuma döngüsü çalışmaz, yalnız sorgular yürütülür.
      */
     suspend fun runReal(context: Context, defs: List<PurchaseCheckDef>): List<PurchaseCheckResult>? {
         val mode = when (Prefs.connType.uppercase()) {
@@ -118,27 +148,7 @@ object PurchaseCheckRepo {
             withContext(Dispatchers.IO) { mgr.start() }
             delay(2600)
             if (mgr.lastError.isNotBlank()) return null
-            val out = ArrayList<PurchaseCheckResult>(defs.size)
-            val vinCache = HashMap<String, String>()
-            for (d in defs) {
-                val res = when (d.eval) {
-                    "local_nonempty" -> {
-                        val n = Prefs.serviceBook().size
-                        PurchaseCheckResult(d.id, d.category, d.tr, d.de, n > 0,
-                            if (n > 0) "$n bakım kaydı bulundu." else "Servis defterinde kayıt yok.",
-                            if (n > 0) "$n Wartungseinträge gefunden." else "Keine Servicebucheinträge.")
-                    }
-                    "local_true" -> {
-                        val v = Prefs.selectedVehicle
-                        PurchaseCheckResult(d.id, d.category, d.tr, d.de, true,
-                            "VIN ile ${v.brand} ${v.model} · HSN/TSN ${v.hsnTsn} uyumlu.",
-                            "VIN passt zu ${v.brand} ${v.model} · HSN/TSN ${v.hsnTsn}.")
-                    }
-                    else -> evaluate(mgr, d, vinCache)
-                }
-                out.add(res)
-            }
-            out
+            runRealWithQuery(defs) { cmd -> mgr.queryRaw(cmd, 2200) }
         } catch (_: Exception) {
             null
         } finally {
@@ -146,20 +156,20 @@ object PurchaseCheckRepo {
         }
     }
 
-    private suspend fun readCmd(mgr: Elm327ConnectionManager, d: PurchaseCheckDef): String {
-        var raw = mgr.queryRaw(d.mode, 2200)
+    private suspend fun readCmd(readRaw: suspend (String) -> String, d: PurchaseCheckDef): String {
+        var raw = readRaw(d.mode)
         if (d.altMode.isNotBlank() && !raw.contains(Regex("[0-9A-Fa-f]{2}"))) {
-            raw = mgr.queryRaw(d.altMode, 2200)
+            raw = readRaw(d.altMode)
         }
         return raw
     }
 
     private suspend fun evaluate(
-        mgr: Elm327ConnectionManager,
+        readRaw: suspend (String) -> String,
         d: PurchaseCheckDef,
         vinCache: MutableMap<String, String>,
     ): PurchaseCheckResult {
-        val raw = readCmd(mgr, d)
+        val raw = readCmd(readRaw, d)
         val hex = raw.replace(Regex("[^0-9A-Fa-f]"), "").uppercase()
         val noData = raw.contains("NO DATA", true) || raw.isBlank()
 

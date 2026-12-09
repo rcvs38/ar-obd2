@@ -64,7 +64,7 @@ object AppDatabase {
         val root = JSONObject(text)
         vehicle = root.getJSONObject("vehicle")
 
-        pids = root.getJSONArray("pids").let { arr ->
+        val loaded = root.getJSONArray("pids").let { arr ->
             List(arr.length()) { i ->
                 val o = arr.getJSONObject(i)
                 PidDef(
@@ -82,6 +82,17 @@ object AppDatabase {
                 )
             }
         }
+        // v2.8.0 — Görev listesindeki standart OBD-II PID'leri (veritabanında yoksa ekle)
+        val extra = listOf(
+            PidDef("MAP", "Emme/Turbo Basıncı", "Saugrohr-/Ladedruck", "7E0", "01", "0B", null, "A", "kPa", 0.0, 255.0),
+            PidDef("THROTTLE", "Gaz Kelebeği", "Drosselklappe", "7E0", "01", "11", null, "(A*100)/255", "%", 0.0, 100.0),
+            PidDef("ACCEL_PEDAL", "Gaz Pedalı", "Gaspedal", "7E0", "01", "49", null, "(A*100)/255", "%", 0.0, 100.0),
+            PidDef("COMMANDED_EGR", "Komut Edilen EGR", "Soll-AGR", "7E0", "01", "2C", null, "(A*100)/255", "%", 0.0, 100.0),
+            PidDef("AMBIENT_TEMP", "Dış Hava Sıcaklığı", "Umgebungstemperatur", "7E0", "01", "46", null, "A-40", "°C", -40.0, 80.0),
+            PidDef("TIMING_ADVANCE", "Ateşleme Avansı", "Zündzeitpunkt", "7E0", "01", "0E", null, "(A/2)-64", "°", -64.0, 64.0),
+            PidDef("RUN_TIME", "Motor Çalışma Süresi", "Motorlaufzeit", "7E0", "01", "1F", null, "(A*256)+B", "s", 0.0, 65535.0),
+        )
+        pids = loaded + extra.filter { e -> loaded.none { it.id == e.id } }
         // DTC
         val dtc = root.getJSONObject("dtc_codes")
         dtc.keys().forEach { code ->

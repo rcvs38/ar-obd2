@@ -31,9 +31,17 @@ object Prefs {
     var allowBatteryReg by mutableStateOf(true)
     var allowDpfRegen by mutableStateOf(false)
     var soundAlerts by mutableStateOf(true)
-    var selectedVehicleId by mutableStateOf("mazda_cx5_22d")
+    var selectedVehicleId by mutableStateOf("")
+    var lastBrand by mutableStateOf("")
+    var vehicleVin by mutableStateOf("")
     var autoCaptureEnabled by mutableStateOf(true)
     var themeName by mutableStateOf("CARBON_AMBER")
+    var wifiHost by mutableStateOf("192.168.0.10")
+    var wifiPort by mutableStateOf(35000)
+    var btAddress by mutableStateOf("")
+    var btIsBle by mutableStateOf(false)
+    var usbDeviceId by mutableStateOf(-1)
+    var usbBaud by mutableStateOf(0)
 
     fun load(context: Context) {
         if (sp != null) return
@@ -50,9 +58,17 @@ object Prefs {
         allowBatteryReg = p.getBoolean("uds_batt", true)
         allowDpfRegen = p.getBoolean("uds_dpf", false)
         soundAlerts = p.getBoolean("sound_alerts", true)
-        selectedVehicleId = p.getString("vehicle_id", "mazda_cx5_22d") ?: "mazda_cx5_22d"
+        selectedVehicleId = p.getString("vehicle_id", "") ?: ""
+        lastBrand = p.getString("last_brand", "") ?: ""
+        vehicleVin = p.getString("vehicle_vin", "") ?: ""
         autoCaptureEnabled = p.getBoolean("auto_capture_enabled", true)
         themeName = p.getString("theme_name", "CARBON_AMBER") ?: "CARBON_AMBER"
+        wifiHost = p.getString("wifi_host", "192.168.0.10") ?: "192.168.0.10"
+        wifiPort = p.getInt("wifi_port", 35000)
+        btAddress = p.getString("bt_address", "") ?: ""
+        btIsBle = p.getBoolean("bt_is_ble", false)
+        usbDeviceId = p.getInt("usb_device_id", -1)
+        usbBaud = p.getInt("usb_baud", 0)
     }
 
     fun saveTheme(name: String) {
@@ -72,10 +88,34 @@ object Prefs {
 
     fun setVehicle(id: String) {
         selectedVehicleId = id
+        Vehicles.byId(id)?.let { lastBrand = it.brand } ?: run { }
         sp?.edit()?.putString("vehicle_id", id)?.apply()
+        if (lastBrand.isNotBlank()) sp?.edit()?.putString("last_brand", lastBrand)?.apply()
+    }
+
+    fun persistLastBrand(brand: String) {
+        lastBrand = brand
+        sp?.edit()?.putString("last_brand", brand)?.apply()
+    }
+
+    fun persistVehicleVin(vin: String) {
+        vehicleVin = vin
+        sp?.edit()?.putString("vehicle_vin", vin)?.apply()
     }
 
     fun saveConnType(v: String) { connType = v; sp?.edit()?.putString("conn_type", v)?.apply() }
+    fun setWifi(host: String, port: Int) {
+        wifiHost = host; wifiPort = port
+        sp?.edit()?.putString("wifi_host", host)?.putInt("wifi_port", port)?.apply()
+    }
+    fun setBluetooth(address: String, isBle: Boolean) {
+        btAddress = address; btIsBle = isBle
+        sp?.edit()?.putString("bt_address", address)?.putBoolean("bt_is_ble", isBle)?.apply()
+    }
+    fun setUsb(deviceId: Int, baud: Int) {
+        usbDeviceId = deviceId; usbBaud = baud
+        sp?.edit()?.putInt("usb_device_id", deviceId)?.putInt("usb_baud", baud)?.apply()
+    }
     fun setBufferDelay(v: Int) { bufferDelayMs = v; sp?.edit()?.putInt("buffer_delay_ms", v)?.apply() }
     fun saveProtocol(v: String) { protocol = v; sp?.edit()?.putString("protocol", v)?.apply() }
     fun saveUpdateNotify(v: Boolean) { updateNotify = v; sp?.edit()?.putBoolean("update_notify", v)?.apply() }
@@ -87,7 +127,7 @@ object Prefs {
     // fun setAutoCapture(v: Boolean) { autoCaptureEnabled = v; sp?.edit()?.putBoolean("auto_capture_enabled", v)?.apply() } // v2.2.5
 
     val selectedVehicle: VehicleDef
-        get() = Vehicles.byId(selectedVehicleId) ?: Vehicles.all.firstOrNull() ?: VehicleDef.fallback()
+        get() = Vehicles.byId(selectedVehicleId) ?: VehicleDef.empty()
 
     // ---- Servis defteri (JSON dizi olarak SharedPreferences) ----
     fun serviceBook(): MutableList<ServiceEntry> {
@@ -145,6 +185,7 @@ data class VehicleDef(
     val yearStart: Int = 0,
     val yearEnd: Int = 0,
     val protocols: List<String> = emptyList(),
+    val wmi: String = "",
 ) {
     val display: String get() = "$brand $model ($year | $hsnTsn) $engine"
     val notes: L8 get() = L8(notesTr, notesDe)
@@ -152,10 +193,10 @@ data class VehicleDef(
     val yearLabel: String get() = year.ifBlank { if (yearStart > 0) "$yearStart-$yearEnd" else "" }
 
     companion object {
-        fun fallback() = VehicleDef(
-            "mazda_cx5_22d", "Mazda", "CX-5 (KE Facelift)", "11.2015", "7118/AFE",
-            "2.2 SKYACTIV-D 175 AWD", "Dizel", 58.0, 129, 175,
-            "ISO 15765-4 CAN", "12V 85-95Ah EFB", 54, 21, "F1-F5", "", "")
+        fun empty() = VehicleDef(
+            "", "—", "Araç seçilmedi / Kein Fahrzeug", "", "—",
+            "", "", 0.0, 0, 0, "", "", 0, 0, "-", "", "")
+        fun fallback() = empty()
     }
 }
 
@@ -163,6 +204,39 @@ object Vehicles {
     var all: List<VehicleDef> = emptyList()
     var brands: List<String> = emptyList()
     private val byBrandMap = LinkedHashMap<String, MutableList<VehicleDef>>()
+    private val byWmiMap = HashMap<String, MutableList<VehicleDef>>()
+
+    /** Gerçek WMI (World Manufacturer Identifier) → marka eşlemesi. */
+    private val WMI_BRAND = mapOf(
+        // Mercedes-Benz
+        "WDB" to "Mercedes-Benz", "WDD" to "Mercedes-Benz", "W1K" to "Mercedes-Benz",
+        "W1N" to "Mercedes-Benz", "4JG" to "Mercedes-Benz", "55S" to "Mercedes-Benz",
+        "WDC" to "Mercedes-Benz", "W1V" to "Mercedes-Benz",
+        // BMW / MINI
+        "WBA" to "BMW", "WBS" to "BMW", "WBY" to "BMW", "WBX" to "BMW", "W3B" to "BMW",
+        "WMW" to "MINI", "W4W" to "MINI",
+        // Volkswagen Group
+        "WVW" to "Volkswagen", "WV1" to "Volkswagen", "WV2" to "Volkswagen",
+        "WVG" to "Volkswagen", "WVB" to "Volkswagen", "1VW" to "Volkswagen",
+        "WAU" to "Audi", "WA1" to "Audi", "WAU" to "Audi", "TRU" to "Audi",
+        "TMB" to "Skoda", "TMP" to "Skoda", "VSS" to "Seat", "VSE" to "Seat",
+        "WP0" to "Porsche", "WP1" to "Porsche",
+        // Stellantis / Opel / Ford
+        "W0L" to "Opel", "W0V" to "Opel", "W0S" to "Opel", "XUF" to "Opel",
+        "WF0" to "Ford", "WF1" to "Ford", "WF2" to "Ford", "1FA" to "Ford",
+        "VF1" to "Renault", "VF2" to "Renault", "VF3" to "Peugeot",
+        "VF6" to "Peugeot", "VF7" to "Citroën", "VR1" to "Citroën",
+        "VXK" to "Citroën", "ZFA" to "Fiat", "ZAR" to "Alfa Romeo",
+        // Türkiye / Asya
+        "NM0" to "Ford", "NMT" to "Toyota", "NLT" to "Togg", "NLH" to "Togg",
+        "JTD" to "Toyota", "JTH" to "Lexus", "JTM" to "Toyota",
+        "JHM" to "Honda", "JHL" to "Honda", "JN1" to "Nissan",
+        "KMH" to "Hyundai", "KNA" to "Kia", "KND" to "Kia",
+        "JMB" to "Mitsubishi", "JA4" to "Mitsubishi", "SJN" to "Nissan",
+        "YV1" to "Volvo", "YV4" to "Volvo", "LVY" to "Volvo",
+        "LSV" to "Volkswagen", "LGW" to "Great Wall",
+        "JMZ" to "Mazda", "JM1" to "Mazda", "JM3" to "Mazda",
+    )
 
     fun load(context: Context) {
         if (all.isNotEmpty()) return
@@ -203,9 +277,11 @@ object Vehicles {
                     yearStart = o.optInt("year_start", 0),
                     yearEnd = o.optInt("year_end", 0),
                     protocols = protocols,
+                    wmi = o.optString("wmi", ""),
                 )
                 list.add(v)
                 byBrandMap.getOrPut(v.brand) { mutableListOf() }.add(v)
+                if (v.wmi.isNotBlank()) byWmiMap.getOrPut(v.wmi.uppercase(Locale.ROOT)) { mutableListOf() }.add(v)
             }
             all = list
             // JSON'daki marka sırasını koru
@@ -216,48 +292,68 @@ object Vehicles {
             brands = order.filter { byBrandMap.containsKey(it) }.ifEmpty { byBrandMap.keys.toList() }
         }
         if (all.isEmpty()) {
-            all = listOf(VehicleDef.fallback())
-            brands = listOf("Mazda")
-            byBrandMap["Mazda"] = mutableListOf(all.first())
+            all = emptyList()
+            brands = emptyList()
         }
     }
 
-    fun byId(id: String): VehicleDef? = all.firstOrNull { it.id == id }
+    fun byId(id: String): VehicleDef? = if (id.isBlank()) null else all.firstOrNull { it.id == id }
 
     fun byBrand(brand: String): List<VehicleDef> =
         byBrandMap[brand] ?: all.filter { it.brand == brand }
 
+    fun brandsMatching(wmi: String): List<String> {
+        val v = byWmiMap[wmi]?.map { it.brand }?.distinct()
+        if (!v.isNullOrEmpty()) return v
+        val b = WMI_BRAND[wmi]
+        return if (b != null) listOf(b) else emptyList()
+    }
+
     /**
-     * VIN (Mode 09 PID 02 / 22 F1 90) içindeki WMI kodundan marka tahmini.
-     * Gerçek uygulamada okunan VIN buraya verilir.
+     * VIN içindeki gerçek WMI kodundan marka çözümü.
+     * Önce araç veritabanındaki 16.000+ kaydın wmi alanı, sonra tam WMI tablosu,
+     * en son yaygın WMI önekleri kullanılır. Eşleşme yoksa null döner; çağıran
+     * kullanıcının seçili markasını KORUMAK zorundadır (Mazda'ya düşmez).
      */
     fun brandFromVin(vin: String): String? {
-        if (vin.length < 3) return null
-        val wmi = vin.substring(0, 3).uppercase(Locale.ROOT)
-        return when {
-            wmi.startsWith("JM") || wmi.startsWith("JMZ") -> "Mazda"
-            wmi == "WVW" || wmi == "WV1" || wmi == "WV2" -> "Volkswagen"
-            wmi == "WAU" || wmi == "WA1" -> "Audi"
-            wmi == "TMB" -> "Skoda"
-            wmi == "VSS" -> "Seat"
-            wmi.startsWith("WBA") || wmi.startsWith("WBS") -> "BMW"
-            wmi.startsWith("WMW") -> "MINI"
-            wmi.startsWith("WDB") || wmi.startsWith("WDD") -> "Mercedes-Benz"
+        val clean = vin.uppercase(Locale.ROOT).replace(Regex("[^A-Z0-9]"), "")
+        if (clean.length < 3) return null
+        val wmi = clean.substring(0, 3)
+        byWmiMap[wmi]?.firstOrNull()?.brand?.let { return it }
+        WMI_BRAND[wmi]?.let { return it }
+        // 2 haneli üretici öneki (ör. W0, WF, VF, JM)
+        val prefix = wmi.substring(0, 2)
+        byWmiMap.keys.firstOrNull { it.startsWith(prefix) }?.let { return byWmiMap[it]?.firstOrNull()?.brand }
+        val prefixBrand = when {
+            wmi.startsWith("WDB") || wmi.startsWith("WDD") || wmi.startsWith("W1K") ||
+                wmi.startsWith("W1N") || wmi.startsWith("4JG") -> "Mercedes-Benz"
+            wmi.startsWith("WBA") || wmi.startsWith("WBS") || wmi.startsWith("WBY") -> "BMW"
+            wmi.startsWith("WVW") || wmi.startsWith("WV1") || wmi.startsWith("WV2") -> "Volkswagen"
+            wmi.startsWith("WAU") || wmi.startsWith("WA1") -> "Audi"
+            wmi.startsWith("W0L") -> "Opel"
             wmi.startsWith("WF0") -> "Ford"
-            wmi == "W0L" -> "Opel"
             wmi.startsWith("VF1") -> "Renault"
-            wmi.startsWith("UU1") -> "Dacia"
             wmi.startsWith("VF3") -> "Peugeot"
             wmi.startsWith("VF7") -> "Citroën"
-            wmi.startsWith("JTD") -> "Toyota"
-            wmi.startsWith("JTH") -> "Lexus"
+            wmi.startsWith("TMB") -> "Skoda"
+            wmi.startsWith("VSS") -> "Seat"
+            wmi.startsWith("JTD") || wmi.startsWith("JTH") -> "Toyota"
             wmi.startsWith("KMH") -> "Hyundai"
             wmi.startsWith("KNA") -> "Kia"
             wmi.startsWith("ZFA") -> "Fiat"
             wmi.startsWith("YV1") -> "Volvo"
             wmi.startsWith("SJN") -> "Nissan"
             wmi.startsWith("JHM") -> "Honda"
+            wmi.startsWith("JMZ") || wmi.startsWith("JM1") -> "Mazda"
             else -> null
         }
+        return prefixBrand?.takeIf { brands.contains(it) }
+    }
+
+    /** WMI'ye uygun ilk araç; kullanıcının markası korunur. */
+    fun suggestedVehicle(vin: String, keep: VehicleDef? = null): VehicleDef? {
+        val brand = brandFromVin(vin) ?: return keep
+        if (keep != null && keep.brand == brand && keep.id.isNotBlank()) return keep
+        return byBrand(brand).firstOrNull()
     }
 }

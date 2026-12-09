@@ -61,68 +61,125 @@ object CockpitColors {
     val onHeader get() = p.onHeader
 }
 
-data class GaugeValue(val voltage: Double, val current: Double, val soc: Int, val soh: Double,
-                      val battDays: Int, val activeDtc: Int, val pendingDtc: Int, val mil: Boolean,
-                      val speedKmh: Int, val rpm: Int, val gear: Int, val avgSpeed: Double, val maxSpeed: Double,
-                      val l100: Double, val lph: Double, val litersUsed: Double, val fuelPct: Int,
-                      val range: Double, val maf: Double, val map: Double, val dpfDiff: Double,
-                      val egt1: Double, val egt2: Double, val egt3: Double, val egrA: Double, val egrB: Double,
-                      val railBar: Double, val brakePress: Double, val brakePedal: Boolean,
-                      val absOnline: Boolean, val vacPump: Boolean, val driveMin: Int, val driveKm: Double,
-                      val restMin: Int, val transTemp: Double, val oilTemp: Double, val coolTemp: Double,
-                      val dpfsTemp: Double, val oilPress: Double, val boostPress: Double,
-                      val overall: Int, val engineH: Int, val dpfH: Int, val battH: Int,
-                      val transH: Int, val brakeH: Int, val sensorH: Int)
+data class GaugeValue(
+    val voltage: Double, val current: Double, val soc: Int, val soh: Double,
+    val battDays: Int, val activeDtc: Int, val pendingDtc: Int, val mil: Boolean,
+    val speedKmh: Int, val rpm: Int, val gear: Int, val avgSpeed: Double, val maxSpeed: Double,
+    val l100: Double, val lph: Double, val litersUsed: Double, val fuelPct: Int,
+    val range: Double, val maf: Double, val map: Double, val dpfDiff: Double,
+    val egt1: Double, val egt2: Double, val egt3: Double, val egrA: Double, val egrB: Double,
+    val railBar: Double, val brakePress: Double, val brakePedal: Boolean,
+    val absOnline: Boolean, val vacPump: Boolean, val driveMin: Int, val driveKm: Double,
+    val restMin: Int, val transTemp: Double, val oilTemp: Double, val coolTemp: Double,
+    val dpfsTemp: Double, val oilPress: Double, val boostPress: Double,
+    val overall: Int, val engineH: Int, val dpfH: Int, val battH: Int,
+    val transH: Int, val brakeH: Int, val sensorH: Int
+)
 
-/** Kokpit durumunu tutan basit ViewModel benzeri holder. */
+/** Gerçek PID değerleriyle doldurulan kokpit durumu. NaN = veri yok / N/A. */
 class CockpitState {
-    var data by mutableStateOf(GaugeValue(
-        12.7, -2.0, 80, 79.0, 410, 1, 2, true,
-        0, 0, 3, 0.0, 0.0,
-        0.0, 0.0, 0.0, 58, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, false, true, true, 0, 0.0, 120, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 88, 100, 85, 80, 95, 98, 92))
+    var data by mutableStateOf(
+        GaugeValue(
+            Double.NaN, Double.NaN, -1, Double.NaN, -1, 0, 0, false,
+            0, 0, -1, Double.NaN, Double.NaN,
+            Double.NaN, Double.NaN, Double.NaN, -1, Double.NaN,
+            Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN,
+            Double.NaN, Double.NaN, false, false, false, 0, 0.0, 120,
+            Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN,
+            -1, -1, -1, -1, -1, -1, -1
+        )
+    )
 
-    suspend fun runDemo(scope: kotlinx.coroutines.CoroutineScope, onTick: (GaugeValue) -> Unit) {
-        var frame = 0
+    /** Gerçek LiveRuntime verilerini kokpite aktarır. Demo/simülasyon yoktur. */
+    suspend fun runLive(scope: kotlinx.coroutines.CoroutineScope, onTick: (GaugeValue) -> Unit) {
         var sumKmh = 0.0
         var samples = 0
+        var maxKmh = 0.0
+        var driveKm = 0.0
+        val started = System.currentTimeMillis()
         scope.launch {
             while (true) {
-                delay(600)
-                frame++
-                val wave = (frame % 7) / 7.0
+                delay(500)
+                val r = LiveRuntime.readings
                 val prev = data
-                sumKmh += prev.speedKmh
-                samples++
-                val avg = sumKmh / samples.coerceAtLeast(1)
+                val speed = LiveRuntime.speed
+                if (speed.isFinite() && speed >= 0) {
+                    sumKmh += speed; samples++; if (speed > maxKmh) maxKmh = speed
+                    driveKm += speed / 3600.0 * 0.5
+                }
+                val maf = r["MAF"] ?: Double.NaN
+                val lph = if (maf.isFinite() && maf > 0) (maf * 3600.0) / (14.5 * 835.0) else Double.NaN
+                val l100 = if (lph.isFinite() && speed.isFinite() && speed > 2) lph / speed * 100.0 else Double.NaN
+                val fuel = r["FUEL_LEVEL"] ?: Double.NaN
+                val tank = Prefs.selectedVehicle.tankL.takeIf { it > 0 } ?: 58.0
+                val range = if (fuel.isFinite() && l100.isFinite() && l100 > 0.05)
+                    (tank * fuel / 100.0) / l100 * 100.0 else Double.NaN
+                val battDays = r["BATT_DAYS"] ?: Double.NaN
+                val soh = if (battDays.isFinite()) 100.0 - battDays * 100.0 / FormulaEngine.EFB_LIFETIME_DAYS else Double.NaN
+                val brake = r["BRAKE_PRESS"] ?: Double.NaN
+                val oilPress = r["OIL_PRESS"] ?: Double.NaN
+                val boost = r["BOOST_PRESS"] ?: (r["MAP"] ?: Double.NaN)
+                val cool = LiveRuntime.coolTemp
+                val egt1 = r["EGT_PRE_TURBO"] ?: Double.NaN
+                val egt2 = r["EGT_DPF_IN"] ?: Double.NaN
+                val egt3 = r["EGT_DPF_OUT"] ?: Double.NaN
+                val active = LiveRuntime.activeDtc
+                val mil = LiveRuntime.mil
+                val knownHealth = listOf(
+                    if (cool.isFinite() && cool in 60.0..105.0) 100 else if (cool.isFinite()) 40 else -1,
+                    if (LiveRuntime.voltage.isFinite() && LiveRuntime.voltage in 12.2..14.7) 100 else if (LiveRuntime.voltage.isFinite()) 40 else -1,
+                    if (active != null && active == 0) 100 else if (active != null) 50 else -1,
+                )
+                val overall = knownHealth.filter { it >= 0 }.let {
+                    if (it.isEmpty()) -1 else it.average().toInt()
+                }
                 val newData = prev.copy(
-                    speedKmh = (62 + 62 * wave).toInt(),
-                    rpm = (850 + 2200 * wave).toInt(),
-                    voltage = 12.6 + 0.3 * kotlin.math.sin(frame / 14.0),
-                    current = (-3 + 14 * wave),
-                    maf = 2 + 22 * wave,
-                    map = 80 + 160 * wave,
-                    railBar = 30 + 90 * wave,
-                    dpfDiff = 9 + 8 * wave,
-                    egt1 = 300 + 300 * wave, egt2 = 280 + 280 * wave, egt3 = 210 + 220 * wave,
-                    oilTemp = 92 + 3 * wave, coolTemp = 88 + 4 * wave, transTemp = 80 + 6 * wave,
-                    dpfsTemp = 280 + 280 * wave,
-                    oilPress = 120 + 240 * wave, boostPress = 95 + 130 * wave,
-                    brakePedal = frame % 9 == 0,
-                    brakePress = if (frame % 9 == 0) (18 + (frame % 4)).toDouble() else 0.8,
-                    lph = (0.8 + 2.6 * wave),
-                    l100 = if ((60 + 60 * wave) > 2) (((0.8 + 2.6 * wave) / (60 + 60 * wave)) * 100) else 0.0,
-                    maxSpeed = if ((60 + 60 * wave) > prev.maxSpeed) (60 + 60 * wave) else prev.maxSpeed,
-                    avgSpeed = avg,
-                    range = if ((0.8 + 2.6 * wave) > 0.05)
-                        ((58.0 * 0.58) / ((0.8 + 2.6 * wave) / (60 + 60 * wave) * 100)) * 100 else 0.0,
-                    fuelPct = if (frame % 50 == 0) (prev.fuelPct - 1).coerceAtLeast(20) else prev.fuelPct,
-                    driveMin = (frame / 60).toInt(),
-                    driveKm = prev.driveKm + (if ((60 + 60 * wave) > 0) (60 + 60 * wave) / 3600.0 else 0.0),
-                    restMin = (120 - (frame / 60)).coerceAtLeast(0),
-                    overall = (55 + 34 * wave).toInt(),
+                    voltage = LiveRuntime.voltage,
+                    current = r["BATT_CURR"] ?: Double.NaN,
+                    soc = (r["BATT_SOC"] ?: Double.NaN).let { if (it.isFinite()) it.toInt() else -1 },
+                    soh = soh,
+                    battDays = if (battDays.isFinite()) battDays.toInt() else -1,
+                    activeDtc = active ?: 0,
+                    pendingDtc = ObdRuntime.lastDtc?.pending?.size ?: 0,
+                    mil = mil ?: false,
+                    speedKmh = if (speed.isFinite()) speed.toInt() else 0,
+                    rpm = if (LiveRuntime.rpm.isFinite()) LiveRuntime.rpm.toInt() else 0,
+                    gear = (r["GEAR_POS"] ?: Double.NaN).let { if (it.isFinite()) it.toInt() else -1 },
+                    avgSpeed = if (samples > 0) sumKmh / samples else Double.NaN,
+                    maxSpeed = if (maxKmh > 0) maxKmh else Double.NaN,
+                    l100 = l100,
+                    lph = lph,
+                    fuelPct = if (fuel.isFinite()) fuel.toInt() else -1,
+                    range = range,
+                    maf = maf,
+                    map = r["MAP"] ?: Double.NaN,
+                    dpfDiff = r["DPF_DIFF_PRESS"] ?: Double.NaN,
+                    egt1 = egt1, egt2 = egt2, egt3 = egt3,
+                    egrA = r["EGR_A_POS"] ?: Double.NaN,
+                    egrB = r["EGR_B_POS"] ?: Double.NaN,
+                    railBar = (r["FRP"] ?: Double.NaN).let { if (it.isFinite()) it / 100.0 else Double.NaN },
+                    brakePress = brake,
+                    brakePedal = brake.isFinite() && brake > 5.0,
+                    absOnline = LiveRuntime.absOnline == true,
+                    vacPump = false,
+                    driveMin = ((System.currentTimeMillis() - started) / 60000L).toInt(),
+                    driveKm = driveKm,
+                    transTemp = r["TFT"] ?: Double.NaN,
+                    oilTemp = r["EOT"] ?: Double.NaN,
+                    coolTemp = cool,
+                    dpfsTemp = egt2,
+                    oilPress = oilPress,
+                    boostPress = boost,
+                    overall = overall,
+                    engineH = knownHealth[0],
+                    dpfH = if (r["DPF_DIFF_PRESS"]?.isFinite() == true) {
+                        val d = r["DPF_DIFF_PRESS"]!!
+                        if (d < 25) 100 else 50
+                    } else -1,
+                    battH = knownHealth[1],
+                    transH = -1,
+                    brakeH = if (LiveRuntime.absOnline == null) -1 else if (LiveRuntime.absOnline == true) 100 else 40,
+                    sensorH = if (maf.isFinite() || cool.isFinite()) 90 else -1,
                 )
                 data = newData
                 onTick(newData)
@@ -219,17 +276,17 @@ fun detailBody(key: String): L8 = when (key) {
 private data class GaugeStatus(val red: Boolean, val reason: L8)
 
 private fun statusOf(key: String, d: GaugeValue): GaugeStatus = when (key) {
-    "battery" -> GaugeStatus(!(d.voltage in 12.0..15.0 && d.soc >= 75), T.alertBattery)
-    "fault" -> GaugeStatus(d.activeDtc > 0 || d.mil, T.alertFault)
-    "fuse" -> GaugeStatus(!d.absOnline, L8("Sigorta/ECU devresi", "Sicherung/ECU-Kreis"))
+    "battery" -> GaugeStatus(d.voltage.isFinite() && !(d.voltage in 12.0..15.0 && (d.soc < 0 || d.soc >= 75)), T.alertBattery)
+    "fault" -> GaugeStatus(LiveRuntime.activeDtc != null && (LiveRuntime.activeDtc!! > 0 || LiveRuntime.mil == true), T.alertFault)
+    "fuse" -> GaugeStatus(LiveRuntime.absOnline == false, L8("Sigorta/ECU devresi", "Sicherung/ECU-Kreis"))
     "speed" -> GaugeStatus(d.rpm > 4300, L8("Aşırı devir", "Überdrehzahl"))
-    "fuel" -> GaugeStatus(d.range < 80 || d.fuelPct < 15, T.alertFuel)
-    "sensors" -> GaugeStatus(!(d.maf in 2.0..150.0), L8("Sensör sapması", "Sensorabweichung"))
-    "brake" -> GaugeStatus(!d.absOnline, T.alertBrake)
+    "fuel" -> GaugeStatus(d.range.isFinite() && (d.range < 80 || (d.fuelPct in 0..14)), T.alertFuel)
+    "sensors" -> GaugeStatus(d.maf.isFinite() && !(d.maf in 2.0..150.0), L8("Sensör sapması", "Sensorabweichung"))
+    "brake" -> GaugeStatus(LiveRuntime.absOnline == false, T.alertBrake)
     "trip" -> GaugeStatus(d.driveMin >= 120, L8("Mola zamanı", "Pausenzeit"))
-    "boost" -> GaugeStatus(d.oilPress < 100, T.alertPressure)
-    "temp" -> GaugeStatus(d.coolTemp > 102, T.alertTemp)
-    else -> GaugeStatus(d.overall < 75, T.alertGeneral)
+    "boost" -> GaugeStatus(d.oilPress.isFinite() && d.oilPress < 100, T.alertPressure)
+    "temp" -> GaugeStatus(d.coolTemp.isFinite() && d.coolTemp > 102, T.alertTemp)
+    else -> GaugeStatus(d.overall >= 0 && d.overall < 75, T.alertGeneral)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -267,13 +324,8 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
     var alertText by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        state.runDemo(scope) { d ->
-            // DTC güvenlik uyarısı için canlı motor verisini paylaş
-            LiveRuntime.rpm = d.rpm
-            LiveRuntime.speed = d.speedKmh
-            LiveRuntime.coolTemp = d.coolTemp
-            LiveRuntime.absOnline = d.absOnline
-            if (!Prefs.soundAlerts) return@runDemo
+        state.runLive(scope) { d ->
+            if (!Prefs.soundAlerts) return@runLive
             val critical = listOf("battery", "fault", "brake", "temp", "boost")
                 .map { it to statusOf(it, d) }
                 .firstOrNull { it.second.red }
@@ -389,6 +441,11 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
     }
 }
 
+private fun fmt(v: Double, unit: String = "", digits: Int = 1): String =
+    if (v.isFinite()) (if (digits <= 0) "%.0f" else "%.${digits}f").format(v) + unit else "N/A"
+
+private fun pct(v: Int): String = if (v >= 0) "%$v" else "N/A"
+
 @Composable
 private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -399,37 +456,46 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
                 key = "battery", emoji = "🔋", title = L8("AKÜ DURUMU", "BATTERIESTATUS"),
                 status = statusOf("battery", d),
                 lines = listOf(
-                    "%.1f V".format(d.voltage),
-                    "SOC %${d.soc} · " + "%+.0f".format(d.current) + " A",
-                    l("SOH %${d.soh.toInt()} · ${d.battDays} gün", "SOH %${d.soh.toInt()} · ${d.battDays} Tage")
+                    fmt(d.voltage, " V", 1),
+                    "SOC ${pct(d.soc)} · " + fmt(d.current, " A", 0),
+                    l("SOH ${if (d.soh.isFinite()) pct(d.soh.toInt()) else "N/A"} · ${if (d.battDays >= 0) "${d.battDays} gün" else "N/A"}",
+                        "SOH ${if (d.soh.isFinite()) pct(d.soh.toInt()) else "N/A"} · ${if (d.battDays >= 0) "${d.battDays} Tage" else "N/A"}")
                 ),
                 modifier = Modifier.weight(1f), onDetail = onDetail)
             GaugeTile(
                 key = "fault", emoji = "🚨", title = L8("CANLI ARIZA", "LIVE-FEHLER"),
                 status = statusOf("fault", d),
                 lines = listOf(
-                    l("${d.activeDtc} Aktif", "${d.activeDtc} Aktiv"),
-                    l("${d.pendingDtc} Bekleyen", "${d.pendingDtc} Pendente"),
-                    if (d.mil) "MIL ⚠" else "MIL ✓"
+                    l("${LiveRuntime.activeDtc?.toString() ?: "N/A"} Aktif", "${LiveRuntime.activeDtc?.toString() ?: "N/A"} Aktiv"),
+                    l("${ObdRuntime.lastDtc?.pending?.size?.toString() ?: "N/A"} Bekleyen",
+                        "${ObdRuntime.lastDtc?.pending?.size?.toString() ?: "N/A"} Pendente"),
+                    when (LiveRuntime.mil) { true -> "MIL ⚠"; false -> "MIL ✓"; null -> "MIL N/A" }
                 ),
                 modifier = Modifier.weight(1f), onDetail = onDetail)
         }
 
         // ---- SATIR 2 ----
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val ecm = ObdRuntime.modules["ECM"]
+            val tcm = ObdRuntime.modules["TCM"]
             GaugeTile(
                 key = "fuse", emoji = "⚡", title = L8("SİGORTA & DEVRE", "SICHERUNG & KREIS"),
                 status = statusOf("fuse", d),
-                lines = listOf("7E0 ✓  7E1 ✓", "760 " + if (d.absOnline) "✓" else "✗",
-                    l("3 kutu · 75 sigorta", "3 Kästen · 75 Sicherungen")),
+                lines = listOf(
+                    "7E0 ${if (ecm == true) "✓" else if (ecm == false) "✗" else "N/A"}  " +
+                        "7E1 ${if (tcm == true) "✓" else if (tcm == false) "✗" else "N/A"}",
+                    "760 " + when (LiveRuntime.absOnline) { true -> "✓"; false -> "✗"; null -> "N/A" },
+                    l("Sigorta bulucu hazır", "Sicherungssuche bereit")
+                ),
                 modifier = Modifier.weight(1f), onDetail = onDetail)
             GaugeTile(
                 key = "speed", emoji = "🚗", title = L8("HIZ & DEVİR", "TEMPO & DREHZAHL"),
                 status = statusOf("speed", d),
                 lines = listOf(
-                    "${d.speedKmh} km/h",
-                    "${d.rpm} rpm",
-                    l("Vites ${LiveDict.gear(d.gear)} · Ø ${d.avgSpeed.toInt()}", "Gang ${LiveDict.gear(d.gear)} · Ø ${d.avgSpeed.toInt()}")
+                    if (LiveRuntime.speed.isFinite()) "${d.speedKmh} km/h" else "N/A",
+                    if (LiveRuntime.rpm.isFinite()) "${d.rpm} rpm" else "N/A",
+                    l("Vites ${if (d.gear >= 0) LiveDict.gear(d.gear) else "N/A"} · Ø ${fmt(d.avgSpeed, "", 0)}",
+                        "Gang ${if (d.gear >= 0) LiveDict.gear(d.gear) else "N/A"} · Ø ${fmt(d.avgSpeed, "", 0)}")
                 ),
                 modifier = Modifier.weight(1f), onDetail = onDetail)
         }
@@ -440,18 +506,19 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
                 key = "fuel", emoji = "⛽", title = L8("YAKIT & MENZİL", "KRAFTSTOFF & REICHWEITE"),
                 status = statusOf("fuel", d),
                 lines = listOf(
-                    if (d.speedKmh > 2) "%.1f L/100".format(d.l100) else "%.2f L/h".format(d.lph),
-                    l("Depo %${d.fuelPct}", "Tank %${d.fuelPct}"),
-                    "${d.range.toInt()} km"
+                    if (LiveRuntime.speed.isFinite() && LiveRuntime.speed > 2) fmt(d.l100, " L/100", 1)
+                    else fmt(d.lph, " L/h", 2),
+                    l("Depo ${pct(d.fuelPct)}", "Tank ${pct(d.fuelPct)}"),
+                    fmt(d.range, " km", 0)
                 ),
                 modifier = Modifier.weight(1f), onDetail = onDetail)
             GaugeTile(
                 key = "sensors", emoji = "🌡️", title = L8("SENSÖRLER", "SENSOREN"),
                 status = statusOf("sensors", d),
                 lines = listOf(
-                    "MAF %.1f g/s".format(d.maf),
-                    "MAP %.0f kPa".format(d.map),
-                    "DPF %.1f kPa".format(d.dpfDiff)
+                    "MAF " + fmt(d.maf, " g/s", 1),
+                    "MAP " + fmt(d.map, " kPa", 0),
+                    "DPF " + fmt(d.dpfDiff, " kPa", 1)
                 ),
                 modifier = Modifier.weight(1f), onDetail = onDetail)
         }
@@ -462,9 +529,13 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
                 key = "brake", emoji = "🛑", title = L8("FREN DURUMU", "BREMSZUSTAND"),
                 status = statusOf("brake", d),
                 lines = listOf(
-                    if (d.brakePedal) l("BASILI", "GETRETEN") else l("SERBEST", "FREI"),
-                    "%.1f bar".format(d.brakePress),
-                    if (d.absOnline) "ABS ✓" else "ABS ✗"
+                    when {
+                        !d.brakePress.isFinite() -> "N/A"
+                        d.brakePedal -> l("BASILI", "GETRETEN")
+                        else -> l("SERBEST", "FREI")
+                    },
+                    fmt(d.brakePress, " bar", 1),
+                    when (LiveRuntime.absOnline) { true -> "ABS ✓"; false -> "ABS ✗"; null -> "ABS N/A" }
                 ),
                 modifier = Modifier.weight(1f), onDetail = onDetail)
             GaugeTile(
@@ -472,8 +543,8 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
                 status = statusOf("trip", d),
                 lines = listOf(
                     "%02d:%02d".format(d.driveMin / 60, d.driveMin % 60),
-                    "%.1f km".format(d.driveKm),
-                    l("${d.restMin} dk mola", "${d.restMin} Min Pause")
+                    fmt(d.driveKm, " km", 1),
+                    l("${(120 - d.driveMin).coerceAtLeast(0)} dk mola", "${(120 - d.driveMin).coerceAtLeast(0)} Min Pause")
                 ),
                 modifier = Modifier.weight(1f), onDetail = onDetail)
         }
@@ -484,18 +555,18 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
                 key = "boost", emoji = "🌀", title = L8("MOTOR & TURBO", "MOTOR & LADEDRUCK"),
                 status = statusOf("boost", d),
                 lines = listOf(
-                    "%.0f kPa".format(d.oilPress),
-                    "%.0f kPa".format(d.boostPress),
-                    "%.0f bar".format(d.railBar)
+                    "Yağ " + fmt(d.oilPress, " kPa", 0),
+                    "Turbo " + fmt(d.boostPress, " kPa", 0),
+                    "Rail " + fmt(d.railBar, " bar", 0)
                 ),
                 modifier = Modifier.weight(1f), onDetail = onDetail)
             GaugeTile(
                 key = "temp", emoji = "🌡️", title = L8("HARARET / SICAKLIK", "TEMPERATUR"),
                 status = statusOf("temp", d),
                 lines = listOf(
-                    "%.0f°C".format(d.coolTemp),
-                    "%.0f°C".format(d.oilTemp),
-                    "%.0f°C".format(d.transTemp)
+                    fmt(d.coolTemp, "°C", 0),
+                    fmt(d.oilTemp, "°C", 0),
+                    fmt(d.transTemp, "°C", 0)
                 ),
                 modifier = Modifier.weight(1f), onDetail = onDetail)
         }
@@ -505,10 +576,10 @@ private fun CompactCockpitGrid(d: GaugeValue, onDetail: (String) -> Unit) {
             key = "overall", emoji = "🏁", title = L8("GENEL SAĞLIK SKORU", "GESAMTGESUNDHEIT"),
             status = statusOf("overall", d),
             lines = listOf(
-                l("Skor %${d.overall} · Motor %${d.engineH} · DPF %${d.dpfH} · Akü %${d.battH}",
-                    "Score %${d.overall} · Motor %${d.engineH} · DPF %${d.dpfH} · Batt. %${d.battH}"),
-                l("Şanzıman %${d.transH} · Fren %${d.brakeH} · Sensör %${d.sensorH}",
-                    "Getriebe %${d.transH} · Bremse %${d.brakeH} · Sensor %${d.sensorH}")
+                l("Skor ${pct(d.overall)} · Motor ${pct(d.engineH)} · DPF ${pct(d.dpfH)} · Akü ${pct(d.battH)}",
+                    "Score ${pct(d.overall)} · Motor ${pct(d.engineH)} · DPF ${pct(d.dpfH)} · Batt. ${pct(d.battH)}"),
+                l("Şanzıman ${pct(d.transH)} · Fren ${pct(d.brakeH)} · Sensör ${pct(d.sensorH)}",
+                    "Getriebe ${pct(d.transH)} · Bremse ${pct(d.brakeH)} · Sensor ${pct(d.sensorH)}")
             ),
             modifier = Modifier.fillMaxWidth().weight(1f), onDetail = onDetail)
     }

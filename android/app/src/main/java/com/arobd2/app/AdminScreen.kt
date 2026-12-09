@@ -244,7 +244,7 @@ private fun UpdateCenterCard(context: Context) {
 @Composable
 private fun ConnectionCard() {
     AdminCard(T.connSettings.get()) {
-        val types = listOf("USB", "BT", "WIFI", "DEMO")
+        val types = listOf("USB", "BT", "WIFI")
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             types.forEach { tpe ->
                 val selected = Prefs.connType == tpe
