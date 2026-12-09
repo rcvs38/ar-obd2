@@ -316,7 +316,6 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                         onClick = { showVoiceAssistant = !showVoiceAssistant },
                         modifier = Modifier.size(36.dp)
                     ) {
-                        Icon(
                         Text("🎤", fontSize = 18.sp)
                     }
                     
