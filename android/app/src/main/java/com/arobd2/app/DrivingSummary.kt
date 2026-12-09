@@ -483,6 +483,7 @@ private fun getScoreLabel(score: Int) = when {
     else -> L8("❌ Zayıf", "❌ Schwach")
 }.get()
 
+}
 private fun getScoreDescription(score: Int) = when {
     score >= 80 -> L8(
         "Sürüşünüz çevre dostu ve ekonomikti. Harika iş!",
