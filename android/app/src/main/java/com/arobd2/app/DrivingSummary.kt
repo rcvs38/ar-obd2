@@ -474,31 +474,16 @@ private fun getScoreColor(score: Int, colors: UltimateColors.CarbonAmber) = when
     else -> colors.warning
 }
 
-private fun getScoreLabel(score: Int) = when {
-    score >= 90 -> L8("🏆 Mükemmel!", "🏆 Ausgezeichnet!")
-    score >= 80 -> L8("⭐ Çok İyi", "⭐ Sehr gut")
-    score >= 70 -> L8("✅ İyi", "✅ Gut")
-    score >= 60 -> L8("👍 Orta", "👍 Mittel")
-    score >= 40 -> L8("⚠️ Geliştirilmeli", "⚠️ Verbesserungswürdig")
-    else -> L8("❌ Zayıf", "❌ Schwach")
-}.get()
-
+fun calculateEcoScore(
+    avgSpeedKmh: Float,
+    maxRpm: Int,
+    avgFuelConsumption: Float,
+    hardBrakingCount: Int = 0
+): Int {
+    var score = 100
+    if (avgSpeedKmh > 110f) score -= 15
+    if (maxRpm > 3500) score -= 15
+    if (avgFuelConsumption > 8.5f) score -= 15
+    score -= hardBrakingCount * 5
+    return score.coerceIn(0, 100)
 }
-private fun getScoreDescription(score: Int) = when {
-    score >= 80 -> L8(
-        "Sürüşünüz çevre dostu ve ekonomikti. Harika iş!",
-        "Ihre Fahrt war umweltfreundlich und wirtschaftlich. Großartige Arbeit!"
-    )
-    score >= 60 -> L8(
-        "Sürüşünüz iyiydi, ancak bazı alanlarda gelişme sağlanabilir.",
-        "Ihre Fahrt war gut, aber es gibt Verbesserungspotenzial."
-    )
-    score >= 40 -> L8(
-        "Sürüş tarzınız ortalamanın üzerinde yakıt tüketimine neden oluyor.",
-        "Ihr Fahrstil verursacht überdurchschnittlichen Kraftstoffverbrauch."
-    )
-    else -> L8(
-        "Sürüş tarzınızı gözden geçirmenizi öneririz.",
-        "Wir empfehlen, Ihren Fahrstil zu überdenken."
-    )
-}.get()
