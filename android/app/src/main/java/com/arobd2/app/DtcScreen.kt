@@ -149,7 +149,7 @@ fun DtcScreen(onBack: () -> Unit) {
                 Button(
                     onClick = { showEraseDialog = true },
                     enabled = ObdRuntime.isConnected && !scanning,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(64.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.acc)
                 ) {

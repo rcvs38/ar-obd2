@@ -1,5 +1,7 @@
 ﻿package com.arobd2.app
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -607,7 +609,7 @@ private fun BigMenuButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(58.dp),
+        modifier = Modifier.fillMaxWidth().height(64.dp),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contentColor)
     ) {
@@ -705,7 +707,7 @@ private fun ConnectionStatusMainCard(elmConnected: Boolean, ecuConnected: Boolea
                         modifier = Modifier.size(32.dp)
                     )
                 }
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.navigationBarsPadding().padding(bottom = 12.dp).width(16.dp))
                 Column {
                     Text(
                         L8("🔌 BAĞLANTI / VERBINDUNG", "🔌 VERBINDUNG / CONNECTION").get(),
@@ -794,7 +796,7 @@ private fun BottomBar(
             Spacer(Modifier.height(6.dp))
             Button(
                 onClick = onConnectToggle,
-                modifier = Modifier.fillMaxWidth().height(44.dp),
+                modifier = Modifier.fillMaxWidth().height(64.dp),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (elmConnected) CockpitColors.acc else CockpitColors.green)
