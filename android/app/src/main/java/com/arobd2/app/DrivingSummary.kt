@@ -143,13 +143,13 @@ fun DrivingSummaryScreen(
             EnvironmentalImpactCard(
                 fuelUsed = (summaryData.distanceKm * summaryData.avgFuelConsumption) / 100,
                 co2Kg = ((summaryData.distanceKm * summaryData.avgFuelConsumption) / 100) * 2.31f, // Yakıt -> CO2
-        colors = UltimateColors.CarbonAmber.CarbonAmber,
+        colors = UltimateColors.CarbonAmber,
             )
             
             // Öneriler
             DrivingRecommendationsCard(
                 summaryData = summaryData,
-        colors = UltimateColors.CarbonAmber.CarbonAmber,
+        colors = UltimateColors.CarbonAmber,
             )
         }
     }
@@ -160,7 +160,7 @@ fun EcoScoreCard(score: Int, colors: UltimateColors.CarbonAmber) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = UltimateColors.CarbonAmber.cardColors(containerColor = colors.surface)
+        colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
         Column(
             Modifier
@@ -183,7 +183,7 @@ fun EcoScoreCard(score: Int, colors: UltimateColors.CarbonAmber) {
             ) {
                 CircularScoreIndicator(
                     score = score,
-                    colors = UltimateColors.CarbonAmber.CarbonAmber
+                    colors = UltimateColors.CarbonAmber
                 )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -286,14 +286,14 @@ fun DrivingStatsGrid(summaryData: DrivingSummaryData, colors: UltimateColors.Car
                 icon = "⏱️",
                 value = "${summaryData.durationMinutes} dk",
                 label = L8("Süre", "Dauer").get(),
-                colors = UltimateColors.CarbonAmber.CarbonAmber,
+                colors = UltimateColors.CarbonAmber,
                 modifier = Modifier.weight(1f)
             )
             StatCard(
                 icon = "🛣️",
                 value = "%.1f km".format(summaryData.distanceKm),
                 label = L8("Mesafe", "Strecke").get(),
-                colors = UltimateColors.CarbonAmber.CarbonAmber,
+                colors = UltimateColors.CarbonAmber,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -306,14 +306,14 @@ fun DrivingStatsGrid(summaryData: DrivingSummaryData, colors: UltimateColors.Car
                 icon = "⛽",
                 value = "%.1f L/100km".format(summaryData.avgFuelConsumption),
                 label = L8("Ort. Yakıt", "Ø Verbrauch").get(),
-                colors = UltimateColors.CarbonAmber.CarbonAmber,
+                colors = UltimateColors.CarbonAmber,
                 modifier = Modifier.weight(1f)
             )
             StatCard(
                 icon = "🏎️",
                 value = "${summaryData.maxSpeed} km/h",
                 label = L8("Maks. Hız", "Max. Speed").get(),
-                colors = UltimateColors.CarbonAmber.CarbonAmber,
+                colors = UltimateColors.CarbonAmber,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -326,14 +326,14 @@ fun DrivingStatsGrid(summaryData: DrivingSummaryData, colors: UltimateColors.Car
                 icon = "🔧",
                 value = "${summaryData.maxRpm} rpm",
                 label = L8("Maks. Devir", "Max. Drehzahl").get(),
-                colors = UltimateColors.CarbonAmber.CarbonAmber,
+                colors = UltimateColors.CarbonAmber,
                 modifier = Modifier.weight(1f)
             )
             StatCard(
                 icon = "🌡️",
                 value = "%.0f°C".format(summaryData.avgCoolantTemp),
                 label = L8("Ort. Sıcaklık", "Ø Temp.").get(),
-                colors = UltimateColors.CarbonAmber.CarbonAmber,
+                colors = UltimateColors.CarbonAmber,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -351,7 +351,7 @@ fun StatCard(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        colors = UltimateColors.CarbonAmber.cardColors(containerColor = colors.surface)
+        colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
         Column(
             Modifier.padding(16.dp),
@@ -379,7 +379,7 @@ fun EnvironmentalImpactCard(fuelUsed: Float, co2Kg: Float, colors: UltimateColor
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = UltimateColors.CarbonAmber.cardColors(containerColor = colors.surface)
+        colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
         Column(
             Modifier.padding(20.dp),
@@ -473,7 +473,7 @@ fun DrivingRecommendationsCard(summaryData: DrivingSummaryData, colors: Ultimate
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = UltimateColors.CarbonAmber.cardColors(containerColor = Color(0xFFFFF3E0))
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))
     ) {
         Column(
             Modifier.padding(20.dp),
