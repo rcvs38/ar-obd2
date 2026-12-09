@@ -473,6 +473,7 @@ private fun getScoreColor(score: Int, colors: UltimateColorScheme) = when {
     score >= 40 -> Color(0xFFFF9800)
     else -> colors.warning
 }
+}
 
 fun calculateEcoScore(
     avgSpeedKmh: Float,
