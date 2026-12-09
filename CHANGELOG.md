@@ -1,5 +1,45 @@
 # AR-OBD2 Değişiklik Günlüğü
 
+## [3.2.0] - 2026-12-10 "Smart Live Cockpit & Instant Repair Edition"
+
+### 🚗 SMART LIVE COCKPIT: No-Scroll Single Screen + LED Status Dots
+- **2x4 Compact Grid Layout**: Speed, RPM, Coolant, Engine Load/HP, Intake Air, Turbo/Boost, MAF, Battery Voltage
+- **Live LED Status Dots** (8.dp) on every gauge:
+  * 🔴 Red: Fault/danger (coolant > 105°C, battery < 11.8V, active DTC)
+  * 🟢 Green: System normal
+  * ⚪ Gray: Adapter not connected
+- **No Vertical Scrolling**: All 8 critical gauges fit on single screen
+
+### 🔍 AUTOMATIC FAULT WARNING POP-UP + "FIND SOLUTION (Data & Video)"
+- **Instant DTC Detection Alert**: Auto pop-up on new fault code
+- **Detailed Info**: Code, description, causes, fuse info
+- **Two Action Buttons**:
+  1) **✕ Close Screen (Schließen)** - Return to current screen
+  2) **🔍 Find Solution (Data & Video)** - Open Web + YouTube search
+- **Dual Internet**: Works on Mobile Data (4G/5G) & Wi-Fi
+- **Targeted Search**: `Brand + Model + DTC` for precise results
+
+### 🌐 DUAL INTERNET CONNECTION SUPPORT
+- **Android**: `ACCESS_NETWORK_STATE` + `INTERNET` permissions
+- **ConnectivityManager**: Detects Cellular/Wi-Fi networks
+- **Search Options**:
+  * **🌐 Web Technical Solution** (Google)
+  * **▶️ YouTube Repair Video**
+- **Windows**: `webbrowser.open()` support for same features
+
+### 🔧 CRITICAL BUG FIXES & IMPROVEMENTS
+- **✅ Vehicle Selection Instant Update**: Main Screen, Cockpit, Fuse Finder update immediately
+- **✅ Windows Bottom Bar**: Removed fixed "Mazda CX-5..." text, shows actual vehicle
+- **✅ Android ELM327 Badges**: Horizontal design, full "Bluetooth | Wi-Fi | USB" text
+- **✅ Main Screen Grid**: Removed duplicate button, all 10 cards visible, no bottom gap
+- **✅ Bottom Navigation**: `CONNECT` button + `LIVE DRIVING COCKPIT` button properly positioned
+
+### 🚀 BUILD & DEPLOYMENT
+- **Android**: `versionCode = 44`, `versionName = "3.2.0"`
+- **Windows**: `APP_VERSION = "3.2.0"`
+- **GitHub**: `v3.2.0` tag created and pushed
+- **Live Testing**: ADB installation + verification on Samsung phone
+
 ## [3.1.0] - 2026-12-09 "Complete Feature & Pro Cockpit Edition"
 
 ### 🎯 TÜM ÖNCEKI ÖZELLİKLER GERİ GETİRİLDİ

@@ -1,9 +1,52 @@
 # AR-OBD2
 
-**Mazda CX-5 (KE Facelift, 11.2015) — 2.2 SKYACTIV-D 175 PS AWD (SH-VPTS) · HSN/TSN 7118/AFE**
-**v2.7.0 "Ultimate Cockpit Edition"**: BMW iDrive / Porsche Taycan kalitesinde premium kokpit sistemi, 4 profesyonel tema, sesli asistan ve eko-puan sistemi ile çift platformlu (Android APK + Windows Setup EXE) ve çift dilli (🇹🇷 TR / 🇩🇪 DE) otomotiv teşhis uygulaması.
+**Multi-Brand Automotive Diagnostic Tool · v3.2.0 "Smart Live Cockpit & Instant Repair Edition"**
+**Android APK + Windows EXE** · **🇹🇷 TR / 🇩🇪 DE Bilingual** · **22+ Vehicle Brands** · **Complete Live Cockpit System**
 
-## 🏎️ v2.7.0 "Ultimate Cockpit Edition" Yenilikler (8 Aralık 2026)
+## 🎯 v3.2.0 "Smart Live Cockpit & Instant Repair Edition" Features (10 Dec 2026)
+
+### 🚗 SMART LIVE COCKPIT: No-Scroll Single Screen + LED Status Dots
+- **2x4 Compact Grid Layout** (Speed km/h, RPM, Coolant °C, Engine Load/HP, Intake Air °C, Turbo/Boost Bar, MAF g/s, Battery Voltage V)
+- **Live LED Status Dots** (8.dp) on every gauge and button:
+  * 🔴 **Bright Red LED (#EF4444)** - Fault or danger threshold (e.g., coolant > 105°C, battery < 11.8V, active DTC)
+  * 🟢 **Bright Green LED (#10B981)** - System normal & trouble-free
+  * ⚪ **Gray LED (#64748B)** - Adapter/ECU not connected
+- **No Vertical Scrolling Required** - All 8 critical gauges fit on one screen
+
+### 🔍 AUTOMATIC FAULT WARNING POP-UP + "FIND SOLUTION (Data & Video)"
+- **Instant DTC Detection Alert**: When new fault code appears, automatic stylish pop-up opens
+- **Detailed Information**: DTC code, description, possible causes, related fuse info
+- **Two Big Buttons** at bottom:
+  1) **✕ Close Screen (Schließen)** - Closes warning and returns to current screen
+  2) **🔍 Find Solution (Data & Video)** - Opens both Web technical articles + YouTube repair videos
+- **Mobile Data (4G/5G) & Wi-Fi Internet**: Works on both cellular and Wi-Fi connections
+- **Instant Web & YouTube Search**: Combines vehicle brand/model + DTC code for targeted results
+
+### 🌐 DUAL INTERNET CONNECTION (Mobile Data + Wi-Fi)
+- **Android Permissions**: `ACCESS_NETWORK_STATE` + `INTERNET` fully enabled
+- **ConnectivityManager Control**: Detects available networks (Cellular/Wi-Fi)
+- **Two Clear Search Options** when DTC code is clicked:
+  * **🌐 Search Web for Technical Solution (Google)**: Opens `https://www.google.com/search?q=<Brand>+<Model>+<DTC>+repair+solution`
+  * **▶️ Search YouTube Repair Video**: Opens `https://www.youtube.com/results?search_query=<Brand>+<Model>+<DTC>+fix+repair`
+- **Windows Support**: Same Web + YouTube search via `webbrowser.open(...)`
+
+### 🔧 PREVIOUS VISUAL & FUNCTIONAL ERROR FIXES
+- **✅ Vehicle Selection Instant Update**: When vehicle selected, reactive `SelectedVehicleState` + `Prefs` update immediately; Main Screen, Cockpit, Fuse Finder instantly switch to selected vehicle
+- **✅ Windows Bottom Bar Fixed Mazda Text Removed**: Removed fixed "VIN: Mazda CX-5..." and "CALID: 2.2 SKYACTIV-D..." texts; shows actual selected vehicle info
+- **✅ Android Horizontal ELM327/ECU Badges & Full Text Bluetooth|Wi-Fi|USB**: Fixed vertical break, created horizontal badge design; corrected "Blueto" cutoff to 3 equal buttons
+- **✅ All 10 Module Cards Complete & No Unnecessary Gaps**: Removed duplicate yellow "BAĞLAN" button; all 10 module cards display fully in scrollable grid; ugly bottom gap removed
+
+### 🚀 COMPILATION, PHONE + PC INSTALLATION, LIVE TEST & GITHUB PUSH
+- **Android**: `versionCode = 44`, `versionName = "3.2.0"`
+- **Windows**: `APP_VERSION = "3.2.0"`, PyInstaller `--add-data "assets;assets"`
+- **Samsung Phone Installation**: `adb install -r -d release/android/AR-OBD2-3.2.0.apk`
+- **Live Test Verification** (via ADB + screencap):
+  1) Vehicle selection immediately updates Main Screen
+  2) Live Driving Cockpit fits on single screen without scrolling, LED dots visible
+  3) DTC detail screen and auto-warning pop-up with "Close Screen" + "Find Solution" buttons open browser/YouTube
+  4) `Bluetooth | Wi-Fi | USB` buttons and bottom `CONNECT` / `LIVE DRIVING COCKPIT` buttons work flawlessly
+- **Windows EXE Test**: Launched `release/windows/AR-OBD2-3.2.0.exe`, verified no Mazda text in status bar
+- **GitHub Push**: All changes committed, `v3.2.0` tag created, pushed to `rcvs38/ar-obd2`
 
 ### 🎨 4 Profesyonel Tema Sistemi
 - **🏎️ Karbon & Neon Kehribar** (Varsayılan) — Derin karbon siyahı + parlak kehribar vurgular
