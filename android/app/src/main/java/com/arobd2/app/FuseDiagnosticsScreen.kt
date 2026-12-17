@@ -101,6 +101,128 @@ fun FuseDiagnosticsScreen(onBack: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
 
+            // v3.3.0 — CAN-Bus Modül Topolojisi
+            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.surfaceVariant)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("🔗 CAN-Bus Modül Topolojisi", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CockpitColors.txt)
+                    Spacer(Modifier.height(6.dp))
+                    listOf(
+                        "ECM (7E0/7E8)" to ObdRuntime.modules["ECM"],
+                        "TCM (7E1/7E9)" to ObdRuntime.modules["TCM"],
+                        "ABS/ESP (760/768)" to ObdRuntime.modules["ABS"],
+                        "SRS (7A0/7A8)" to ObdRuntime.modules["SRS"],
+                        "BCM/SAM (726/72E)" to ObdRuntime.modules["BCM"],
+                        "BATT (7E2/7EA)" to ObdRuntime.modules["BATT"],
+                        "OBD (7DF/7E8)" to ObdRuntime.modules["OBD"],
+                    ).forEach { (label, status) ->
+                        val state = when {
+                            status == true -> "🟢 Çalışıyor"
+                            status == false -> "🔴 Cevap Yok — Besleme Kesik"
+                            else -> "🟡 Uyarı"
+                        }
+                        Row(
+                            Modifier.padding(vertical = 3.dp).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(label, fontSize = 12.sp)
+                            Text(state, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                color = when {
+                                    status == true -> CockpitColors.green
+                                    status == false -> CockpitColors.ledRed
+                                    else -> CockpitColors.amber
+                                })
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+
+            // v3.3.0 — Mazda CX-5 KE 2015 2.2D OATM (7118/AFE)
+            val isMazdaCx5 = Prefs.selectedVehicle.brand == "Mazda" && Prefs.selectedVehicle.model.contains("CX-5", true)
+            if (isMazdaCx5) {
+                Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.surfaceVariant)) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("🚗 Mazda CX-5 KE 2015 2.2D OATM (7118/AFE)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CockpitColors.txt)
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("🔌 Motor Bölmesi", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("54 yuva", fontSize = 14.sp, color = CockpitColors.primary, fontWeight = FontWeight.Black)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("🏠 Kabin İçi", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("21 yuva", fontSize = 14.sp, color = CockpitColors.accent, fontWeight = FontWeight.Black)
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text("Yakıt Türü: Dizel | Şanzıman: 6-Aut. | Motor: SH-VPTS 2.2 SKYACTIV-D", fontSize = 11.sp, color = CockpitColors.sub)
+                        Text("Sigorta Kutusu: Motor Bölmesi (SBF-1) + İç Kabin (SBF-2) + Akü Artı Blok", fontSize = 11.sp, color = CockpitColors.sub)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+
+            // v3.3.0 — Diğer Platform Şemaları
+            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.surfaceVariant)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("📚 Diğer Platform Şemaları", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CockpitColors.txt)
+                    Spacer(Modifier.height(6.dp))
+                    val otherPlatforms = listOf(
+                        "VW MQB / PQ35", "BMW E/F/G serisi", "Mercedes W204/W212/W205",
+                        "Audi 8P/8V/8W", "Ford C/D platform", "Toyota TNGA", "Renault CMF",
+                        "Hyundai/Kia N3/J6", "Volvo SPA", "Peugeot/Citroën EMP2",
+                    )
+                    otherPlatforms.forEach { platform ->
+                        Text("• $platform", fontSize = 11.sp, color = CockpitColors.sub, modifier = Modifier.padding(vertical = 1.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+
+            // v3.3.0 — Özel Şema Oluşturucu
+            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.surfaceVariant)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("🛠️ Özel Şema Oluşturucu", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CockpitColors.txt)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Kendi sigorta kutusu şemanızı tasarlayın:", fontSize = 11.sp, color = CockpitColors.sub)
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { /* TODO: show dialog */ }) {
+                            Text("➕ Motor Bölmesi (Satır Ekle)", fontSize = 11.sp)
+                        }
+                        OutlinedButton(onClick = { /* TODO */ }) {
+                            Text("➕ Kabin İçi (Satır Ekle)", fontSize = 11.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("İpucu: Sigorta numarası, amper değeri ve devre adı girerek özel şema oluşturun.", fontSize = 10.sp, color = CockpitColors.sub)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+
+            // v3.3.0 — Voltaj Düşümü (Yük Testi) + Pasif Sigorta Sihirbazı
+            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.surfaceVariant)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("⚡ Voltaj Düşümü (Yük Testi) / Pasif Sigorta Sihirbazı", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CockpitColors.txt)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Yöntem: Kontak AÇIK, yük aktif (örn. farlar, ısıtıcı) → Sigorta bacakları arası voltaj ölçün.", fontSize = 11.sp, color = CockpitColors.sub)
+                    Text("ΔV > 0.5V = Pasif/bozuk sigorta veya loz gerilimi. ΔV ≈ 0V = Sağlam sigorta.", fontSize = 11.sp, color = CockpitColors.sub, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { /* TODO: start voltage drop test */ }, modifier = Modifier.weight(1f)) {
+                            Text("▶ Yük Testi Başlat", fontSize = 11.sp, color = CockpitColors.onHeader)
+                        }
+                        OutlinedButton(onClick = { /* TODO: show wizard */ }, modifier = Modifier.weight(1f)) {
+                            Text("🔍 Sihirbaz", fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+
             OutlinedTextField(
                 value = searchText,
                 onValueChange = { searchText = it },

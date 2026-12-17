@@ -2,6 +2,8 @@
 
 import androidx.compose.foundation.layout.navigationBarsPadding
 
+import android.content.Intent
+import android.net.Uri
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -39,7 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.arobd2.app.data.obdb.ObdbRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisor.SupervisorJob
 
 /**
  * MainActivity.kt — AR-OBD2 v2.0.0 ana kabuk.
@@ -127,6 +132,8 @@ sealed class Screen {
     data object DrivingSummary : Screen()
     // v2.8.0 Real Hardware
     data object FullCheckIn : Screen()
+    // v3.3.0 Canlı Arıza Bekçisi
+    data object WatchdogDetail : Screen()
     // v3.2.2 OBDb v3 veri katmanı
     data object ObdbVehicleSelect : Screen()
     data object ObdbDashboard : Screen()
@@ -172,6 +179,44 @@ fun AROBD2App() {
                 ObdRuntime.readVinNow()
             }
         }
+    }
+
+    // v3.3.0 — Canlı Otomatik Arıza Bekçisi & Çözüm Merkezi (ConnectionWatchdog)
+    var activeAlert by remember { mutableStateOf<ConnectionWatchdog.AlertBannerData?>(null) }
+    val watchdogScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    val watchdog = remember {
+        ConnectionWatchdog(
+            context,
+            watchdogScope,
+            reconnect = { ObdRuntime.connect(context, connectModeOf(connectMode), btAddress = Prefs.btAddress, btIsBle = Prefs.btIsBle, wifiHost = Prefs.wifiHost, wifiPort = Prefs.wifiPort, usbDeviceId = Prefs.usbDeviceId, usbBaud = Prefs.usbBaud) },
+            onState = {},
+            onNewDtc = { code, severity ->
+                onAlertBanner(
+                    ConnectionWatchdog.AlertBannerData(
+                        title = "Arıza DTC",
+                        message = "$code ({$severity})",
+                        severity = if (severity == "CRITICAL") ConnectionWatchdog.Severity.CRITICAL else ConnectionWatchdog.Severity.WARNING,
+                        dtcCode = code
+                    )
+                )
+            },
+            onSensorAnomaly = { sensor, desc, value ->
+                onAlertBanner(
+                    ConnectionWatchdog.AlertBannerData(
+                        title = "Sensör Anormalligi",
+                        message = "$sensor = $desc ($value)",
+                        severity = if (sensor == "COOLANT_TEMP" || sensor == "OBD_VOLT") ConnectionWatchdog.Severity.CRITICAL else ConnectionWatchdog.Severity.WARNING,
+                        sensorName = sensor
+                    )
+                )
+            },
+            onAlertBanner = { data ->
+                if (data.severity == ConnectionWatchdog.Severity.CRITICAL || data.severity == ConnectionWatchdog.Severity.WARNING) activeAlert = data
+            },
+        )
+    }
+    LaunchedEffect(elmConnected, ecuConnected) {
+        if (elmConnected && ecuConnected) watchdog.start() else watchdog.stop()
     }
 
     // v2.7.1 — Global tema (tüm ekranlar aynı state'i okur)
@@ -267,6 +312,13 @@ fun AROBD2App() {
             }
 
             Box(Modifier.weight(1f)) {
+                // v3.3.0 — Canlı uyarı banner (Alert Banner) — ekranın en üstünde
+                activeAlert?.let { data ->
+                    ConnectionAlertBanner(
+                        alert = data,
+                        onClick = { screen = Screen.WatchdogDetail }
+                    )
+                }
                 when (screen) {
                     Screen.Menu -> MenuScreen(
                         elmConnected = elmConnected,
@@ -344,6 +396,7 @@ fun AROBD2App() {
                     Screen.SasCalibration -> SasCalibrationScreen(onBack = { screen = Screen.ServiceMaintenanceMenu })
                     // v2.7.0 Ultimate Cockpit
                     Screen.DrivingSummary -> DrivingSummaryScreen(onBack = { screen = Screen.Menu })
+                    Screen.WatchdogDetail -> WatchdogDetailScreen(onBack = { screen = Screen.Menu }, alert = activeAlert)
                 }
 
                 // HUD MODU — dev dijital hız/devir/uyarı rakamları

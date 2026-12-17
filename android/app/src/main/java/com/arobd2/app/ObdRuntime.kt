@@ -552,4 +552,35 @@ object ObdRuntime {
             mgr.pollingPaused = false
         }
     }
+
+    /**
+     * v3.3.0 — Periyodik arıza kontrolü (ConnectionWatchdog) için tek nokta
+     * API: 01 01 (MIL/DTC sayısı) + Mode 03 (Confirmed) + Mode 07 (Pending).
+     */
+    suspend fun readFaultStatus(): FaultStatus {
+        val mgr = manager ?: return FaultStatus(milOn = false, dtcCount = 0, activeDtcs = emptyList(), pendingDtcs = emptyList())
+        if (!mgr.initDone || mgr.pollingPaused) return FaultStatus(milOn = false, dtcCount = 0, activeDtcs = emptyList(), pendingDtcs = emptyList())
+        val resp = try {
+            queryObd("01", "01", "7E0")
+        } catch (_: Exception) {
+            return FaultStatus(milOn = false, dtcCount = 0, activeDtcs = emptyList(), pendingDtcs = emptyList())
+        }
+        if (resp.noData || resp.data.size < 4) return FaultStatus(milOn = false, dtcCount = 0, activeDtcs = emptyList(), pendingDtcs = emptyList())
+        val a = resp.data[0]
+        val milOn = (a and 0x80) != 0
+        val dtcCount = a and 0x7F
+        val activeDtcs = try { mgr.readDtcCodes("03") } catch (_: Exception) { emptyList() }
+        val pendingDtcs = try { mgr.readDtcCodes("07") } catch (_: Exception) { emptyList() }
+        return FaultStatus(milOn, dtcCount, activeDtcs, pendingDtcs)
+    }
+}
+
+/** v3.3.0 — Watchdog'nin "01 01 + Mode 03 + Mode 07" kontrol sonucu. */
+data class FaultStatus(
+    val milOn: Boolean,
+    val dtcCount: Int,
+    val activeDtcs: List<String>,
+    val pendingDtcs: List<String>,
+) {
+    val hasFaults: Boolean get() = activeDtcs.isNotEmpty() || pendingDtcs.isNotEmpty()
 }
