@@ -143,6 +143,7 @@ sealed class Screen {
     data object ObdbDashboard : Screen()
     // v3.3.4 Yeni teşhis ekranları
     data object EngineDiagnostics : Screen()
+    data object EngineDiagnosticsDpf : Screen()
     data object DrivetrainAndChassis : Screen()
 }
 
@@ -370,6 +371,7 @@ fun AROBD2App() {
                     Screen.Battery -> BatteryTestScreen(onBack = { screen = Screen.Menu })
                     Screen.Dpf -> DpfServiceScreen(onBack = { screen = Screen.Menu })
                     Screen.EngineDiagnostics -> EngineDiagnosticsScreen(onBack = { screen = Screen.Menu })
+            Screen.EngineDiagnosticsDpf -> EngineDiagnosticsScreen(onBack = { screen = Screen.Menu }, initialTab = 1)
                     Screen.DrivetrainAndChassis -> DrivetrainAndChassisScreen(onBack = { screen = Screen.Menu })
                     Screen.Im -> ImReadinessScreen(onBack = { screen = Screen.Menu })
                     Screen.O2 -> O2TestScreen(onBack = { screen = Screen.Menu })
@@ -697,8 +699,13 @@ fun MenuScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ModernModuleCard(icon = "🧼", title = "DPF Kontrol & Temizlik", subtitle = "Kurum/kül, fark basıncı, DPF Cleaner", color = Color(0xFF16A34A), onClick = { onNavigate(Screen.EngineDiagnosticsDpf) }, modifier = Modifier.weight(1f))
                     ModernModuleCard(icon = "🛠️", title = "Motor & DPF Teşhisi", subtitle = "Dizel/Benzin motor analizi", color = Color(0xFFF97316), onClick = { onNavigate(Screen.EngineDiagnostics) }, modifier = Modifier.weight(1f))
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     ModernModuleCard(icon = "⚙️", title = "Şanzıman, ABS & Akü/Marş", subtitle = "Aktarma, fren, akü & marş teşhisi", color = Color(0xFF0EA5E9), onClick = { onNavigate(Screen.DrivetrainAndChassis) }, modifier = Modifier.weight(1f))
+                    ModernModuleCard(icon = "⚡", title = "Sigorta & Elektrik", subtitle = "Fuse Bulucu & Testi", color = Color(0xFFEF4444), onClick = { onNavigate(Screen.Fuse) }, modifier = Modifier.weight(1f))
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

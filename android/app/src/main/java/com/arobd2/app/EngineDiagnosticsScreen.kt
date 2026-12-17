@@ -26,9 +26,9 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EngineDiagnosticsScreen(onBack: () -> Unit) {
+fun EngineDiagnosticsScreen(onBack: () -> Unit, initialTab: Int = 0) {
     val context = LocalContext.current
-    var activeTab by remember { mutableStateOf(0) }
+    var activeTab by remember { mutableStateOf(initialTab) }
     var isScanning by remember { mutableStateOf(false) }
     var scanResults by remember { mutableStateOf<EngineScanResult?>(null) }
     val scope = rememberCoroutineScope()
