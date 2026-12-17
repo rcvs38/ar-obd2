@@ -1,4 +1,4 @@
-﻿package com.arobd2.app
+package com.arobd2.app
 
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -46,6 +46,7 @@ import com.arobd2.app.data.obdb.ObdbRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 
 /**
@@ -140,6 +141,9 @@ sealed class Screen {
     // v3.2.2 OBDb v3 veri katmanı
     data object ObdbVehicleSelect : Screen()
     data object ObdbDashboard : Screen()
+    // v3.3.4 Yeni teşhis ekranları
+    data object EngineDiagnostics : Screen()
+    data object DrivetrainAndChassis : Screen()
 }
 
 /** Ana menü tanımı (emoji, anahtar, TR, DE, hedef ekran). */
@@ -219,8 +223,27 @@ fun AROBD2App() {
             onAlertBanner = onAlertBanner,
         )
     }
-    LaunchedEffect(elmConnected, ecuConnected) {
+        LaunchedEffect(elmConnected, ecuConnected) {
         if (elmConnected && ecuConnected) watchdog.start() else watchdog.stop()
+    }
+
+    // v3.3.4: ECU bağlandığı anda VIN otomatik oku + araç tanı
+    var autoVinDone by remember { mutableStateOf(false) }
+    LaunchedEffect(elmConnected) { if (!elmConnected) autoVinDone = false }
+    LaunchedEffect(ecuConnected) {
+        if (ecuConnected && !autoVinDone) {
+            autoVinDone = true
+            val vin = withContext(Dispatchers.IO) { ObdRuntime.readVinNow() }
+            if (!vin.isNullOrBlank()) {
+                val info = VinAutoMatcher.decode(vin, vin)
+                if (info != null) {
+                    val match = VinAutoMatcher.match(context, info)
+                    VinAutoMatcher.applySelection(context, match.vehicle, info.vin, info.brand, info.modelYear)
+                    val label = match.vehicle?.label ?: info.brand.ifBlank { info.vin }
+                    Toast.makeText(context, "🚘 Araç Otomatik Tanındı: ", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 
     // v2.7.1 — Global tema (tüm ekranlar aynı state'i okur)
@@ -291,7 +314,7 @@ fun AROBD2App() {
         ) {
             // ===== HER EKRANDA SABİT ARAÇ + TEMA + DİL ŞERİDİ =====
             VehicleBanner(
-                onVehicleClick = { screen = Screen.VehicleSelect },
+                onVehicleClick = { screen = Screen.ObdbVehicleSelect },
                 onAdminClick = { screen = Screen.Admin },
                 isListening = voiceListening,
                 onMicClick = {
@@ -346,6 +369,8 @@ fun AROBD2App() {
                     Screen.Freeze -> FreezeFrameScreen(onBack = { screen = Screen.Menu })
                     Screen.Battery -> BatteryTestScreen(onBack = { screen = Screen.Menu })
                     Screen.Dpf -> DpfServiceScreen(onBack = { screen = Screen.Menu })
+                    Screen.EngineDiagnostics -> EngineDiagnosticsScreen(onBack = { screen = Screen.Menu })
+                    Screen.DrivetrainAndChassis -> DrivetrainAndChassisScreen(onBack = { screen = Screen.Menu })
                     Screen.Im -> ImReadinessScreen(onBack = { screen = Screen.Menu })
                     Screen.O2 -> O2TestScreen(onBack = { screen = Screen.Menu })
                     Screen.Mode06 -> MonitorsScreen(onBack = { screen = Screen.Menu })
@@ -356,7 +381,7 @@ fun AROBD2App() {
                     Screen.Settings -> SettingsScreen(onBack = { screen = Screen.Menu })
                     Screen.Terminal -> TerminalScreen(onBack = { screen = Screen.Menu })
                     Screen.Admin -> AdminScreen(onBack = { screen = Screen.Menu })
-                    Screen.VehicleSelect -> VehicleSelectScreen(onBack = { screen = Screen.Menu })
+                    Screen.VehicleSelect -> UnifiedVehicleSelectScreen(onBack = { screen = Screen.Menu })
                     Screen.PurchaseCheck -> PurchaseCheckScreen(onBack = { screen = Screen.Menu })
                     Screen.FullCheckIn -> FullCheckInScreen(onBack = { screen = Screen.Menu })
                     Screen.NightHud -> NightHudScreen(onBack = { screen = Screen.Menu })
@@ -466,7 +491,7 @@ private fun VehicleBanner(
             // SOL TARAF: AR-OBD2 Logo + Seçili Araç Adı
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).clickable(onClick = onVehicleClick)
             ) {
                 Box(
                     modifier = Modifier
@@ -666,339 +691,12 @@ fun MenuScreen(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "🔴",
-                        title = T.dtcMenu.get(),
-                        subtitle = "Arıza Kodları & Çözümleri",
-                        color = Color(0xFF3B82F6), // Mavi
-                        onClick = { onNavigate(Screen.Dtc) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "🎯",
-                        title = T.liveCockpit.get(),
-                        subtitle = "Canlı Sürüş Kokpiti",
-                        color = palette.primary, // Bakır
-                        onClick = { onNavigate(Screen.Cockpit) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // v3.2.2 — OBDb v3 araç özel sensörleri
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "🚙",
-                        title = "OBDb Araç Seç",
-                        subtitle = "${ObdbRepository.vehicles.size} araç · anlık arama",
-                        color = Color(0xFF06B6D4),
-                        onClick = { onNavigate(Screen.ObdbVehicleSelect) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "📈",
-                        title = "OBDb Canlı Panel",
-                        subtitle = "Araç + SAE sensörleri",
-                        color = Color(0xFF8B5CF6),
-                        onClick = { onNavigate(Screen.ObdbDashboard) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "📊",
-                        title = "TÜV / AU Kontrolü",
-                        subtitle = "Muayene Hazırlık Testi",
-                        color = Color(0xFF10B981), // Yeşil
-                        onClick = { onNavigate(Screen.TuvInspection) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "🚗",
-                        title = "Sürüş & Eko-Puan",
-                        subtitle = "Yakıt Verimliliği Analizi",
-                        color = Color(0xFFF59E0B), // Turuncu
-                        onClick = { onNavigate(Screen.DrivingSummary) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "💉",
-                        title = "Enjektör & Turbo",
-                        subtitle = "Performans Monitörü",
-                        color = Color(0xFF06B6D4), // Turkuaz
-                        onClick = { onNavigate(Screen.InjectorTurboMonitor) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "⚡",
-                        title = "Sigorta & Elektrik",
-                        subtitle = "Fuse Bulucu & Testi",
-                        color = Color(0xFFEF4444), // Kırmızı
-                        onClick = { onNavigate(Screen.Fuse) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "🔧",
-                        title = "Servis & Bakım",
-                        subtitle = "Bakım Fonksiyonları",
-                        color = Color(0xFF8B5CF6), // Mor
-                        onClick = { onNavigate(Screen.ServiceMaintenanceMenu) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "📋",
-                        title = "Tam Check-In",
-                        subtitle = "Araç Tarama & Rapor",
-                        color = Color(0xFF8B5CF6), // Mor
-                        onClick = { onNavigate(Screen.FullCheckIn) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "🔍",
-                        title = "Araç Satın Alırken Kontrol",
-                        subtitle = "Ekspertiz & KM Kontrolü",
-                        color = Color(0xFFEC4899), // Pembe
-                        onClick = { onNavigate(Screen.PurchaseCheck) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "🔢",
-                        title = "KM Manipülasyon Kontrolü",
-                        subtitle = "ECU Çalışma Saati",
-                        color = Color(0xFFF59E0B), // Turuncu
-                        onClick = { onNavigate(Screen.MileageCheck) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                // Diğer Özellikler
-                Text(
-                    text = "Diğer Özellikler",
-                    color = palette.textSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "📈",
-                        title = "Canlı Veri & Grafik",
-                        subtitle = "Real-time Sensörler",
-                        color = palette.secondary, // Cyan
-                        onClick = { onNavigate(Screen.LiveData) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "📊",
-                        title = "Özelleştirilebilir Kadranlar",
-                        subtitle = "Min/Max Göstergeler",
-                        color = Color(0xFF8B5CF6), // Mor
-                        onClick = { onNavigate(Screen.Dashboard) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "🌡️",
-                        title = "Tüm Sensörler Listesi",
-                        subtitle = "31+ PID Detaylı",
-                        color = Color(0xFF06B6D4), // Turkuaz
-                        onClick = { onNavigate(Screen.Sensors) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "❄️",
-                        title = "Freeze Frame (Mode 02)",
-                        subtitle = "Dondurulmuş Çerçeve",
-                        color = Color(0xFF60A5FA), // Açık Mavi
-                        onClick = { onNavigate(Screen.Freeze) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "🔋",
-                        title = "Akü & i-stop Testi",
-                        subtitle = "Detaylı Akü Analizi",
-                        color = Color(0xFFFBBF24), // Sarı
-                        onClick = { onNavigate(Screen.Battery) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "💨",
-                        title = "O2 Sensör Testi",
-                        subtitle = "Egzoz & Lambda",
-                        color = Color(0xFF10B981), // Yeşil
-                        onClick = { onNavigate(Screen.O2) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "🔬",
-                        title = "Mode 06 Monitörler",
-                        subtitle = "Sürekli Olmayan İzleme",
-                        color = Color(0xFFA78BFA), // Lila
-                        onClick = { onNavigate(Screen.Mode06) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "🏎️",
-                        title = "Hızlanma Testleri",
-                        subtitle = "0-100 km/h Ölçümü",
-                        color = Color(0xFFEF4444), // Kırmızı
-                        onClick = { onNavigate(Screen.Accel) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "⛽",
-                        title = "Yakıt & Yolculuk",
-                        subtitle = "Tüketim Analizi",
-                        color = Color(0xFFF97316), // Turuncu
-                        onClick = { onNavigate(Screen.FuelTrip) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "💾",
-                        title = "Veri Kaydı (Logger)",
-                        subtitle = "CSV Kayıt & Geçmiş",
-                        color = Color(0xFF6366F1), // İndigo
-                        onClick = { onNavigate(Screen.Logger) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "🪪",
-                        title = "Araç Bilgisi (VIN)",
-                        subtitle = "Kimlik & Protokol",
-                        color = Color(0xFF14B8A6), // Teal
-                        onClick = { onNavigate(Screen.Vehicle) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "🖥️",
-                        title = "Ham Hex Terminal",
-                        subtitle = "Manuel OBD Komutları",
-                        color = Color(0xFF71717A), // Gri
-                        onClick = { onNavigate(Screen.Terminal) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "📄",
-                        title = "Rapor Dışa Aktar",
-                        subtitle = "PDF/CSV Export",
-                        color = Color(0xFF06B6D4), // Cyan
-                        onClick = { onNavigate(Screen.Report) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "🌃",
-                        title = "HUD Ekran Modu",
-                        subtitle = "Ön Cam Yansıtma",
-                        color = Color(0xFF8B5CF6), // Mor
-                        onClick = { onNavigate(Screen.NightHud) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
-                        icon = "📖",
-                        title = "Servis Kitabı",
-                        subtitle = "Bakım Geçmişi",
-                        color = Color(0xFFF59E0B), // Amber
-                        onClick = { onNavigate(Screen.ServiceBook) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "🔧",
-                        title = "Adaptör Test Modu",
-                        subtitle = "ELM327 Donanım Testi",
-                        color = Color(0xFF10B981), // Yeşil
-                        onClick = { onNavigate(Screen.AdapterTest) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ModernModuleCard(
+                ) {                    ModernModuleCard(
                         icon = "⚙️",
-                        title = "Ayarlar & Güncelleme",
-                        subtitle = "Uygulama Yapılandırma",
-                        color = Color(0xFF6B7280), // Gri
-                        onClick = { onNavigate(Screen.Settings) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernModuleCard(
-                        icon = "🔍",
-                        title = "Araç Seçimi",
-                        subtitle = "Marka/Model/VIN",
-                        color = Color(0xFF6366F1), // İndigo
-                        onClick = { onNavigate(Screen.VehicleSelect) },
+                        title = "Şanzıman, ABS & Akü/Marş",
+                        subtitle = "Aktarma, fren, akü & marş teşhisi",
+                        color = Color(0xFF6366F1),
+                        onClick = { onNavigate(Screen.DrivetrainAndChassis) },
                         modifier = Modifier.weight(1f)
                     )
                 }

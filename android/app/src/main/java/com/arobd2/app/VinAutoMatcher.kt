@@ -105,4 +105,74 @@ object VinAutoMatcher {
     /** Test/edilmis VIN ornekleri icin hafif dogrulama. */
     fun isValidVin(vin: String): Boolean = vin.length == 17 &&
         vin.none { it in "IOQioq" } && vin.count { it.isDigit() } >= 6
+
+    /**
+     * Birleşik seçim: OBDb aracı + eski araç DB (banner/sigorta) + VIN kaydı.
+     * - OBDb sensör dosyası (931 araç indeksi) Prefs.setObdbVehicle ile seçilir.
+     * - Banner'daki araç adı Prefs.selectedVehicle üzerinden güncellenir.
+     * - Sigorta eşleşmesi marka üzerinden FuseDatabase.matchDtc/matchModule ile çalışır.
+     */
+    fun applySelection(
+        context: Context,
+        obdbVehicle: ObdbVehicle?,
+        vin: String? = null,
+        brandHint: String? = null,
+        modelYear: Int? = null,
+    ): VehicleDef? {
+        if (obdbVehicle != null) {
+            Prefs.setObdbVehicle(obdbVehicle.name)
+        }
+        val vinClean = vin?.trim()?.uppercase()?.takeIf { it.length == 17 }
+        if (vinClean != null) Prefs.persistVehicleVin(vinClean)
+
+        val brand = brandHint?.takeIf { it.isNotBlank() }
+            ?: vinClean?.let { Vehicles.brandFromVin(it) }
+            ?: obdbVehicle?.name?.substringBefore('-')?.let { token ->
+                Vehicles.brands.firstOrNull { it.equals(token, true) || normalize(it) == normalize(token) }
+            }
+            ?: ""
+
+        val oldMatch = findBestVehicleDef(brand, obdbVehicle?.label ?: obdbVehicle?.name ?: "", modelYear)
+        if (oldMatch != null) {
+            Prefs.setVehicle(oldMatch.id)
+            if (brand.isNotBlank()) Prefs.persistLastBrand(brand)
+        } else if (brand.isNotBlank()) {
+            // Marka biliniyorsa en azından marka bazlı ilk kaydı seç (banner/sigorta için).
+            val byBrand = Vehicles.byBrand(brand).firstOrNull()
+            if (byBrand != null) {
+                Prefs.setVehicle(byBrand.id)
+                Prefs.persistLastBrand(brand)
+            }
+        }
+        return oldMatch ?: Prefs.selectedVehicle.takeIf { it.id.isNotBlank() }
+    }
+
+    private fun findBestVehicleDef(brand: String, label: String, modelYear: Int?): VehicleDef? {
+        val candidates = if (brand.isNotBlank()) Vehicles.byBrand(brand) else Vehicles.all
+        if (candidates.isEmpty()) return null
+        val labelN = normalize(label)
+        val yearStr = modelYear?.toString()
+        return candidates.maxByOrNull { v ->
+            var s = 0
+            val modelN = normalize(v.model)
+            val genN = normalize(v.generationLabel)
+            val hay = modelN + " " + genN
+            // Model adı token eşleşmesi
+            labelN.split('-', ' ', '_').filter { it.length >= 3 }.forEach { tok ->
+                if (hay.contains(tok)) s += 10
+                if (modelN == tok) s += 20
+            }
+            if (yearStr != null && (v.yearLabel.contains(yearStr) || v.year.contains(yearStr))) s += 15
+            if (brand.isNotBlank() && v.brand.equals(brand, true)) s += 5
+            s
+        }?.takeIf {
+            // En azından marka eşleşmesi veya anlamlı skor olsun
+            (brand.isNotBlank() && it.brand.equals(brand, true)) || findScore(it, labelN) > 0
+        } ?: if (brand.isNotBlank()) candidates.firstOrNull() else null
+    }
+
+    private fun findScore(v: VehicleDef, labelN: String): Int {
+        val hay = normalize(v.model) + " " + normalize(v.generationLabel)
+        return labelN.split('-', ' ', '_').filter { it.length >= 3 }.count { hay.contains(it) }
+    }
 }
