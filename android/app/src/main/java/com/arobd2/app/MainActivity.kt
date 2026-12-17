@@ -1,6 +1,7 @@
 ﻿package com.arobd2.app
 
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 
 import android.content.Intent
 import android.net.Uri
@@ -451,6 +452,7 @@ private fun VehicleBanner(
         Row(
             Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 10.dp)
                 .height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1247,7 +1249,7 @@ private fun ConnectionStatusMainCard(elmConnected: Boolean, ecuConnected: Boolea
                         modifier = Modifier.size(32.dp)
                     )
                 }
-                Spacer(Modifier.navigationBarsPadding().padding(bottom = 12.dp).width(16.dp))
+                Spacer(Modifier.width(16.dp))
                 Column {
                     Text(
                         L8("🔌 BAĞLANTI / VERBINDUNG", "🔌 VERBINDUNG / CONNECTION").get(),
@@ -1489,8 +1491,9 @@ private fun LiveCockpitButton(
     
     Surface(
         color = palette.surface,
-        modifier = modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth()
     ) {
+        Box(modifier = modifier) {
         Button(
             onClick = onClick,
             colors = ButtonDefaults.buttonColors(
@@ -1532,6 +1535,7 @@ private fun LiveCockpitButton(
                     )
                 }
             }
+        }
         }
     }
 }

@@ -2,6 +2,7 @@ package com.arobd2.app
 
 import android.app.Activity
 import android.view.WindowManager
+import com.arobd2.app.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -102,7 +103,7 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                         }
                         Column {
                             Text(
-                                text = "🚗 LIVE COCKPIT v3.2.0",
+                                text = "🚗 LIVE COCKPIT v${BuildConfig.VERSION_NAME}",
                                 color = themeColors.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
@@ -261,7 +262,8 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp),
+                        .padding(top = 6.dp)
+                        .navigationBarsPadding(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ModuleButtonWithLed(

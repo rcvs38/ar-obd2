@@ -11,9 +11,9 @@ android {
 
     defaultConfig {
         applicationId = "com.arobd2.app"
-        // v3.2.2 — OBDb v3 veri katmanı + güvenli komut kuyruğu (v3.2.1 düzeltmeleri korundu)
-        versionCode = 48
-        versionName = "3.3.1"
+        // v3.3.2 — WindowInsets çakışma düzeltmesi + sürüm etiketi
+        versionCode = 49
+        versionName = "3.3.2"
         minSdk = 26
         targetSdk = 35
         vectorDrawables { useSupportLibrary = true }
@@ -49,7 +49,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     }
