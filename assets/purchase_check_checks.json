@@ -131,6 +131,30 @@
       "demo_detail_de": "2 O2-Sensoren gemeldet (B1S1, B1S2)."
     },
     {
+      "id": "oil_purge_cmd",
+      "category": "engine",
+      "tr": "Komut Edilme / Yakıt Kaldırma (Mode 01 PID 4E)",
+      "de": "Befehlsausgabe / Kraftstoffabsaugung (Mode 01 PID 4E)",
+      "mode": "01 4E",
+      "eval": "mode_data",
+      "weight": 1,
+      "demo_ok": true,
+      "demo_detail_tr": "Komut 01 4E yanıtı geldi (4E verisi mevcut).",
+      "demo_detail_de": "Befehl 01 4E antwortet (4E-Daten vorhanden)."
+    },
+    {
+      "id": "throttle_position",
+      "category": "engine",
+      "tr": "Enjeksiyon Oranı / Yüzey Değişken (Mode 01 PID 4D)",
+      "de": "Einspritzwert / Vartekommand (Mode 01 PID 4D)",
+      "mode": "01 4D",
+      "eval": "mode_data",
+      "weight": 1,
+      "demo_ok": true,
+      "demo_detail_tr": "Oran verisi okundu (4D verisi mevcut).",
+      "demo_detail_de": "Wertdaten vorhanden (4D-Daten vorhanden)."
+    },
+    {
       "id": "misfire_monitor",
       "category": "engine",
       "tr": "Ateşleme / misfire izleyici (Mode 06)",

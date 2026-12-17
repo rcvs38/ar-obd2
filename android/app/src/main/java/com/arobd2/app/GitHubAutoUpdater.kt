@@ -93,8 +93,14 @@ object GitHubAutoUpdater {
     /**
      * APK'yı arka planda indirir ve paket yükleyiciye yönlendirir.
      * Android 7+ için Uri.fromFile() yasak olduğundan FileProvider URI'si kullanılır.
+     * İlerleme için progress callback: (downloadedBytes, totalBytes) -> Unit
      */
-    fun downloadAndInstall(context: Context, url: String, onResult: (Boolean) -> Unit = {}) {
+    fun downloadAndInstall(
+        context: Context,
+        url: String,
+        onProgress: ((Long, Long) -> Unit)? = null,
+        onResult: (Boolean) -> Unit = {}
+    ) {
         CoroutineScope(Dispatchers.IO).launch {
             var ok = false
             try {
@@ -104,10 +110,22 @@ object GitHubAutoUpdater {
                 conn.connectTimeout = 20000
                 conn.readTimeout = 20000
                 conn.instanceFollowRedirects = true
+                val totalBytes = conn.contentLengthLong
+                val minApkSize = 100_000L
                 conn.inputStream.use { input ->
-                    file.outputStream().use { output -> input.copyTo(output, 262144) }
+                    file.outputStream().use { output ->
+                        val buffer = ByteArray(262144)
+                        var downloaded = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            onProgress?.let { withContext(Dispatchers.Main) { it(downloaded, if (totalBytes > 0) totalBytes else 0L) } }
+                        }
+                    }
                 }
-                if (file.length() < 100_000L) throw IllegalStateException("İndirilen APK geçersiz")
+                if (file.length() < minApkSize) throw IllegalStateException("İndirilen APK geçersiz (boyut: ${file.length()} bytes)")
                 val uri = androidx.core.content.FileProvider.getUriForFile(
                     context.applicationContext,
                     "${context.packageName}.fileprovider",

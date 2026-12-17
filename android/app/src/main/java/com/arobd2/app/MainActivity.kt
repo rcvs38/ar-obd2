@@ -44,7 +44,7 @@ import com.arobd2.app.data.obdb.ObdbRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisor.SupervisorJob
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * MainActivity.kt — AR-OBD2 v2.0.0 ana kabuk.
@@ -184,6 +184,9 @@ fun AROBD2App() {
     // v3.3.0 — Canlı Otomatik Arıza Bekçisi & Çözüm Merkezi (ConnectionWatchdog)
     var activeAlert by remember { mutableStateOf<ConnectionWatchdog.AlertBannerData?>(null) }
     val watchdogScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    val onAlertBanner: (ConnectionWatchdog.AlertBannerData) -> Unit = { data ->
+        if (data.severity == ConnectionWatchdog.Severity.CRITICAL || data.severity == ConnectionWatchdog.Severity.WARNING) activeAlert = data
+    }
     val watchdog = remember {
         ConnectionWatchdog(
             context,
@@ -210,9 +213,7 @@ fun AROBD2App() {
                     )
                 )
             },
-            onAlertBanner = { data ->
-                if (data.severity == ConnectionWatchdog.Severity.CRITICAL || data.severity == ConnectionWatchdog.Severity.WARNING) activeAlert = data
-            },
+            onAlertBanner = onAlertBanner,
         )
     }
     LaunchedEffect(elmConnected, ecuConnected) {

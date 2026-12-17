@@ -1,5 +1,7 @@
 ﻿package com.arobd2.app
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -570,6 +572,7 @@ fun AccelerationScreen(onBack: () -> Unit) {
 // ===========================================================================
 @Composable
 fun DataLoggerScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
     var logging by remember { mutableStateOf(false) }
     var count by remember { mutableStateOf(0) }
     val rows = remember { mutableStateListOf<String>() }
@@ -614,8 +617,43 @@ fun DataLoggerScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            Spacer(Modifier.height(8.dp))
+            // Multi-line graph (speed / rpm / voltage)
+            val speedVals = rows.mapNotNull { r -> r.split(";").getOrNull(1)?.toDoubleOrNull() }
+            val rpmVals = rows.mapNotNull { r -> r.split(";").getOrNull(2)?.toDoubleOrNull() }
+            val voltVals = rows.mapNotNull { r -> r.split(";").getOrNull(4)?.toDoubleOrNull() }
+            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.panel)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("📈 " + L8("Kayıt Grafiği (Hız, Devir, Volt)", "Aufzeichnungsverlauf (Geschwindigkeit, Drehzahl, Spannung)").get(),
+                        color = CockpitColors.txt, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Spacer(Modifier.height(4.dp))
+                    if (speedVals.size >= 2) {
+                        Sparkline(speedVals.map { it.toFloat() }, modifier = Modifier.fillMaxWidth().height(40.dp))
+                    }
+                    if (rpmVals.size >= 2) {
+                        Sparkline(rpmVals.map { it.toFloat() }, modifier = Modifier.fillMaxWidth().height(40.dp))
+                    }
+                    if (voltVals.size >= 2) {
+                        Sparkline(voltVals.map { it.toFloat() }, modifier = Modifier.fillMaxWidth().height(40.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { shareCsv(context, rows.toList()) }, contentPadding = PaddingValues(horizontal = 16.dp)) {
+                Text(L8("CSV Dışa Aktar", "CSV Exportieren").get(), fontSize = 11.sp)
+            }
         }
     }
+}
+
+private fun shareCsv(context: Context, rows: List<String>) {
+    val csv = rows.joinToString("\n")
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/csv"
+        putExtra(Intent.EXTRA_SUBJECT, "AR-OBD2 Veri Logu")
+        putExtra(Intent.EXTRA_TEXT, csv)
+    }
+    context.startActivity(Intent.createChooser(intent, "Paylaş"))
 }
 
 // ===========================================================================

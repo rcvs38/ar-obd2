@@ -56,6 +56,13 @@ fun ObdbLiveDashboardScreen(
     var pickerQuery by remember { mutableStateOf("") }
     var sourceFilter by remember { mutableStateOf("Tümü") }
     var categoryFilter by remember { mutableStateOf("Tümü") }
+    // v3.3.0 — Kadran/Sayaç/Mini Grafik görünüm seçici
+    var viewMode by remember { mutableStateOf("Kadran") }
+    // v3.3.0 — Kullanıcı ayarlı Alt/Üst Alarm eşikleri (sensor key → (low, high))
+    var alarmSettings by remember { mutableStateOf<Map<String, Pair<Double?, Double?>>>(emptyMap()) }
+    var alarmDialogKey by remember { mutableStateOf<String?>(null) }
+    var alarmLowInput by remember { mutableStateOf("") }
+    var alarmHighInput by remember { mutableStateOf("") }
 
     LaunchedEffect(vehicleName) {
         ObdbRepository.ensureIndex(context)
@@ -192,6 +199,75 @@ fun ObdbLiveDashboardScreen(
                 }
             }
 
+            // v3.3.0 — Kadran/Sayaç/Mini Grafik görünüm seçici + Alarm eşiği
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Görünüm:", color = CockpitColors.sub, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                listOf("Kadran", "Sayaç", "Mini Grafik").forEach { vm ->
+                    FilterChip(
+                        selected = viewMode == vm,
+                        onClick = { viewMode = vm },
+                        label = { Text(vm, fontSize = 9.sp) },
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                OutlinedButton(onClick = {
+                    val first = selectedItems.firstOrNull()
+                    if (first != null) {
+                        val cur = alarmSettings[first.key]
+                        alarmLowInput = cur?.first?.toString() ?: ""
+                        alarmHighInput = cur?.second?.toString() ?: ""
+                        alarmDialogKey = first.key
+                    }
+                }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text("⚙️ Alarm Eşiği", fontSize = 9.sp)
+                }
+            }
+
+            // v3.3.0 — Kullanıcı ayarlı Alt/Üst Alarm eşiği diyaloğu
+            if (alarmDialogKey != null) {
+                val alarmSensor = selectedItems.firstOrNull { it.key == alarmDialogKey }
+                if (alarmSensor != null) {
+                    AlertDialog(
+                        onDismissRequest = { alarmDialogKey = null },
+                        title = { Text("Alarm Eşiği Ayarla · ${alarmSensor.name}", fontSize = 14.sp) },
+                        text = {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = alarmLowInput,
+                                    onValueChange = { alarmLowInput = it },
+                                    label = { Text("Alt eşik (boş = yok)", fontSize = 11.sp) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = alarmHighInput,
+                                    onValueChange = { alarmHighInput = it },
+                                    label = { Text("Üst eşik (boş = yok)", fontSize = 11.sp) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text("Not: Eşik aşılınca kart kırmızı uyarı gösterir.", fontSize = 10.sp, color = CockpitColors.sub)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val low = alarmLowInput.toDoubleOrNull()
+                                val high = alarmHighInput.toDoubleOrNull()
+                                val newMap = alarmSettings.toMutableMap()
+                                newMap[alarmSensor.key] = Pair(low, high)
+                                alarmSettings = newMap
+                                alarmDialogKey = null
+                            }) { Text("Kaydet", fontWeight = FontWeight.Bold) }
+                        },
+                        dismissButton = { TextButton(onClick = { alarmDialogKey = null }) { Text("Vazgeç") } }
+                    )
+                } else {
+                    alarmDialogKey = null
+                }
+            }
+
             if (loading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -219,7 +295,8 @@ fun ObdbLiveDashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(selectedItems, key = { it.key }) { sensor ->
-                        ObdbGaugeCard(sensor, values[sensor.key], errors[sensor.key])
+                        val al = alarmSettings[sensor.key]
+                        ObdbGaugeCard(sensor, values[sensor.key], errors[sensor.key], viewMode, al?.first, al?.second)
                     }
                 }
             }
@@ -310,7 +387,14 @@ fun ObdbLiveDashboardScreen(
 }
 
 @Composable
-private fun ObdbGaugeCard(item: ObdbSensorItem, value: Double?, error: String?) {
+private fun ObdbGaugeCard(
+    item: ObdbSensorItem,
+    value: Double?,
+    error: String?,
+    viewMode: String = "Kadran",
+    alarmLow: Double? = null,
+    alarmHigh: Double? = null,
+) {
     val min = item.min ?: 0.0
     val max = item.max ?: (value?.let { if (it > 0) it * 1.25 else 1.0 } ?: 1.0)
     val range = max - min
@@ -318,10 +402,16 @@ private fun ObdbGaugeCard(item: ObdbSensorItem, value: Double?, error: String?) 
     val numberText = value?.let { ObdbSignalParser.formatNumber(it) } ?: "—"
     val unitText = ObdbSignalParser.unitLabel(item.unit)
 
+    // v3.3.0 — Kullanıcı ayarlı Alt/Üst alarm eşikleri
+    val isLowAlarm = value != null && alarmLow != null && value < alarmLow
+    val isHighAlarm = value != null && alarmHigh != null && value > alarmHigh
+    val alarm = if (isLowAlarm) "🔴 ALT" else if (isHighAlarm) "🔴 ÜST" else null
+    val borderColor = if (isLowAlarm || isHighAlarm) CockpitColors.ledRed else CockpitColors.line
+
     Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = CockpitColors.card),
-        border = androidx.compose.foundation.BorderStroke(1.dp, CockpitColors.line),
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
     ) {
         Column(Modifier.fillMaxWidth().padding(10.dp)) {
             Text(item.name, color = CockpitColors.txt, fontSize = 11.sp,
@@ -333,12 +423,30 @@ private fun ObdbGaugeCard(item: ObdbSensorItem, value: Double?, error: String?) 
                 Text(unitText, color = CockpitColors.sub, fontSize = 10.sp)
             }
             Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(6.dp),
-                color = CockpitColors.header,
-                trackColor = CockpitColors.line,
-            )
+            when (viewMode) {
+                "Sayaç" -> { /* sadece sayı */ }
+                "Mini Grafik" -> {
+                    Box(
+                        Modifier.fillMaxWidth().height(8.dp)
+                            .background(CockpitColors.line)
+                    ) {
+                        if (value != null) {
+                            Box(
+                                Modifier.fillMaxWidth(progress).height(8.dp)
+                                    .background(if (isLowAlarm || isHighAlarm) CockpitColors.ledRed else CockpitColors.header)
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = if (isLowAlarm || isHighAlarm) CockpitColors.ledRed else CockpitColors.header,
+                        trackColor = CockpitColors.line,
+                    )
+                }
+            }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(ObdbSignalParser.formatNumber(min), color = CockpitColors.sub, fontSize = 9.sp)
@@ -348,6 +456,10 @@ private fun ObdbGaugeCard(item: ObdbSensorItem, value: Double?, error: String?) 
                     fontSize = 9.sp, maxLines = 1,
                 )
                 Text(ObdbSignalParser.formatNumber(max), color = CockpitColors.sub, fontSize = 9.sp)
+            }
+            if (alarm != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(alarm, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = CockpitColors.ledRed)
             }
         }
     }

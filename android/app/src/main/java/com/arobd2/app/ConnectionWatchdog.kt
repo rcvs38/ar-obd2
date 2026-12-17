@@ -9,6 +9,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val CHECK_INTERVAL_MS = 4000L
+
 /**
  * ConnectionWatchdog v3.3.0 - Canlı Otomatik Arıza Bekçisi & Çözüm Merkezi
  *
@@ -94,7 +96,7 @@ class ConnectionWatchdog(
                             onAction = { /* Detay ekranı açılacak */ }
                         ))
                     }
-                    lastActiveDtcs = fs.activeDtcs.toMutableList()
+                    lastActiveDtcs = fs.activeDtcs.toMutableSet()
                 }
                 val newPending = fs.pendingDtcs - lastPendingDtcs
                 if (newPending.isNotEmpty()) {
@@ -110,7 +112,7 @@ class ConnectionWatchdog(
                             onAction = { /* Detay ekranı açılacak */ }
                         ))
                     }
-                    lastPendingDtcs = fs.pendingDtcs.toMutableList()
+                    lastPendingDtcs = fs.pendingDtcs.toMutableSet()
                 }
                 // Eski DTC'ler silindiyse temizle
                 if (fs.activeDtcs.isEmpty()) lastActiveDtcs.clear()

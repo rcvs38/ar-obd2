@@ -245,6 +245,11 @@ object PurchaseCheckRepo {
                 res(!bad, if (bad) "Misfire/monitor kaydı var." else "Misfire kaydı temiz.",
                     if (bad) "Misfire-/Monitor-Eintrag vorhanden." else "Misfire sauber.")
             }
+            "mode_data" -> {
+                val ok = !noData
+                res(ok, if (ok) "Mod ${d.mode} verisi geldi (PID verisi mevcut)." else "Mod verisi yok.",
+                    if (ok) "Mod ${d.mode} Daten vorhanden." else "Keine Mod-Daten.")
+            }
             else -> res(true, raw.take(60), raw.take(60))
         }
     }

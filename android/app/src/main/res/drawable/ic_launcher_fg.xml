@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive ikon ön planı: 3D AR-OBD2 logosu (turkuaz zemin + 3D AR / SUV / OBD2) -->
+<!-- Adaptive ikon ön planı: 3D AR-OBD2 logosu.
+     Logo güvenli alana sığdırıp ortalanıyor: %18 inset her taraftan → içerik %64 ölçekte,
+     merkezde (Samsung One UI ana ekranında "AR-OBD2" yazısı yanlardan kırılmaz).
+     <inset> %62-65 aralığında ölçeklendirme sağlar (100 - 2*18 = 64). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:gravity="fill">
-        <bitmap android:gravity="fill" android:src="@drawable/ar_logo" />
+    <item android:inset="18%">
+        <bitmap android:gravity="center" android:src="@drawable/ar_logo" />
     </item>
 </layer-list>

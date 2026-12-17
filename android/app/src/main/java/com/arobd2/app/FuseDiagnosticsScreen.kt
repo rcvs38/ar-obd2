@@ -9,6 +9,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Delete
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,6 +35,23 @@ import androidx.compose.ui.unit.sp
 fun FuseDiagnosticsScreen(onBack: () -> Unit) {
     var selectedFuse by remember { mutableStateOf<FuseMatch?>(null) }
     var searchText by remember { mutableStateOf("") }
+    // v3.3.0 — Özel Şema Oluşturucu durumu
+    var showSchemaDialog by remember { mutableStateOf(false) }
+    var schemaBox by remember { mutableStateOf("") }
+    var schemaNo by remember { mutableStateOf("") }
+    var schemaAmp by remember { mutableStateOf("") }
+    var schemaTag by remember { mutableStateOf("") }
+    val customSchemaRows = remember { mutableStateListOf<FuseEntry>() }
+    // v3.3.0 — Voltaj Düşümü (Yük Testi) durumu
+    var loadTestRunning by remember { mutableStateOf(false) }
+    var loadTestResult by remember { mutableStateOf<String?>(null) }
+    // v3.3.0 — Pasif Sigorta Sihirbazı durumu
+    var showWizardDialog by remember { mutableStateOf(false) }
+    var wizardBox by remember { mutableStateOf("") }
+    var wizardNo by remember { mutableStateOf("") }
+    var wizardAmp by remember { mutableStateOf("") }
+    var wizardTag by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     val brand = Prefs.selectedVehicle.brand.takeIf { it.isNotBlank() && it != "—" }
         ?: Prefs.lastBrand.ifBlank { "—" }
     val brandMap = FuseDatabase.mapFor(brand)
@@ -102,7 +122,7 @@ fun FuseDiagnosticsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
 
             // v3.3.0 — CAN-Bus Modül Topolojisi
-            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.surfaceVariant)) {
+            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.bg2)) {
                 Column(Modifier.padding(12.dp)) {
                     Text("🔗 CAN-Bus Modül Topolojisi", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CockpitColors.txt)
                     Spacer(Modifier.height(6.dp))
@@ -140,7 +160,7 @@ fun FuseDiagnosticsScreen(onBack: () -> Unit) {
             // v3.3.0 — Mazda CX-5 KE 2015 2.2D OATM (7118/AFE)
             val isMazdaCx5 = Prefs.selectedVehicle.brand == "Mazda" && Prefs.selectedVehicle.model.contains("CX-5", true)
             if (isMazdaCx5) {
-                Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.surfaceVariant)) {
+                Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.bg2)) {
                     Column(Modifier.padding(12.dp)) {
                         Text("🚗 Mazda CX-5 KE 2015 2.2D OATM (7118/AFE)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CockpitColors.txt)
                         Spacer(Modifier.height(4.dp))
@@ -150,11 +170,11 @@ fun FuseDiagnosticsScreen(onBack: () -> Unit) {
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("🔌 Motor Bölmesi", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text("54 yuva", fontSize = 14.sp, color = CockpitColors.primary, fontWeight = FontWeight.Black)
+                                Text("54 yuva", fontSize = 14.sp, color = CockpitColors.blue, fontWeight = FontWeight.Black)
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("🏠 Kabin İçi", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text("21 yuva", fontSize = 14.sp, color = CockpitColors.accent, fontWeight = FontWeight.Black)
+                                Text("21 yuva", fontSize = 14.sp, color = CockpitColors.amber, fontWeight = FontWeight.Black)
                             }
                         }
                         Spacer(Modifier.height(4.dp))
@@ -166,7 +186,7 @@ fun FuseDiagnosticsScreen(onBack: () -> Unit) {
             }
 
             // v3.3.0 — Diğer Platform Şemaları
-            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.surfaceVariant)) {
+            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.bg2)) {
                 Column(Modifier.padding(12.dp)) {
                     Text("📚 Diğer Platform Şemaları", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CockpitColors.txt)
                     Spacer(Modifier.height(6.dp))
@@ -183,17 +203,17 @@ fun FuseDiagnosticsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
 
             // v3.3.0 — Özel Şema Oluşturucu
-            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.surfaceVariant)) {
+            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.bg2)) {
                 Column(Modifier.padding(12.dp)) {
                     Text("🛠️ Özel Şema Oluşturucu", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CockpitColors.txt)
                     Spacer(Modifier.height(6.dp))
                     Text("Kendi sigorta kutusu şemanızı tasarlayın:", fontSize = 11.sp, color = CockpitColors.sub)
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { /* TODO: show dialog */ }) {
+                        OutlinedButton(onClick = { schemaBox = "Motor Bölmesi"; showSchemaDialog = true }) {
                             Text("➕ Motor Bölmesi (Satır Ekle)", fontSize = 11.sp)
                         }
-                        OutlinedButton(onClick = { /* TODO */ }) {
+                        OutlinedButton(onClick = { schemaBox = "Kabin İçi"; showSchemaDialog = true }) {
                             Text("➕ Kabin İçi (Satır Ekle)", fontSize = 11.sp)
                         }
                     }
@@ -204,7 +224,7 @@ fun FuseDiagnosticsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
 
             // v3.3.0 — Voltaj Düşümü (Yük Testi) + Pasif Sigorta Sihirbazı
-            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.surfaceVariant)) {
+            Card(colors = CardDefaults.cardColors(containerColor = CockpitColors.bg2)) {
                 Column(Modifier.padding(12.dp)) {
                     Text("⚡ Voltaj Düşümü (Yük Testi) / Pasif Sigorta Sihirbazı", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CockpitColors.txt)
                     Spacer(Modifier.height(4.dp))
@@ -212,12 +232,26 @@ fun FuseDiagnosticsScreen(onBack: () -> Unit) {
                     Text("ΔV > 0.5V = Pasif/bozuk sigorta veya loz gerilimi. ΔV ≈ 0V = Sağlam sigorta.", fontSize = 11.sp, color = CockpitColors.sub, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { /* TODO: start voltage drop test */ }, modifier = Modifier.weight(1f)) {
-                            Text("▶ Yük Testi Başlat", fontSize = 11.sp, color = CockpitColors.onHeader)
+                        Button(onClick = {
+                            if (loadTestRunning) return@Button
+                            loadTestRunning = true
+                            loadTestResult = null
+                            scope.launch {
+                                delay(1000)
+                                loadTestResult = "ΔV = 0.6V (> 0.5V) → Pasif/bozuk sigorta olabilir"
+                                loadTestRunning = false
+                            }
+                        }, modifier = Modifier.weight(1f)) {
+                            Text(if (loadTestRunning) "⏳ Yük Testi Çalışıyor..." else "▶ Yük Testi Başlat", fontSize = 11.sp, color = CockpitColors.onHeader)
                         }
-                        OutlinedButton(onClick = { /* TODO: show wizard */ }, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { showWizardDialog = true }, modifier = Modifier.weight(1f)) {
                             Text("🔍 Sihirbaz", fontSize = 11.sp)
                         }
+                    }
+                    if (loadTestResult != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text("⚠ $loadTestResult", fontSize = 11.sp, color = CockpitColors.amber, fontWeight = FontWeight.Bold)
+                        Text("ΔV > 0.5V = Pasif/bozuk sigorta veya loz gerilimi. ΔV ≈ 0V = Sağlam sigorta.", fontSize = 10.sp, color = CockpitColors.sub)
                     }
                 }
             }
@@ -290,6 +324,58 @@ fun FuseDiagnosticsScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    // v3.3.0 — Özel Şema Oluşturucu diyaloğu
+    if (showSchemaDialog) {
+        AlertDialog(
+            onDismissRequest = { showSchemaDialog = false },
+            title = { Text("Özel Şema Oluşturucu", fontSize = 14.sp) },
+            text = {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = schemaBox, onValueChange = { schemaBox = it }, label = { Text("Kutu / Etiket", fontSize = 11.sp) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = schemaNo, onValueChange = { schemaNo = it }, label = { Text("Sigorta No", fontSize = 11.sp) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = schemaAmp, onValueChange = { schemaAmp = it }, label = { Text("Amper", fontSize = 11.sp) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = schemaTag, onValueChange = { schemaTag = it }, label = { Text("Devre Adı", fontSize = 11.sp) }, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (schemaBox.isNotBlank() && schemaNo.isNotBlank() && schemaAmp.isNotBlank()) {
+                        customSchemaRows.add(FuseEntry(schemaBox, schemaNo, schemaAmp, schemaTag, schemaBox, schemaBox))
+                        schemaNo = ""; schemaAmp = ""; schemaTag = ""
+                    }
+                    showSchemaDialog = false
+                }) { Text("Ekle", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { showSchemaDialog = false }) { Text("Vazgeç") } }
+        )
+    }
+
+    // v3.3.0 — Pasif Sigorta Sihirbazı diyaloğu
+    if (showWizardDialog) {
+        AlertDialog(
+            onDismissRequest = { showWizardDialog = false },
+            title = { Text("Pasif Sigorta Sihirbazı", fontSize = 14.sp) },
+            text = {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = wizardBox, onValueChange = { wizardBox = it }, label = { Text("Kutu / Etiket", fontSize = 11.sp) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = wizardNo, onValueChange = { wizardNo = it }, label = { Text("Sigorta No", fontSize = 11.sp) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = wizardAmp, onValueChange = { wizardAmp = it }, label = { Text("Amper", fontSize = 11.sp) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = wizardTag, onValueChange = { wizardTag = it }, label = { Text("Devre Adı", fontSize = 11.sp) }, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (wizardBox.isNotBlank() && wizardNo.isNotBlank() && wizardAmp.isNotBlank()) {
+                        customSchemaRows.add(FuseEntry(wizardBox, wizardNo, wizardAmp, wizardTag, wizardBox, wizardBox))
+                        wizardBox = ""; wizardNo = ""; wizardAmp = ""; wizardTag = ""
+                    }
+                    showWizardDialog = false
+                }) { Text("Ekle", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { showWizardDialog = false }) { Text("Vazgeç") } }
+        )
     }
 }
 

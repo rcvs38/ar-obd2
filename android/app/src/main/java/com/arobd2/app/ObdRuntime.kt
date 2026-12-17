@@ -561,7 +561,7 @@ object ObdRuntime {
         val mgr = manager ?: return FaultStatus(milOn = false, dtcCount = 0, activeDtcs = emptyList(), pendingDtcs = emptyList())
         if (!mgr.initDone || mgr.pollingPaused) return FaultStatus(milOn = false, dtcCount = 0, activeDtcs = emptyList(), pendingDtcs = emptyList())
         val resp = try {
-            queryObd("01", "01", "7E0")
+            mgr.queryObd("01", "01", "7E0")
         } catch (_: Exception) {
             return FaultStatus(milOn = false, dtcCount = 0, activeDtcs = emptyList(), pendingDtcs = emptyList())
         }
