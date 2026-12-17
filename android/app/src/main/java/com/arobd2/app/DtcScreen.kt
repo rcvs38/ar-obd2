@@ -437,7 +437,7 @@ private fun DtcDetailDialog(code: String, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var onlineText by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    var onlineMsg by remember { mutableStateOf("")
+    var onlineMsg by remember { mutableStateOf("") }
 
     fun openUrl(url: String) {
         runCatching {

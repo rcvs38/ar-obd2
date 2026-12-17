@@ -90,26 +90,40 @@ object GitHubAutoUpdater {
         return 0
     }
 
-    /** APK'yı indirir ve paket yükleyiciye yönlendirir. */
-    fun downloadAndInstall(context: Context, url: String): Boolean {
-        return try {
-            val file = File(context.cacheDir, "AR-OBD2-update.apk")
-            val conn = URL(url).openConnection() as HttpURLConnection
-            conn.connectTimeout = 15000
-            conn.readTimeout = 15000
-            conn.inputStream.use { input ->
-                file.outputStream().use { output -> input.copyTo(output, 262144) }
+    /**
+     * APK'yı arka planda indirir ve paket yükleyiciye yönlendirir.
+     * Android 7+ için Uri.fromFile() yasak olduğundan FileProvider URI'si kullanılır.
+     */
+    fun downloadAndInstall(context: Context, url: String, onResult: (Boolean) -> Unit = {}) {
+        CoroutineScope(Dispatchers.IO).launch {
+            var ok = false
+            try {
+                val file = File(context.cacheDir, "AR-OBD2-update.apk")
+                if (file.exists()) file.delete()
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.connectTimeout = 20000
+                conn.readTimeout = 20000
+                conn.instanceFollowRedirects = true
+                conn.inputStream.use { input ->
+                    file.outputStream().use { output -> input.copyTo(output, 262144) }
+                }
+                if (file.length() < 100_000L) throw IllegalStateException("İndirilen APK geçersiz")
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    context.applicationContext,
+                    "${context.packageName}.fileprovider",
+                    file,
+                )
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                withContext(Dispatchers.Main) { context.startActivity(intent) }
+                ok = true
+            } catch (e: Exception) {
+                Log.e(TAG, "İndirme/kurulum hatası", e)
             }
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(Uri.fromFile(file), "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(intent)
-            true
-        } catch (e: Exception) {
-            Log.e(TAG, "İndirme hatası", e)
-            false
+            withContext(Dispatchers.Main) { onResult(ok) }
         }
     }
 

@@ -26,6 +26,7 @@ object CockpitColors {
     val bg get() = p.background
     val bg2 get() = p.surfaceVariant
     val panel get() = p.surface
+    val panel2 get() = p.surfaceVariant  // Diğer dosyalar için gerekli
     val card get() = p.surface
     val line get() = p.border
     val txt get() = p.textPrimary
@@ -33,6 +34,7 @@ object CockpitColors {
     val acc get() = p.warning
     val green get() = p.success
     val amber get() = p.primary
+    val orange get() = p.primary  // Diğer dosyalar için gerekli
     val blue get() = p.secondary
     val header get() = p.header
     val onHeader get() = p.onHeader

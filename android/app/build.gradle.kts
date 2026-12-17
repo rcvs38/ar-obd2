@@ -11,9 +11,9 @@ android {
 
     defaultConfig {
         applicationId = "com.arobd2.app"
-        // v3.2.0 Smart Live Cockpit & Instant Repair Edition
-        versionCode = 44
-        versionName = "3.2.0"
+        // v3.2.1 — ELM327/ECU handshake düzeltmesi + güncelleme altyapısı
+        versionCode = 45
+        versionName = "3.2.1"
         minSdk = 26
         targetSdk = 35
         vectorDrawables { useSupportLibrary = true }

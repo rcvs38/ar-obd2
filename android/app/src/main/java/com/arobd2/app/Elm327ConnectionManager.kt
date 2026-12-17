@@ -25,12 +25,16 @@ import java.util.UUID
 /**
  * Elm327ConnectionManager.kt — GERÇEK ELM327 bağlantı motoru (USB / Bluetooth / Wi-Fi).
  *
- * v2.8.0:
- *  • Demo veri üreticisi tamamen kaldırıldı. Demo seçilirse bağlantı reddedilir.
- *  • Gerçek başlatma dizisi: ATZ, ATE0, ATL0, ATS0, ATH1, ATSP0
- *  • ISO-TP / CAN yanıt çözümlemesi: 7E8 04 41 0C 1F 40 → RPM = 2000
- *  • Mode 01/03/07/0A/09, Mode 22 UDS, ATRV, ATI, ATDP, ATSH desteği
- *  • Sensör desteklenmiyorsa Double.NaN döner; ekran "Veri Yok / N/A" gösterir.
+ * v2.8.1 — ELM327 → ECU el sıkışma düzeltmesi:
+ *  • ATZ sonrası '>' gelene kadar 4 sn beklenir (klon v2.1 yavaş açılır).
+ *  • ATL0 / ATS0 gibi klonların desteklemediği komutlar "en iyi çaba" ile gönderilir;
+ *    '?' veya ERROR dönse bile akış bozulmaz. ATS0 ayrıca boşlukları kapattığı için
+ *    yanıt ayrıştırıcıyı bozuyordu → yerine ATS1 (boşluklar açık) kullanılır.
+ *  • ATSP0 "SEARCHING..." aşaması 8 sn'ye kadar beklenir. ECU yanıt yoksa
+ *    ATSP6 → ATSP3 → ATSP4 → ATSP5 sırayla denenir.
+ *  • 0100 el sıkışması gerçek "41 00" / 7E8 yanıtı aranarak doğrulanır.
+ *  • Satır sonu '\r' korunur; okuma '>' görüldüğünde erken sonlanır.
+ *  • Demo veri üreticisi YOKTUR; desteklenmeyen sensör Double.NaN döner.
  */
 enum class ConnectMode { USB, BLUETOOTH, WIFI, DEMO }
 
@@ -52,7 +56,18 @@ class Elm327ConnectionManager(
 ) {
     companion object {
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-        val INIT_SEQ = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH1", "ATSP0")
+
+        /** Klon ELM327 v2.1'in de güvenle desteklediği çekirdek komutlar. */
+        val INIT_SEQ = listOf("ATZ", "ATE0", "ATH1")
+
+        /** Desteklenmeyebilir; hata dönerse sessizce yok sayılır, akış devam eder. */
+        val OPTIONAL_INIT = listOf("ATL0", "ATS1")
+
+        /** ATSP0 başarısız olursa sırayla denenecek protokoller. */
+        val FALLBACK_PROTOCOLS = listOf("ATSP6", "ATSP3", "ATSP4", "ATSP5")
+
+        const val BOOT_TIMEOUT_MS = 4000L
+        const val SEARCH_TIMEOUT_MS = 8000L
     }
 
     private var scope: CoroutineScope? = null
@@ -78,6 +93,11 @@ class Elm327ConnectionManager(
     @Volatile var ecuOnline: Boolean = false
     @Volatile var lastVoltage: Double = Double.NaN
     @Volatile var pollingPaused: Boolean = false
+    @Volatile var initLog: String = ""
+
+    private fun note(line: String) {
+        initLog = (initLog + "\n" + line).takeLast(1500).trimStart('\n')
+    }
 
     fun start() {
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -194,29 +214,90 @@ class Elm327ConnectionManager(
     private suspend fun initElm() {
         initDone = false
         ecuOnline = false
+        initLog = ""
+
+        // 1) ATZ — klon v2.1 adaptörler 2-3 sn'de açılır. '>' gelene kadar bekle.
         write("ATZ")
-        delay(1200)
-        readUntil(1200)
-        for (cmd in INIT_SEQ.drop(1)) {
-            write(cmd)
-            delay(120)
-            readUntil(350)
+        var boot = readUntil(BOOT_TIMEOUT_MS, stopOnPrompt = true, stripPrompt = false)
+        if (!boot.contains(">")) {
+            delay(400)
+            boot += readUntil(2500, stopOnPrompt = true, stripPrompt = false)
         }
-        write("ATI")
-        delay(180)
-        adapterIdentity = cleanLine(readUntil(900))
-        write("ATDP")
-        delay(180)
-        protocolString = cleanLine(readUntil(900))
+        note("ATZ → ${cleanLine(boot).take(120)}")
+        onStatus(false, false, "ELM327 açılıyor… ${cleanLine(boot).take(80)}")
+
+        // 2) Çekirdek komutlar — kısa ama klonlar için yeterli timeout
+        for (cmd in INIT_SEQ.drop(1)) safeAt(cmd, 700)
+
+        // 3) Klon uyumsuz komutlar: '?' / ERROR dönerse akış bozulmaz
+        for (cmd in OPTIONAL_INIT) safeAt(cmd, 450)
+
+        // 4) Adaptör kimliği, protokol bilgisi ve voltaj (opsiyonel)
+        adapterIdentity = cleanLine(safeAt("ATI", 900))
+        protocolString = cleanLine(safeAt("ATDP", 900))
         lastVoltage = readVoltage()
-        // ECU pingi: 0100 gerçek yanıtı (41 00) veya 7E8 başlığı
-        val ping = queryRaw("0100", 1400)
-        ecuOnline = ping.contains("41 00", true) || ping.contains("41 0", true) ||
-            Regex("\\b7E[89A-F]\\b", RegexOption.IGNORE_CASE).containsMatchIn(ping)
+
+        // 5) Protokol seçimi: ATSP0 + SEARCHING..., gerekirse fallback
+        val selectedProtocol = establishProtocol()
+        protocolString = cleanLine(safeAt("ATDP", 900)).ifBlank { protocolString }
+
+        // 6) 0100 ECU el sıkışması — en az 3 deneme
+        var handshakeRaw = ""
+        for (attempt in 1..3) {
+            handshakeRaw = queryRaw("0100", 2400)
+            if (isEcuAlive(handshakeRaw)) break
+            delay(150)
+        }
+        ecuOnline = isEcuAlive(handshakeRaw)
+
         initDone = true
         val volt = if (lastVoltage.isNaN()) "N/A" else "%.1f V".format(lastVoltage)
+        note("Protokol: ${selectedProtocol.ifBlank { "-" }} · ECU: ${if (ecuOnline) "VAR" else "YOK"} · 0100: ${cleanLine(handshakeRaw).take(80)}")
         onStatus(true, ecuOnline,
-            "ELM: ${adapterIdentity.ifBlank { "?" }} · Protokol: ${protocolString.ifBlank { "?" }} · $volt")
+            "ELM: ${adapterIdentity.ifBlank { "?" }} · Protokol: ${protocolString.ifBlank { selectedProtocol.ifBlank { "?" } }} · $volt · ECU: ${if (ecuOnline) "✅" else "⚠ 0100 yanıt yok"}")
+    }
+
+    /** Komutu gönderir; desteklenmeyen komutlardan ('?' / ERROR) gelen hatayı yok sayar. */
+    private suspend fun safeAt(cmd: String, timeoutMs: Long): String {
+        write(cmd)
+        delay(60)
+        val raw = readUntil(timeoutMs, stopOnPrompt = true)
+        note("$cmd → ${cleanLine(raw).take(90)}")
+        return raw
+    }
+
+    /**
+     * ATSP0 ile otomatik protokol aramasını yürütür. "SEARCHING..." çıkışının
+     * tamamlanmasını bekler; ECU yanıtı yoksa alternatif protokolleri dener.
+     * @return seçilen protokol komutu (ör. "ATSP6") veya "".
+     */
+    private suspend fun establishProtocol(): String {
+        val auto = safeAt("ATSP0", SEARCH_TIMEOUT_MS)
+        note("ATSP0 → ${cleanLine(auto).take(120)}")
+        if (isEcuAlive(queryRaw("0100", 2400))) return "ATSP0 (auto)"
+
+        for (proto in FALLBACK_PROTOCOLS) {
+            val answer = safeAt(proto, 1200)
+            note("$proto → ${cleanLine(answer).take(90)}")
+            val ping = queryRaw("0100", 2000)
+            if (isEcuAlive(ping)) {
+                note("$proto ile ECU yanıtı alındı")
+                return proto
+            }
+        }
+        note("Hiçbir protokolde 0100 yanıtı alınamadı")
+        return ""
+    }
+
+    /** 0100 yanıtında gerçek ECU verisi olup olmadığını kontrol eder. */
+    private fun isEcuAlive(raw: String): Boolean {
+        if (raw.isBlank()) return false
+        val up = raw.replace(Regex("\\s+"), " ").uppercase(Locale.ROOT)
+        if (up.contains("NO DATA") || up.contains("UNABLE TO CONNECT") ||
+            up.contains("BUS INIT") || up.contains("ERROR")) return false
+        return Regex("41\\s+00").containsMatchIn(up) ||
+            Regex("\\b7E[89A-F]\\b").containsMatchIn(up) ||
+            Regex("\\b18DA[0-9A-F]{4}\\b").containsMatchIn(up)
     }
 
     private fun cleanLine(raw: String): String =
@@ -251,6 +332,42 @@ class Elm327ConnectionManager(
     }
 
     /**
+     * Boşluklu ("7E8 04 41 0C") ve boşluksuz ("7E804410C") ELM yanıtlarının
+     * ikisini de baytlara ayırır. Klon adaptörler ATS0'a rağmen boşluk
+     * göndermeyebilir; bu yardımcı iki biçimi de güvenle çözer.
+     */
+    private fun hexTokens(line: String): List<Int> {
+        val out = ArrayList<Int>()
+        line.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.forEach { piece ->
+            val t = piece.trim()
+            if (!t.all { it.isDigit() || it.uppercaseChar() in 'A'..'F' }) return@forEach
+            when {
+                t.length <= 2 -> t.toIntOrNull(16)?.let { out.add(it) }
+                // 4 bayt ISO-TP CAN kimliği: 18DAF110
+                t.length == 8 && t.startsWith("18DA", true) ->
+                    t.toIntOrNull(16)?.let { out.add(it) }
+                // 3 haneli CAN başlığı + baytlar: 7E804410C1F40
+                t.length >= 5 && t.substring(0, 3).toIntOrNull(16) in 0x700..0x7FF -> {
+                    out.add(t.substring(0, 3).toInt(16))
+                    var i = 3
+                    while (i + 1 < t.length) {
+                        out.add(t.substring(i, i + 2).toInt(16))
+                        i += 2
+                    }
+                }
+                t.length % 2 == 0 -> {
+                    var i = 0
+                    while (i < t.length) {
+                        out.add(t.substring(i, i + 2).toInt(16))
+                        i += 2
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    /**
      * Ham ELM yanıtından gerçek veri baytlarını çıkarır.
      * Örn: "7E8 04 41 0C 1F 40" → service=0x41, pid="0C", data=[0x1F,0x40]
      * Çok satırlı ve ISO-TP çoklu çerçeve yanıtlarını da tarar.
@@ -262,9 +379,7 @@ class Elm327ConnectionManager(
         val lines = raw.replace(">", "").split(Regex("[\\r\\n]+"))
         val all = mutableListOf<Int>()
         for (line in lines) {
-            val toks = line.trim().split(Regex("\\s+")).mapNotNull { t ->
-                t.trim().toIntOrNull(16)
-            }
+            val toks = hexTokens(line)
             if (toks.isEmpty()) continue
             var start = 0
             // CAN başlığını at: 7E8, 7E0, 7DF, 18DAF110 gibi
@@ -315,8 +430,8 @@ class Elm327ConnectionManager(
     suspend fun queryObd(mode: String, pid: String, header: String = ""): ObdResponse {
         if (header.isNotBlank()) {
             write("ATSH $header")
-            delay(50)
-            readUntil(200)
+            delay(60)
+            readUntil(400, stopOnPrompt = true)
         }
         val cmd = when {
             mode == "01" -> "01${pid.replace(" ", "")}"
@@ -326,8 +441,9 @@ class Elm327ConnectionManager(
             else -> if (pid.isBlank()) mode else "$mode ${pid.replace(" ", "")}"
         }
         write(cmd)
-        delay(120)
-        val raw = readUntil(if (mode == "09") 2600 else 1400)
+        delay(100)
+        // Yavaş ECU'lar için 2.2 sn; '>' görülürse erken döner.
+        val raw = readUntil(if (mode == "09") 3000 else 2200, stopOnPrompt = true)
         return parseObdResponse(raw, mode, pid)
     }
 
@@ -415,11 +531,11 @@ class Elm327ConnectionManager(
     /** Multi-ECU taraması: header yönlendirmesi ile modül var mı? */
     suspend fun probeModule(requestHeader: String, responseHeader: String): Boolean {
         write("ATSH $requestHeader")
-        delay(50)
-        readUntil(120)
+        delay(60)
+        readUntil(400, stopOnPrompt = true)
         write("0100")
-        delay(120)
-        val raw = readUntil(900)
+        delay(100)
+        val raw = readUntil(2200, stopOnPrompt = true)
         val up = raw.uppercase(Locale.ROOT)
         val responded = up.contains(responseHeader.uppercase(Locale.ROOT)) ||
             up.contains("41 00") || up.contains("50 01") || up.contains("62 F1") ||
@@ -459,7 +575,7 @@ class Elm327ConnectionManager(
         val out = ArrayList<Int>()
         val lines = raw.replace(">", "").split(Regex("[\\r\\n]+"))
         for (line in lines) {
-            var toks = line.trim().split(Regex("\\s+")).mapNotNull { it.toIntOrNull(16) }
+            var toks = hexTokens(line)
             if (toks.isEmpty()) continue
             if (toks[0] in 0x700..0x7FF || toks[0] in 0x18DA0000..0x18DAFFFF) toks = toks.drop(1)
             if (toks.size >= 2 && toks[0] in 0x10..0x1F) toks = toks.drop(2)
@@ -506,15 +622,20 @@ class Elm327ConnectionManager(
 
     suspend fun queryRaw(cmd: String, timeoutMs: Long = 1600): String {
         write(cmd)
-        delay(120)
-        return readUntil(timeoutMs)
+        delay(100)
+        // '>' gelir gelmez dön; SEARCHING... / çok satırlı yanıtlar kesilmesin.
+        return readUntil(timeoutMs, stopOnPrompt = true)
     }
 
-    private fun readUntil(timeoutMs: Long = 1200): String {
+    private fun readUntil(
+        timeoutMs: Long = 1200,
+        stopOnPrompt: Boolean = false,
+        stripPrompt: Boolean = true,
+    ): String {
         val ble = bleLink
-        if (ble != null) return ble.readBuffer(timeoutMs)
+        if (ble != null) return ble.readBuffer(timeoutMs, stripPrompt)
         val port = usbPort
-        if (port != null) return readUntilUsb(port, timeoutMs)
+        if (port != null) return readUntilUsb(port, timeoutMs, stopOnPrompt, stripPrompt)
         val inp = input ?: return ""
         val sb = StringBuilder()
         val start = System.currentTimeMillis()
@@ -524,18 +645,24 @@ class Elm327ConnectionManager(
                 if (avail > 0) {
                     val buf = ByteArray(avail)
                     val n = inp.read(buf, 0, avail)
-                    if (n > 0) sb.append(String(buf, 0, n))
+                    if (n > 0) {
+                        sb.append(String(buf, 0, n))
+                        if (stopOnPrompt && sb.indexOf('>') >= 0) break
+                    }
                 } else {
-                    Thread.sleep(20)
+                    Thread.sleep(15)
                 }
             }
         } catch (_: Exception) {}
-        return sb.toString().replace(">", "").replace("\r", "\n").trim()
+        val out = sb.toString().replace("\r", "\n").trim()
+        return if (stripPrompt) out.replace(">", "") else out
     }
 
     private fun readUntilUsb(
         port: com.hoho.android.usbserial.driver.UsbSerialPort,
         timeoutMs: Long,
+        stopOnPrompt: Boolean = false,
+        stripPrompt: Boolean = true,
     ): String {
         val sb = StringBuilder()
         val start = System.currentTimeMillis()
@@ -543,10 +670,14 @@ class Elm327ConnectionManager(
         try {
             while (System.currentTimeMillis() - start < timeoutMs) {
                 val n = port.read(buf, 100)
-                if (n > 0) sb.append(String(buf, 0, n)) else Thread.sleep(20)
+                if (n > 0) {
+                    sb.append(String(buf, 0, n))
+                    if (stopOnPrompt && sb.indexOf('>') >= 0) break
+                } else Thread.sleep(15)
             }
         } catch (_: Exception) {}
-        return sb.toString().replace(">", "").replace("\r", "\n").trim()
+        val out = sb.toString().replace("\r", "\n").trim()
+        return if (stripPrompt) out.replace(">", "") else out
     }
 
     private suspend fun runReadLoop() {
@@ -572,11 +703,19 @@ class Elm327ConnectionManager(
         val steps = mutableListOf<Pair<String, String>>()
         for (cmd in listOf("ATZ", "ATI", "ATE0", "ATSP0", "ATDP", "ATRV")) {
             write(cmd)
-            delay(if (cmd == "ATZ") 1200 else 260)
-            val answer = readUntil(if (cmd == "ATZ") 2200 else 900)
+            delay(if (cmd == "ATZ") 400 else 80)
+            val timeout = when (cmd) {
+                "ATZ" -> BOOT_TIMEOUT_MS
+                "ATSP0" -> SEARCH_TIMEOUT_MS   // SEARCHING... için yeterli süre
+                else -> 1200
+            }
+            val answer = readUntil(timeout, stopOnPrompt = true)
                 .replace("\n", " ").replace(Regex("\\s+"), " ").trim()
             steps.add(cmd to answer.ifBlank { "(yanıt yok / keine Antwort)" })
         }
+        // Gerçek ECU el sıkışması da test edilsin
+        val ping = queryRaw("0100", 2400)
+        steps.add("0100" to cleanLine(ping).ifBlank { "NO DATA" })
         return steps
     }
 
@@ -684,7 +823,7 @@ class BleLink(
         }
     }
 
-    fun readBuffer(timeoutMs: Long): String {
+    fun readBuffer(timeoutMs: Long, stripPrompt: Boolean = true): String {
         val sb = StringBuilder()
         val end = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < end) {
@@ -703,7 +842,8 @@ class BleLink(
                 inbox.setLength(0)
             }
         }
-        return sb.toString().replace(">", "").replace("\r", "\n").trim()
+        val out = sb.toString().replace("\r", "\n").trim()
+        return if (stripPrompt) out.replace(">", "") else out
     }
 
     fun close() {
