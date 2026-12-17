@@ -12,8 +12,8 @@ android {
     defaultConfig {
         applicationId = "com.arobd2.app"
         // v3.3.2 — WindowInsets çakışma düzeltmesi + sürüm etiketi
-        versionCode = 51
-        versionName = "3.3.4"
+        versionCode = 52
+        versionName = "3.3.5"
         minSdk = 26
         targetSdk = 35
         vectorDrawables { useSupportLibrary = true }
