@@ -42,6 +42,9 @@ object Prefs {
     var btIsBle by mutableStateOf(false)
     var usbDeviceId by mutableStateOf(-1)
     var usbBaud by mutableStateOf(0)
+    // v3.2.2 — OBDb v3 veri katmanı seçimleri
+    var obdbVehicleName by mutableStateOf("")
+    var obdbSelectedSensors by mutableStateOf<Set<String>>(emptySet())
 
     fun load(context: Context) {
         if (sp != null) return
@@ -69,6 +72,9 @@ object Prefs {
         btIsBle = p.getBoolean("bt_is_ble", false)
         usbDeviceId = p.getInt("usb_device_id", -1)
         usbBaud = p.getInt("usb_baud", 0)
+        obdbVehicleName = p.getString("obdb_vehicle", "") ?: ""
+        obdbSelectedSensors = (p.getString("obdb_sensors", "") ?: "")
+            .split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()
     }
 
     fun saveTheme(name: String) {
@@ -104,6 +110,17 @@ object Prefs {
     fun persistVehicleVin(vin: String) {
         vehicleVin = vin
         sp?.edit()?.putString("vehicle_vin", vin)?.apply()
+    }
+
+    /** OBDb araç seçimi kalıcı hafızaya yazılır (SharedPreferences). */
+    fun setObdbVehicle(name: String) {
+        obdbVehicleName = name
+        sp?.edit()?.putString("obdb_vehicle", name)?.apply()
+    }
+
+    fun setObdbSensors(keys: Set<String>) {
+        obdbSelectedSensors = keys
+        sp?.edit()?.putString("obdb_sensors", keys.sorted().joinToString(","))?.apply()
     }
 
     fun saveConnType(v: String) { connType = v; sp?.edit()?.putString("conn_type", v)?.apply() }

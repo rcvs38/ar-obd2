@@ -14,8 +14,12 @@ import android.content.Context
 import android.hardware.usb.UsbManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import com.arobd2.app.data.obdb.ObdbCommand
+import com.arobd2.app.data.obdb.ObdbRawResult
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
@@ -71,6 +75,8 @@ class Elm327ConnectionManager(
     }
 
     private var scope: CoroutineScope? = null
+    /** Tüm ELM komutları (canlı döngü, VIN, DTC ve OBDb kuyruğu) tek sıraya girer. */
+    private val commandMutex = Mutex()
     private var input: InputStream? = null
     private var output: OutputStream? = null
     private var usbPort: com.hoho.android.usbserial.driver.UsbSerialPort? = null
@@ -94,6 +100,7 @@ class Elm327ConnectionManager(
     @Volatile var lastVoltage: Double = Double.NaN
     @Volatile var pollingPaused: Boolean = false
     @Volatile var initLog: String = ""
+    @Volatile var activeHeader: String = ""
 
     private fun note(line: String) {
         initLog = (initLog + "\n" + line).takeLast(1500).trimStart('\n')
@@ -215,6 +222,7 @@ class Elm327ConnectionManager(
         initDone = false
         ecuOnline = false
         initLog = ""
+        activeHeader = ""
 
         // 1) ATZ — klon v2.1 adaptörler 2-3 sn'de açılır. '>' gelene kadar bekle.
         write("ATZ")
@@ -258,12 +266,12 @@ class Elm327ConnectionManager(
     }
 
     /** Komutu gönderir; desteklenmeyen komutlardan ('?' / ERROR) gelen hatayı yok sayar. */
-    private suspend fun safeAt(cmd: String, timeoutMs: Long): String {
+    private suspend fun safeAt(cmd: String, timeoutMs: Long): String = commandMutex.withLock {
         write(cmd)
         delay(60)
         val raw = readUntil(timeoutMs, stopOnPrompt = true)
         note("$cmd → ${cleanLine(raw).take(90)}")
-        return raw
+        raw
     }
 
     /**
@@ -427,12 +435,11 @@ class Elm327ConnectionManager(
         return ObdResponse(service, pid, dataFound, raw, noData || dataFound.isEmpty())
     }
 
-    suspend fun queryObd(mode: String, pid: String, header: String = ""): ObdResponse {
-        if (header.isNotBlank()) {
-            write("ATSH $header")
-            delay(60)
-            readUntil(400, stopOnPrompt = true)
-        }
+    suspend fun queryObd(mode: String, pid: String, header: String = ""): ObdResponse =
+        commandMutex.withLock { queryObdLocked(mode, pid, header) }
+
+    private suspend fun queryObdLocked(mode: String, pid: String, header: String): ObdResponse {
+        if (header.isNotBlank()) ensureHeaderLocked(header)
         val cmd = when {
             mode == "01" -> "01${pid.replace(" ", "")}"
             mode == "22" -> "22 ${pid.replace(" ", "").chunked(2).joinToString(" ")}"
@@ -440,57 +447,49 @@ class Elm327ConnectionManager(
                 if (pid.isBlank()) mode else "$mode ${pid.replace(" ", "")}"
             else -> if (pid.isBlank()) mode else "$mode ${pid.replace(" ", "")}"
         }
-        write(cmd)
-        delay(100)
-        // Yavaş ECU'lar için 2.2 sn; '>' görülürse erken döner.
-        val raw = readUntil(if (mode == "09") 3000 else 2200, stopOnPrompt = true)
+        val raw = queryRawLocked(cmd, if (mode == "09") 3000 else 2200)
         return parseObdResponse(raw, mode, pid)
     }
 
     /** ATRV ile gerçek akü/alternatör voltajı. */
-    suspend fun readVoltage(): Double {
-        val raw = queryRaw("ATRV", 1000)
+    suspend fun readVoltage(): Double = commandMutex.withLock {
+        val raw = queryRawLocked("ATRV", 1000)
         val m = Regex("([0-9]+[.,][0-9]+)").find(raw)
         lastVoltage = m?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull() ?: Double.NaN
-        return lastVoltage
+        lastVoltage
     }
 
     /** Mode 09 PID 02 (VIN) veya UDS 22 F1 90. */
-    suspend fun readVin(): String? {
-        val r1 = queryRaw("09 02", 2600)
-        extractVin(r1)?.let { return it }
-        val r2 = queryRaw("22 F1 90", 2200)
-        return extractVin(r2)
+    suspend fun readVin(): String? = commandMutex.withLock {
+        val r1 = queryRawLocked("09 02", 2600)
+        extractVin(r1)?.let { return@withLock it }
+        val r2 = queryRawLocked("22 F1 90", 2200)
+        extractVin(r2)
     }
 
-    suspend fun readCalibrationId(): String? {
-        val r = queryRaw("09 04", 2200)
-        canBytes(r).let { b ->
-            val i = indexOf(b, listOf(0x49, 0x04))
-            if (i >= 0) {
-                val sb = StringBuilder()
-                var j = i + 2
-                // Bazı adaptörler 01 (CAL ID sayısı) baytı ekler.
-                if (j < b.size && b[j] in 0x01..0x03) j++
-                while (j < b.size && b[j] in 0x20..0x7E && sb.length < 32) {
-                    sb.append(b[j].toChar()); j++
-                }
-                if (sb.length >= 4) return sb.toString().trim()
-            }
+    suspend fun readCalibrationId(): String? = commandMutex.withLock {
+        val r = queryRawLocked("09 04", 2200)
+        val bytes = canBytes(r)
+        val i = indexOf(bytes, listOf(0x49, 0x04))
+        if (i < 0) return@withLock null
+        val sb = StringBuilder()
+        var j = i + 2
+        // Bazı adaptörler 01 (CAL ID sayısı) baytı ekler.
+        if (j < bytes.size && bytes[j] in 0x01..0x03) j++
+        while (j < bytes.size && bytes[j] in 0x20..0x7E && sb.length < 32) {
+            sb.append(bytes[j].toChar()); j++
         }
-        return null
+        sb.toString().trim().takeIf { it.length >= 4 }
     }
 
     /** Mode 03 / 07 / 0A gerçek DTC taraması. */
-    suspend fun readDtcCodes(mode: String): List<String> {
-        val header = "7DF"
-        var raw = queryObd(mode, "", header).raw
+    suspend fun readDtcCodes(mode: String): List<String> = commandMutex.withLock {
+        var raw = queryObdLocked(mode, "", "7DF").raw
         if (raw.isBlank() || raw.contains("NO DATA", true)) {
-            raw = queryObd(mode, "", "7E0").raw
+            raw = queryObdLocked(mode, "", "7E0").raw
         }
-        write("ATSH 7E0")
-        delay(40)
-        return parseDtcCodes(raw)
+        ensureHeaderLocked("7E0")
+        parseDtcCodes(raw)
     }
 
     fun parseDtcCodes(raw: String): List<String> {
@@ -529,20 +528,15 @@ class Elm327ConnectionManager(
     }
 
     /** Multi-ECU taraması: header yönlendirmesi ile modül var mı? */
-    suspend fun probeModule(requestHeader: String, responseHeader: String): Boolean {
-        write("ATSH $requestHeader")
-        delay(60)
-        readUntil(400, stopOnPrompt = true)
-        write("0100")
-        delay(100)
-        val raw = readUntil(2200, stopOnPrompt = true)
+    suspend fun probeModule(requestHeader: String, responseHeader: String): Boolean = commandMutex.withLock {
+        ensureHeaderLocked(requestHeader)
+        val raw = queryRawLocked("0100", 2200)
         val up = raw.uppercase(Locale.ROOT)
         val responded = up.contains(responseHeader.uppercase(Locale.ROOT)) ||
             up.contains("41 00") || up.contains("50 01") || up.contains("62 F1") ||
             (!up.contains("NO DATA") && !up.contains("UNABLE") && up.contains(Regex("[0-9A-F]{2}")))
-        write("ATSH 7E0")
-        delay(40)
-        return responded && !up.contains("NO DATA")
+        ensureHeaderLocked("7E0")
+        responded && !up.contains("NO DATA")
     }
 
     fun extractVin(raw: String): String? {
@@ -620,12 +614,61 @@ class Elm327ConnectionManager(
         }
     }
 
-    suspend fun queryRaw(cmd: String, timeoutMs: Long = 1600): String {
+    suspend fun queryRaw(cmd: String, timeoutMs: Long = 1600): String = commandMutex.withLock {
+        queryRawLocked(cmd, timeoutMs)
+    }
+
+    /** Mutex tutulurken kullanılmalı. */
+    private suspend fun queryRawLocked(cmd: String, timeoutMs: Long): String {
         write(cmd)
         delay(100)
         // '>' gelir gelmez dön; SEARCHING... / çok satırlı yanıtlar kesilmesin.
         return readUntil(timeoutMs, stopOnPrompt = true)
     }
+
+    /**
+     * Header yalnızca değiştiğinde gönderilir. Farklı ECU modülleri arasında
+     * geçişte AT SH komutu aynı mutex altında, sırayla ve tek kez uygulanır.
+     */
+    private suspend fun ensureHeaderLocked(header: String) {
+        val h = header.trim().uppercase(Locale.ROOT)
+        if (h.isBlank() || h == activeHeader) return
+        write("ATSH $h")
+        delay(60)
+        readUntil(400, stopOnPrompt = true)
+        activeHeader = h
+        note("ATSH $h")
+    }
+
+    /**
+     * OBDb komut kuyruğu: verilen komutları sırayla işler; her hdr değişiminde
+     * otomatik AT SH {hdr} gönderir. Kuyruk boyunca canlı PID döngüsü aynı mutex
+     * nedeniyle ELM327'ye yazamaz, böylece yanıtlar karışmaz.
+     */
+    suspend fun runObdbCommands(commands: List<ObdbCommand>, timeoutMs: Long = 2400): List<ObdbRawResult> =
+        commandMutex.withLock {
+            val results = mutableListOf<ObdbRawResult>()
+            try {
+                for (command in commands) {
+                    val elm = command.toElmCommand()
+                    if (elm.isBlank()) continue
+                    ensureHeaderLocked(command.hdr)
+                    val raw = queryRawLocked(elm, timeoutMs)
+                    val error = when {
+                        raw.isBlank() -> "Yanıt yok"
+                        raw.contains("NO DATA", true) -> "NO DATA"
+                        raw.contains("ERROR", true) -> "ERROR"
+                        raw.contains("STOPPED", true) -> "STOPPED"
+                        else -> ""
+                    }
+                    results.add(ObdbRawResult(command.key, command.hdr, raw, error))
+                }
+            } finally {
+                // Diğer ekranlar (PID/VIN/DTC) varsayılan ECU'da kalsın.
+                ensureHeaderLocked("7E0")
+            }
+            results
+        }
 
     private fun readUntil(
         timeoutMs: Long = 1200,
@@ -699,7 +742,7 @@ class Elm327ConnectionManager(
     }
 
     /** Bağlantı merkezi için canlı AT testi: her adımın gerçek sonucu. */
-    suspend fun runAtTest(): List<Pair<String, String>> {
+    suspend fun runAtTest(): List<Pair<String, String>> = commandMutex.withLock {
         val steps = mutableListOf<Pair<String, String>>()
         for (cmd in listOf("ATZ", "ATI", "ATE0", "ATSP0", "ATDP", "ATRV")) {
             write(cmd)
@@ -714,14 +757,15 @@ class Elm327ConnectionManager(
             steps.add(cmd to answer.ifBlank { "(yanıt yok / keine Antwort)" })
         }
         // Gerçek ECU el sıkışması da test edilsin
-        val ping = queryRaw("0100", 2400)
+        val ping = queryRawLocked("0100", 2400)
         steps.add("0100" to cleanLine(ping).ifBlank { "NO DATA" })
-        return steps
+        steps
     }
 
     fun stop() {
         running = false
         initDone = false
+        activeHeader = ""
         try { input?.close() } catch (_: Exception) {}
         try { output?.close() } catch (_: Exception) {}
         try { usbPort?.close() } catch (_: Exception) {}

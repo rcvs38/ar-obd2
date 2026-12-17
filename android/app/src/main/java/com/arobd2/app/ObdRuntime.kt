@@ -1,6 +1,8 @@
 package com.arobd2.app
 
 import android.content.Context
+import com.arobd2.app.data.obdb.ObdbCommand
+import com.arobd2.app.data.obdb.ObdbRawResult
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -245,6 +247,15 @@ object ObdRuntime {
 
     suspend fun queryRaw(cmd: String, timeoutMs: Long = 1600): String =
         manager?.queryRaw(cmd, timeoutMs) ?: "NO DATA"
+
+    /** OBDb sensörleri için header'ı otomatik yöneten güvenli komut kuyruğu. */
+    suspend fun runObdbCommands(commands: List<ObdbCommand>): List<ObdbRawResult> {
+        val mgr = manager ?: return emptyList()
+        if (!mgr.initDone) return emptyList()
+        return withContext(Dispatchers.IO) { mgr.runObdbCommands(commands) }
+    }
+
+    val activeHeader: String get() = manager?.activeHeader.orEmpty()
 
     suspend fun readVoltageNow(): Double {
         val mgr = manager ?: return Double.NaN

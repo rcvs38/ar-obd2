@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.arobd2.app.data.obdb.ObdbRepository
 import kotlinx.coroutines.launch
 
 /**
@@ -126,6 +127,9 @@ sealed class Screen {
     data object DrivingSummary : Screen()
     // v2.8.0 Real Hardware
     data object FullCheckIn : Screen()
+    // v3.2.2 OBDb v3 veri katmanı
+    data object ObdbVehicleSelect : Screen()
+    data object ObdbDashboard : Screen()
 }
 
 /** Ana menü tanımı (emoji, anahtar, TR, DE, hedef ekran). */
@@ -196,6 +200,9 @@ fun AROBD2App() {
     }
 
     var backPressState by remember { mutableStateOf(0L) }
+
+    // v3.2.2 — açılışta SADECE vehicles_index.json okunur (araç dosyaları seçilince).
+    LaunchedEffect(Unit) { ObdbRepository.ensureIndex(context) }
 
     // Açılışta otomatik güncelleme kontrolü (yönetici ayarına bağlı)
     var updateInfo by remember { mutableStateOf<GitHubAutoUpdater.UpdateInfo?>(null) }
@@ -297,6 +304,19 @@ fun AROBD2App() {
                     Screen.ServiceBook -> ServiceBookScreen(onBack = { screen = Screen.Menu })
                     Screen.AdapterTest -> AdapterTestScreen(onBack = { screen = Screen.Menu })
                     Screen.ConnectionCenter -> ConnectionCenterScreen(onBack = { screen = Screen.Menu })
+                    Screen.ObdbVehicleSelect -> ObdbVehicleSelectorScreen(
+                        onBack = { screen = Screen.Menu },
+                        onSelected = { screen = Screen.ObdbDashboard },
+                    )
+                    Screen.ObdbDashboard -> ObdbLiveDashboardScreen(
+                        onBack = { screen = Screen.Menu },
+                        onSelectVehicle = { screen = Screen.ObdbVehicleSelect },
+                        connectMode = connectMode,
+                        onModeChange = { m -> connectMode = m; Prefs.saveConnType(m) },
+                        onConnectToggle = {
+                            if (elmConnected) ObdRuntime.disconnect() else connectNow()
+                        },
+                    )
                     Screen.Report -> ReportExportScreen(onBack = { screen = Screen.Menu })
                     // v2.6.0 Pro Edition ekranlar
                     Screen.TuvInspection -> TuvInspectionScreen(onBack = { screen = Screen.Menu })
@@ -600,6 +620,29 @@ fun MenuScreen(
                         subtitle = "Canlı Sürüş Kokpiti",
                         color = palette.primary, // Bakır
                         onClick = { onNavigate(Screen.Cockpit) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // v3.2.2 — OBDb v3 araç özel sensörleri
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernModuleCard(
+                        icon = "🚙",
+                        title = "OBDb Araç Seç",
+                        subtitle = "${ObdbRepository.vehicles.size} araç · anlık arama",
+                        color = Color(0xFF06B6D4),
+                        onClick = { onNavigate(Screen.ObdbVehicleSelect) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernModuleCard(
+                        icon = "📈",
+                        title = "OBDb Canlı Panel",
+                        subtitle = "Araç + SAE sensörleri",
+                        color = Color(0xFF8B5CF6),
+                        onClick = { onNavigate(Screen.ObdbDashboard) },
                         modifier = Modifier.weight(1f)
                     )
                 }
