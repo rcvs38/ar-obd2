@@ -55,7 +55,10 @@ object CockpitColors {
  * • Alt modül butonları da LED noktalı (Sigorta, TÜV, Terminal, Ayarlar)
  */
 @Composable
-fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
+fun LiveDrivingCockpitScreen(
+    onBack: () -> Unit,
+    onNavigate: (Screen) -> Unit = {},
+) {
     val context = LocalContext.current
     val themeColors = ThemeState.palette
     val dtcCount = remember { mutableStateOf(0) }
@@ -270,28 +273,28 @@ fun LiveDrivingCockpitScreen(onBack: () -> Unit) {
                         icon = "⚡",
                         label = "Sigorta",
                         ledStatus = if (ObdRuntime.isConnected) LedStatus.GREEN else LedStatus.GRAY,
-                        onClick = { /* Navigate to Fuse */ },
+                        onClick = { onNavigate(Screen.Fuse) },
                         modifier = Modifier.weight(1f)
                     )
                     ModuleButtonWithLed(
                         icon = "📊",
                         label = "TÜV",
                         ledStatus = if (ObdRuntime.isConnected) LedStatus.GREEN else LedStatus.GRAY,
-                        onClick = { /* Navigate to TUV */ },
+                        onClick = { onNavigate(Screen.TuvInspection) },
                         modifier = Modifier.weight(1f)
                     )
                     ModuleButtonWithLed(
                         icon = "🖥️",
                         label = "Terminal",
                         ledStatus = if (ObdRuntime.elmConnected) LedStatus.GREEN else LedStatus.GRAY,
-                        onClick = { /* Navigate to Terminal */ },
+                        onClick = { onNavigate(Screen.Terminal) },
                         modifier = Modifier.weight(1f)
                     )
                     ModuleButtonWithLed(
                         icon = "⚙️",
                         label = "Ayarlar",
                         ledStatus = LedStatus.GREEN,
-                        onClick = { /* Navigate to Settings */ },
+                        onClick = { onNavigate(Screen.Settings) },
                         modifier = Modifier.weight(1f)
                     )
                 }

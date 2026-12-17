@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import com.arobd2.app.data.obdb.ObdbRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         Prefs.load(this)
         ThemeState.syncFromPrefs()
         AppDatabase.load(this)
@@ -332,7 +334,10 @@ fun AROBD2App() {
                         connectMode = connectMode,
                         onNavigate = { s -> screen = s }
                     )
-                    Screen.Cockpit -> LiveDrivingCockpitScreen(onBack = { screen = Screen.Menu })
+                    Screen.Cockpit -> LiveDrivingCockpitScreen(
+                        onBack = { screen = Screen.Menu },
+                        onNavigate = { s -> screen = s }
+                    )
                     Screen.Fuse -> FuseDiagnosticsScreen(onBack = { screen = Screen.Menu })
                     Screen.Dashboard -> DashboardScreen(onBack = { screen = Screen.Menu })
                     Screen.Sensors -> SensorsScreen(onBack = { screen = Screen.Menu })
